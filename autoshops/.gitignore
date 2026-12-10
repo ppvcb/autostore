@@ -1,0 +1,68 @@
+# ── Python ──────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.bak
+*.orig
+*.swp
+*~
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ── Virtual environments ─────────────────────────────────────────
+venv/
+.venv/
+env/
+.env
+
+# ── IDE / Editor ────────────────────────────────────────────────
+.vscode/
+.idea/
+*.code-workspace
+
+# ── Data / Secrets (NEVER commit these) ─────────────────────────
+data/.secrets
+data/.web_secret
+data/database.json
+data/database.json.*
+data/bot.log
+data/cron.log
+data/bot.lock
+data/*.tmp
+data/*.claim
+data/daily_calls.json
+data/.deps_installed
+data/.install_state.json
+data/database_export.json
+# Support chat attachments (runtime uploads — never in the repo)
+data/support/
+
+# Super Admin business data — it holds CUSTOMERS' Telegram bot tokens,
+# so it is a secret and must never be committed.
+data/superadmin.json
+
+# Customer bot instances (their own databases, logs and tokens)
+data/tenants/
+
+# ── Deploy artifacts ─────────────────────────────────────────────
+autostore-deploy.zip
+autoshop.zip
+__pycache__.zip
+*.zip
+
+# ── APK build ────────────────────────────────────────────────────
+apk/.gradle/
+apk/app/build/
+apk/local.properties
+*.apk
+*.aab
+*.keystore
+
+# ── OS ───────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini

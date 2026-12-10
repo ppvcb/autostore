@@ -1,0 +1,253 @@
+const IS_SUPER = {{ 'true' if admin_role() == 'super' else 'false' }};
+const _SUP_PREFIX = (window.__PANEL_PREFIX || '');
+let ACTIVE_TICKET = null;
+let SENDING = false;
+
+function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmtTime(ts){
+  if(!ts) return '';
+  try{
+    return new Date(ts*1000).toLocaleString(undefined,
+      {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  }catch(e){ return ''; }
+}
+function mediaUrl(u){
+  u = String(u || '');
+  if(!u) return '';
+  if(u.startsWith('/admin/') && _SUP_PREFIX && !u.startsWith(_SUP_PREFIX)) return _SUP_PREFIX + u;
+  return u;
+}
+
+function showErr(msg){
+  const el=document.getElementById('sup-alert');
+  el.textContent=msg; el.style.display='block';
+}
+function clearErr(){
+  const el=document.getElementById('sup-alert');
+  el.textContent=''; el.style.display='none';
+}
+
+function msgHTML(m){
+  const mine = (IS_SUPER && m.role === 'super') || (!IS_SUPER && m.role === 'admin');
+  const who  = mine ? 'You' : (m.role === 'super' ? 'Super Admin' : 'Client Admin');
+  const u = mediaUrl(m.url);
+  let body = '';
+  if(m.kind === 'photo' && u){
+    body = '<a href="' + esc(u) + '" target="_blank"><img src="' + esc(u) + '" '
+         + 'style="max-width:260px;max-height:220px;border-radius:8px;object-fit:cover;"></a>';
+  } else if(m.kind === 'video' && u){
+    body = '<video src="' + esc(u) + '" controls style="max-width:280px;border-radius:8px;"></video>';
+  } else if(m.kind === 'document' && u){
+    body = '<a href="' + esc(u) + '" target="_blank" '
+         + 'style="display:inline-flex;align-items:center;gap:6px;color:' + (mine?'#fff':'#4361ee') + ';text-decoration:none;">'
+         + '<i class="fa-solid fa-file-arrow-down"></i>Open file</a>';
+  } else {
+    body = '<div style="white-space:pre-wrap;word-break:break-word;">' + esc(m.text) + '</div>';
+  }
+  const bg = mine ? 'background:#673de6;color:#fff;' : 'background:#fff;color:#0f172a;border:1px solid #e2e8f0;';
+  return '<div style="display:flex;justify-content:' + (mine?'flex-end':'flex-start') + ';margin-bottom:10px;">'
+    + '<div style="max-width:78%;' + bg + 'border-radius:12px;padding:9px 13px;">'
+    + '<div style="font-size:0.68rem;opacity:.75;margin-bottom:3px;">' + esc(who) + ' · ' + fmtTime(m.created) + '</div>'
+    + '<div style="font-size:0.86rem;">' + body + '</div>'
+    + '</div></div>';
+}
+
+function renderMessages(list){
+  const box = document.getElementById('sup-messages');
+  const atBottom = (box.scrollTop + box.clientHeight + 40) >= box.scrollHeight;
+  if(!list.length){
+    box.innerHTML = '<div class="text-center text-muted py-4" style="font-size:0.85rem;">'
+      + (IS_SUPER ? 'No messages in this conversation yet. Send the first message below.'
+                  : 'No messages yet. Write to the Super Admin.') + '</div>';
+    document.getElementById('sup-count').textContent = '0 messages';
+    return;
+  }
+  box.innerHTML = list.map(msgHTML).join('');
+  document.getElementById('sup-count').textContent = list.length + ' message(s)';
+  if(atBottom) box.scrollTop = box.scrollHeight;
+}
+
+function renderThreads(threads){
+  const box = document.getElementById('sup-threads');
+  const cnt = document.getElementById('sup-thread-count');
+  cnt.textContent = threads.length;
+  if(!threads.length){
+    box.innerHTML = '<div class="text-center text-muted py-4" style="font-size:0.82rem;">'
+      + 'No conversations yet.</div>';
+    return;
+  }
+  box.innerHTML = threads.map(t => {
+    const active = ACTIVE_TICKET === t.id || ACTIVE_TICKET === t.key;
+    const last = t.last ? (t.last.kind === 'text' ? t.last.text : '[' + t.last.kind + ']') : '';
+    return '<div onclick="openTicket(\'' + esc(t.id) + '\')" '
+      + 'style="padding:10px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer;'
+      + (active ? 'background:#f0ebff;' : '') + '">'
+      + '<div class="d-flex justify-content-between align-items-center gap-2">'
+      + '<span class="fw-semibold text-truncate" style="font-size:0.82rem;">'
+      + esc(t.label || t.key || 'Conversation') + '</span>'
+      + (t.unread ? '<span class="badge rounded-pill" style="background:#673de6;color:#fff;font-size:0.6rem;padding:2px 7px;">'
+         + t.unread + '</span>' : '')
+      + '</div>'
+      + '<div class="text-muted text-truncate" style="font-size:0.72rem;">'
+      + esc(last || 'no messages') + '</div>'
+      + '<div class="text-muted tabular" style="font-size:0.65rem;">' + fmtTime(t.updated) + '</div>'
+      + '</div>';
+  }).join('');
+}
+
+async function loadThreads(){
+  if(!IS_SUPER) return;
+  try{
+    const r = await window.apiFetch('/admin/api/support');
+    const j = await r.json();
+    if(!j.ok) return;
+    renderThreads(j.threads || []);
+  }catch(e){ /* ignore */ }
+}
+
+async function openTicket(id){
+  ACTIVE_TICKET = id;
+  clearErr();
+  document.getElementById('sup-title').textContent = 'Loading…';
+  try{
+    const r = await window.apiFetch('/admin/api/support?ticket=' + encodeURIComponent(id));
+    const j = await r.json();
+    if(!j.ok){ showErr(j.error || 'Could not open the conversation'); return; }
+    ACTIVE_TICKET = j.ticket || id;
+    document.getElementById('sup-title').textContent = j.label || 'Conversation';
+    renderMessages(j.messages || []);
+    window.apiFetch('/admin/api/support/read', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ticket: ACTIVE_TICKET}),
+    }).catch(()=>{});
+    loadThreads();
+  }catch(e){ showErr('Network error: ' + e); }
+}
+
+async function loadMessages(){
+  try{
+    const url = IS_SUPER
+      ? '/admin/api/support?ticket=' + encodeURIComponent(ACTIVE_TICKET || '')
+      : '/admin/api/support';
+    const r = await window.apiFetch(url);
+    const j = await r.json();
+    if(!j.ok) return;
+    if(IS_SUPER){
+      if(!ACTIVE_TICKET) return;
+      if(j.label) document.getElementById('sup-title').textContent = j.label;
+      renderMessages(j.messages || []);
+    } else {
+      ACTIVE_TICKET = j.ticket || null;
+      if(j.label) document.getElementById('sup-title').textContent = 'Platform Super Admin · ' + j.label;
+      renderMessages(j.messages || []);
+    }
+  }catch(e){ /* ignore */ }
+}
+
+async function sendMessage(){
+  if(SENDING) return;
+  clearErr();
+  const inp = document.getElementById('sup-input');
+  const text = inp.value.trim();
+  if(!text){ return; }
+  SENDING = true;
+  document.getElementById('sup-send-btn').disabled = true;
+  try{
+    const body = {kind:'text', text:text};
+    if(IS_SUPER && ACTIVE_TICKET) body.ticket = ACTIVE_TICKET;
+    const r = await window.apiFetch('/admin/api/support', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body),
+    });
+    const j = await r.json();
+    if(!j.ok){ showErr(j.error || 'Send failed'); return; }
+    if(j.ticket) ACTIVE_TICKET = j.ticket;
+    inp.value = '';
+    inp.style.height = 'auto';
+    await loadMessages();
+    if(IS_SUPER) loadThreads();
+  }catch(e){ showErr('Network error: ' + e); }
+  finally{
+    SENDING = false;
+    document.getElementById('sup-send-btn').disabled = false;
+  }
+}
+
+const ALLOWED = ['jpg','jpeg','png','webp','gif','mp4','mov','mkv','webm','3gp',
+                  'pdf','txt','zip','doc','docx','csv','json','apk'];
+
+document.getElementById('sup-file').addEventListener('change', async function(){
+  const f = this.files && this.files[0];
+  this.value = '';
+  if(!f) return;
+  clearErr();
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  if(ALLOWED.indexOf(ext) === -1){
+    showErr('.' + ext + ' files are not allowed.');
+    return;
+  }
+  if(f.size > 20 * 1024 * 1024){
+    showErr('File is too large (20 MB max).');
+    return;
+  }
+  const hint = document.getElementById('sup-hint');
+  hint.textContent = 'Uploading ' + f.name + '…';
+  try{
+    const fd = new FormData();
+    fd.append('file', f);
+    const r = await window.apiFetch('/admin/api/support/upload', {method:'POST', body:fd});
+    const j = await r.json();
+    if(!j.ok){ showErr(j.error || 'Upload failed'); return; }
+    const body = {kind:j.kind, file:j.file};
+    if(IS_SUPER && ACTIVE_TICKET) body.ticket = ACTIVE_TICKET;
+    const r2 = await window.apiFetch('/admin/api/support', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body),
+    });
+    const j2 = await r2.json();
+    if(!j2.ok){ showErr(j2.error || 'Send failed'); return; }
+    await loadMessages();
+    if(IS_SUPER) loadThreads();
+  }catch(e){ showErr('Network error: ' + e); }
+  finally{
+    hint.textContent = 'Images, videos and documents up to 20 MB.';
+  }
+});
+
+document.getElementById('sup-input').addEventListener('keydown', function(e){
+  if(e.key === 'Enter' && !e.shiftKey){
+    e.preventDefault();
+    sendMessage();
+  }
+});
+document.getElementById('sup-input').addEventListener('input', function(){
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+
+window.onReady(function () {
+  if(IS_SUPER){
+    loadThreads();
+    (async function(){
+      try{
+        const qp = new URLSearchParams(window.location.search);
+        const want = qp.get('ticket');
+        if(want){
+          await openTicket(want);
+          return;
+        }
+        const r = await window.apiFetch('/admin/api/support');
+        const j = await r.json();
+        const t = (j.threads || [])[0];
+        if(t) openTicket(t.id);
+      }catch(e){ /* ignore */ }
+    })();
+    setInterval(()=>{ loadThreads(); loadMessages(); }, 6000);
+  } else {
+    loadMessages();
+    setInterval(loadMessages, 6000);
+  }
+});

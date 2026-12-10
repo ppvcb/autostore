@@ -1,0 +1,35 @@
+{% extends "install/base.html" %}
+{% block title %}Installation Complete{% endblock %}
+{% block content %}
+    <div class="steps-content">
+        <div class="steps-body">
+            <div class="col-lg-8 col-xl-7 col-xxl-6 mx-auto text-center">
+                <div class="mb-4" style="font-size:80px;color:var(--success_color)">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <h2 class="fw-bold mb-3">Installation Complete!</h2>
+                <p class="fw-light text-muted mb-4">
+                    Your Auto Store bot is fully configured and connected to the MySQL database.<br>
+                    You can now open the admin panel to manage your shop.
+                </p>
+
+                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                    <a href="{{ url_for('login') }}" class="btn btn-primary btn-md">
+                        <i class="fa-solid fa-gauge-high me-1"></i> Go to Admin Panel
+                    </a>
+                </div>
+
+                <div class="card border-0 shadow-sm mt-4 text-start">
+                    <div class="card-body">
+                        <h6 class="fw-bold mb-3"><i class="fa-solid fa-list-check me-1 text-primary"></i> Next steps</h6>
+                        <ol class="mb-0">
+                            <li>Open <b>Bot Server</b> in the admin panel and click <b>Start</b> to run the bot.</li>
+                            <li>In Telegram, send <code>/start</code> to your bot. If you left Admin ID as <code>0</code>, you become the owner automatically.</li>
+                            <li>Add your products, set up payment methods, and you're live.</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

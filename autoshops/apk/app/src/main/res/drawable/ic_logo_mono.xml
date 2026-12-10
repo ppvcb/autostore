@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto Payment • com.autostore.sms • © Auto -->
+<!-- Ghost mascot silhouette for Android 13+ themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,22 C40.3,22 29,33.4 29,47.5 L29,79 C29,83.1 33.9,85.1 37,82.3 L43.5,76.5 L50,82.3 C52.4,84.5 55.6,84.5 58,82.3 L64.5,76.5 L71,82.3 C74.1,85.1 79,83.1 79,79 L79,47.5 C79,33.4 67.7,22 54,22 Z M41.5,45 a4.5,5.5 0 1,0 9,0 a4.5,5.5 0 1,0 -9,0 Z M57.5,45 a4.5,5.5 0 1,0 9,0 a4.5,5.5 0 1,0 -9,0 Z M50.5,56 a3.5,4.5 0 1,0 7,0 a3.5,4.5 0 1,0 -7,0 Z" />
+</vector>

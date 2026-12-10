@@ -1,0 +1,16 @@
+[phases.setup]
+nixPkgs = ["nodejs_22", "python311", "gcc"]
+
+[phases.install]
+cmds = [
+  "npm ci || npm install",
+  "python3 -m venv autoshops/.venv",
+  "autoshops/.venv/bin/pip install --no-cache-dir --upgrade pip",
+  "autoshops/.venv/bin/pip install --no-cache-dir -r autoshops/requirements.txt"
+]
+
+[phases.build]
+cmds = ["npm run build"]
+
+[start]
+cmd = "npm start"

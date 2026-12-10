@@ -1,0 +1,842 @@
+{
+  "plans": [
+    {
+      "id": "pl_92c6030b8463",
+      "name": "st",
+      "tier": "st",
+      "kind": "web",
+      "cpu_pct": 10.0,
+      "ram_mb": 512.0,
+      "storage_mb": 2048.0,
+      "duration_days": 30,
+      "price": 10.0,
+      "currency": "USDT",
+      "note": "",
+      "active": true,
+      "created": 1794563489.5801501
+    }
+  ],
+  "subscriptions": {
+    "tn_603a5f3ae85e": {
+      "plan_id": "pl_2f311ba513b0",
+      "plan_name": "E2E Starter v2",
+      "starts_at": 1794489953.3525262,
+      "expires_at": 1797081953.3451247,
+      "status": "revoked",
+      "by": "superadmin"
+    },
+    "tn_18b00c0f338e": {
+      "plan_id": "pl_2f311ba513b0",
+      "plan_name": "E2E Starter v2",
+      "starts_at": 1794489953.3966455,
+      "expires_at": 1797081953.3884363,
+      "status": "revoked",
+      "by": "superadmin"
+    },
+    "e2e_subject": {
+      "plan_id": "pl_ea260fa0b186",
+      "plan_name": "",
+      "starts_at": 1794490300.5760543,
+      "expires_at": 1797126823.8239076,
+      "status": "revoked",
+      "by": "superadmin"
+    },
+    "du": {
+      "plan_id": "pl_92c6030b8463",
+      "plan_name": "st",
+      "starts_at": 1794563502.978339,
+      "expires_at": 1797155502.978339,
+      "status": "active",
+      "by": "superadmin"
+    },
+    "__server__": {
+      "plan_id": "pl_92c6030b8463",
+      "plan_name": "st",
+      "starts_at": 1794563604.6280158,
+      "expires_at": 1797155604.6280158,
+      "status": "active",
+      "by": "superadmin"
+    },
+    "tn_fa1a77453ce0": {
+      "plan_id": "pl_92c6030b8463",
+      "plan_name": "st",
+      "starts_at": 1794614208.7004347,
+      "expires_at": 1797206208.6837072,
+      "status": "active",
+      "by": "superadmin"
+    }
+  },
+  "support_tickets": [],
+  "support_messages": [],
+  "nodes": [],
+  "tenants": [
+    {
+      "id": "tn_fa1a77453ce0",
+      "name": "hy",
+      "kind": "web",
+      "category": "autostore",
+      "package_id": "pl_92c6030b8463",
+      "plan_name": "st",
+      "telegram_token": "",
+      "admin_telegram_id": "",
+      "admin_name": "",
+      "expires_at": 1797206208.6837072,
+      "status": "stopped",
+      "created": 1794614208.6846855,
+      "last_error": "This client has no Telegram bot token yet",
+      "admin_token": "cs_0b75b041ae00906d",
+      "sub_status": "active"
+    }
+  ],
+  "settings": {
+    "shield": {
+      "block_scrapers": true,
+      "block_source_probes": true,
+      "hide_server_banner": true,
+      "anti_inspect": true,
+      "anti_copy_select": true,
+      "strip_html_comments": true,
+      "domain_lock": false,
+      "allowed_domains": [],
+      "blocked_ips": [],
+      "auto_ban_threshold": 6,
+      "api_rate_limit_rpm": 180
+    }
+  },
+  "audit_log": [
+    {
+      "at": 1796825811.76,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796825542.87,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796825185.78,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796825142.34,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1796817229.39,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796746468.22,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796746142.28,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796745238.12,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796745198.87,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796745158.67,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796745133.33,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796745069.52,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796745015.1,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796744946.01,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796744922.24,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796744900.26,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796696338.33,
+      "action": "tenant.delete",
+      "detail": "Deleted client TempVerifyShopUpdated",
+      "actor": "super",
+      "target": "tn_50040b768725"
+    },
+    {
+      "at": 1796696338.31,
+      "action": "tenant.update",
+      "detail": "Updated client TempVerifyShopUpdated",
+      "actor": "super",
+      "target": "tn_50040b768725"
+    },
+    {
+      "at": 1796696338.3,
+      "action": "tenant.create",
+      "detail": "Provisioned client TempVerifyShop (web)",
+      "actor": "super",
+      "target": "tn_50040b768725"
+    },
+    {
+      "at": 1796696338.16,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796695005.37,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796694695.16,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796694695.14,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1796642141.21,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796640944.49,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796638926.61,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796637377.63,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796637083.98,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1796637038.12,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1796637006.92,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1796317737.6,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796317083.91,
+      "action": "tenant.delete",
+      "detail": "Deleted client _E2E_Quota_Client",
+      "actor": "super",
+      "target": "tn_e058d4e1258b"
+    },
+    {
+      "at": 1796317083.89,
+      "action": "alert.renew_30d",
+      "detail": "Renewed subscription +30d from alert for tn_e058d4e1258b",
+      "actor": "super",
+      "target": "tn_e058d4e1258b"
+    },
+    {
+      "at": 1796317083.86,
+      "action": "tenant.update",
+      "detail": "Updated client _E2E_Quota_Client",
+      "actor": "super",
+      "target": "tn_e058d4e1258b"
+    },
+    {
+      "at": 1796317083.82,
+      "action": "tenant.update",
+      "detail": "Updated client _E2E_Quota_Client",
+      "actor": "super",
+      "target": "tn_e058d4e1258b"
+    },
+    {
+      "at": 1796317083.73,
+      "action": "tenant.create",
+      "detail": "Provisioned client _E2E_Quota_Client (web)",
+      "actor": "super",
+      "target": "tn_e058d4e1258b"
+    },
+    {
+      "at": 1796317083.68,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796317027.94,
+      "action": "tenant.delete",
+      "detail": "Deleted client _E2E_Quota_Client",
+      "actor": "super",
+      "target": "tn_7ff80368dc67"
+    },
+    {
+      "at": 1796317027.78,
+      "action": "tenant.create",
+      "detail": "Provisioned client _E2E_Quota_Client (web)",
+      "actor": "super",
+      "target": "tn_7ff80368dc67"
+    },
+    {
+      "at": 1796317027.65,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796316711.09,
+      "action": "tenant.delete",
+      "detail": "Deleted client _E2E_Quota_Client",
+      "actor": "super",
+      "target": "tn_b3fa60a8f1e0"
+    },
+    {
+      "at": 1796316710.98,
+      "action": "tenant.create",
+      "detail": "Provisioned client _E2E_Quota_Client (web)",
+      "actor": "super",
+      "target": "tn_b3fa60a8f1e0"
+    },
+    {
+      "at": 1796316710.83,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796316649.41,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796316559.55,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796316445.5,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796315945.54,
+      "action": "tenant.delete",
+      "detail": "Deleted client _E2E_Quota_Client",
+      "actor": "super",
+      "target": "tn_095d6f7f9309"
+    },
+    {
+      "at": 1796315945.47,
+      "action": "tenant.create",
+      "detail": "Provisioned client _E2E_Quota_Client (web)",
+      "actor": "super",
+      "target": "tn_095d6f7f9309"
+    },
+    {
+      "at": 1796315945.3,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796314603.79,
+      "action": "shield.clear_threats",
+      "detail": "Cleared threat defense feed",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796314603.78,
+      "action": "shield.unban_ip",
+      "detail": "Unbanned IP 203.0.113.77",
+      "actor": "super",
+      "target": "203.0.113.77"
+    },
+    {
+      "at": 1796314603.77,
+      "action": "shield.ban_ip",
+      "detail": "Banned IP 203.0.113.77: E2E verify",
+      "actor": "super",
+      "target": "203.0.113.77"
+    },
+    {
+      "at": 1796314603.76,
+      "action": "shield.update",
+      "detail": "scrapers=True probes=True inspect=True domain_lock=False",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796314603.6,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    },
+    {
+      "at": 1796313030.42,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1796313030.41,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1796313030.4,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1796313030.39,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1796313030.38,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1796313030.37,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1796313030.36,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1796313030.36,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1796313030.35,
+      "action": "tenant.delete",
+      "detail": "Deleted client Temp E2E Shop",
+      "actor": "super",
+      "target": "tn_e0252a43df23"
+    },
+    {
+      "at": 1796313030.26,
+      "action": "tenant.update",
+      "detail": "Updated client Temp E2E Shop",
+      "actor": "super",
+      "target": "tn_e0252a43df23"
+    },
+    {
+      "at": 1796313030.18,
+      "action": "tenant.create",
+      "detail": "Provisioned client Temp E2E Shop (web)",
+      "actor": "super",
+      "target": "tn_e0252a43df23"
+    },
+    {
+      "at": 1796313029.98,
+      "action": "auth.login",
+      "detail": "Super Admin signed in",
+      "actor": "super",
+      "target": ""
+    }
+  ],
+  "threat_log": [],
+  "server_alerts": [
+    {
+      "id": "al_831d036a1b78",
+      "code": "host_resource_high",
+      "severity": "critical",
+      "category": "host",
+      "title": "High Host Resource Pressure",
+      "detail": "Host CPU 100.0%, RAM 17.7%, Disk 0.1%.",
+      "target_type": "host",
+      "target_id": "local",
+      "target_name": "Platform Server",
+      "actions": [
+        "enforce_all_quotas"
+      ],
+      "status": "resolved",
+      "count": 1,
+      "created_at": 1796636667.78,
+      "updated_at": 1796636667.78,
+      "resolved_at": 1796636672.51
+    },
+    {
+      "id": "al_c85809df64de",
+      "code": "tenant_bot_stopped_error",
+      "severity": "warning",
+      "category": "bot",
+      "title": "Client Bot Halted: hy",
+      "detail": "This client has no Telegram bot token yet",
+      "target_type": "tenant",
+      "target_id": "tn_fa1a77453ce0",
+      "target_name": "hy",
+      "actions": [
+        "restart_bot",
+        "open_tenant"
+      ],
+      "status": "active",
+      "count": 7,
+      "created_at": 1796315945.44,
+      "updated_at": 1796825296.69,
+      "resolved_at": 0.0
+    }
+  ],
+  "ai_activity": [
+    {
+      "at": 1796825773.76,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "কোনো ডিপোজিটে সমস্যা আছে?",
+      "reply": "ডিপোজিট — অপেক্ষমাণ 0 টা, আটকা 0 টা, মোট 0 টা 👀",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796825773.75,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "কতজন ইউজার আছে",
+      "reply": "মোট 3 জন ইউজার, 0 জন ব্লকড। ওয়ালেটে মিলিয়ে 1042.25 টাকা 💰",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796825773.75,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 আনব্লক করো",
+      "reply": "✅ AI Test Buyer (999999001) — আবার চালু করা হয়েছে।",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796825773.75,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 ব্লক করো",
+      "reply": "🚫 AI Test Buyer (999999001) — ব্লক করা হয়েছে।",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796825773.74,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 40 কাটো",
+      "reply": "✅ 40 টাকা কেটে দেওয়া হয়েছে।\n👤 AI Test Buyer (999999001)\n💳 নতুন ব্যালেন্স: 810.00",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796825773.73,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 100 যোগ করো",
+      "reply": "✅ 100 টাকা যোগ করে দেওয়া হয়েছে।\n👤 AI Test Buyer (999999001)\n💳 নতুন ব্যালেন্স: 850.00",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796825773.73,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "ডিপোজিট পেজ খোলো",
+      "reply": "ঠিক আছে, ডিপোজিট পেজে যাচ্ছি।",
+      "navigate": "/admin/deposits",
+      "tools": [
+        {
+          "name": "shop_navigate",
+          "ok": true
+        }
+      ],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796825773.72,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "ড্যাশবোর্ড পেজ খোলো",
+      "reply": "ঠিক আছে, ড্যাশবোর্ড পেজে যাচ্ছি।",
+      "navigate": "/admin/dashboard",
+      "tools": [
+        {
+          "name": "shop_navigate",
+          "ok": true
+        }
+      ],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796824378.05,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "কোনো ডিপোজিটে সমস্যা আছে?",
+      "reply": "ডিপোজিট — অপেক্ষমাণ 0 টা, আটকা 0 টা, মোট 0 টা 👀",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796824378.05,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "কতজন ইউজার আছে",
+      "reply": "মোট 3 জন ইউজার, 0 জন ব্লকড। ওয়ালেটে মিলিয়ে 1042.25 টাকা 💰",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796824378.05,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 আনব্লক করো",
+      "reply": "✅ AI Test Buyer (999999001) — আবার চালু করা হয়েছে।",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796824378.05,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 ব্লক করো",
+      "reply": "🚫 AI Test Buyer (999999001) — ব্লক করা হয়েছে।",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796824378.04,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 40 কাটো",
+      "reply": "✅ 40 টাকা কেটে দেওয়া হয়েছে।\n👤 AI Test Buyer (999999001)\n💳 নতুন ব্যালেন্স: 810.00",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796824378.04,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 100 যোগ করো",
+      "reply": "✅ 100 টাকা যোগ করে দেওয়া হয়েছে।\n👤 AI Test Buyer (999999001)\n💳 নতুন ব্যালেন্স: 850.00",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796824378.03,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "ডিপোজিট পেজ খোলো",
+      "reply": "ঠিক আছে, ডিপোজিট পেজে যাচ্ছি।",
+      "navigate": "/admin/deposits",
+      "tools": [
+        {
+          "name": "shop_navigate",
+          "ok": true
+        }
+      ],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1796824378.03,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "ড্যাশবোর্ড পেজ খোলো",
+      "reply": "ঠিক আছে, ড্যাশবোর্ড পেজে যাচ্ছি।",
+      "navigate": "/admin/dashboard",
+      "tools": [
+        {
+          "name": "shop_navigate",
+          "ok": true
+        }
+      ],
+      "voice": false,
+      "offline": true
+    }
+  ]
+}

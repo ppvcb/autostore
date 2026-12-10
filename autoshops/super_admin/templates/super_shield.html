@@ -1,0 +1,502 @@
+{% extends "super_base.html" %}
+{% block title %}Security Shield — Auto Store SaaS{% endblock %}
+{% block page_title %}Anti-Clone & Threat Shield{% endblock %}
+
+{% block extra_css %}
+{{ super() }}
+<style>
+  .guard-row {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+    padding: 12px 0; border-bottom: 1px solid #f1f5f9;
+  }
+  .guard-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .guard-title { font-weight: 600; font-size: 0.88rem; color: #0f172a; }
+  .guard-desc { font-size: 0.76rem; color: #64748b; margin-top: 2px; line-height: 1.4; }
+  .form-switch .form-check-input {
+    width: 2.5em; height: 1.3em; cursor: pointer;
+  }
+  .form-switch .form-check-input:checked {
+    background-color: #673de6; border-color: #673de6;
+  }
+  .ban-chip {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 11px; border: 1px solid #fee2e2; background: #fffafa;
+    border-radius: 10px; font-size: 0.82rem;
+  }
+  .threat-badge {
+    font-size: 0.68rem; font-weight: 600; padding: 3px 8px; border-radius: 6px;
+    display: inline-block; letter-spacing: 0.2px;
+  }
+  .tb-cloner   { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+  .tb-probe    { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+  .tb-rate     { background: #fefce8; color: #a16207; border: 1px solid #fde68a; }
+  .tb-domain   { background: #faf5ff; color: #7e22ce; border: 1px solid #e9d5ff; }
+  .tb-ban      { background: #0f172a; color: #fff; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h5 class="mb-0 fw-bold">Anti-Clone &amp; Reverse-Engineering Shield</h5>
+    <p class="text-muted small mb-0">
+      Blocks automated site copiers, source/config probes, DevTools inspection, and unauthorized domain mirrors.
+    </p>
+  </div>
+  <div class="d-flex gap-2 align-items-center flex-wrap">
+    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-2" id="sh-score-pill" style="font-size:0.76rem;">
+      <i class="fa-solid fa-shield-halved me-1"></i>Shield Loading…
+    </span>
+    <button class="btn btn-sm btn-outline-secondary" onclick="loadShield()">
+      <i class="fa-solid fa-rotate-right me-1"></i>Refresh
+    </button>
+    <button class="btn btn-sm btn-primary" id="btn-save-shield" onclick="saveShieldPolicy()" style="background:#673de6;border:none;">
+      <i class="fa-solid fa-floppy-disk me-1"></i>Save Protection Policy
+    </button>
+  </div>
+</div>
+
+<div id="sh-alert" class="alert py-2 mb-3" style="display:none;font-size:0.84rem;"></div>
+
+<!-- Row 1: Shield KPIs -->
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:42px;height:42px;background:#ecfdf5;">
+          <i class="fa-solid fa-shield-halved" style="color:#059669;font-size:1.1rem;"></i>
+        </div>
+        <div>
+          <div class="text-muted" style="font-size:0.74rem;">Protection Score</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="st-score">—</div>
+          <div class="text-muted" style="font-size:0.7rem;">active defense layers</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:42px;height:42px;background:#fef2f2;">
+          <i class="fa-solid fa-robot" style="color:#dc2626;font-size:1.1rem;"></i>
+        </div>
+        <div>
+          <div class="text-muted" style="font-size:0.74rem;">Blocked Cloners</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="st-cloners">—</div>
+          <div class="text-muted" style="font-size:0.7rem;">HTTrack / scrapers rejected</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:42px;height:42px;background:#fff7ed;">
+          <i class="fa-solid fa-bug-slash" style="color:#ea580c;font-size:1.1rem;"></i>
+        </div>
+        <div>
+          <div class="text-muted" style="font-size:0.74rem;">Source Probes Trapped</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="st-probes">—</div>
+          <div class="text-muted" style="font-size:0.7rem;">.env / .git / .py scans blocked</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:42px;height:42px;background:#f0ebff;">
+          <i class="fa-solid fa-ban" style="color:#673de6;font-size:1.1rem;"></i>
+        </div>
+        <div>
+          <div class="text-muted" style="font-size:0.74rem;">Active IP Bans</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="st-bans">—</div>
+          <div class="text-muted" style="font-size:0.7rem;" id="st-rate-sub">0 rate-limit trips</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 2: Defense Layers + Domain Lock / IP Firewall -->
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="card saas-card mb-3">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <h6 class="fw-bold mb-0"><i class="fa-solid fa-lock text-primary me-2"></i>Core Anti-Clone Defense Layers</h6>
+          <span class="text-muted" style="font-size:0.73rem;">Enforced at edge proxy + app server</span>
+        </div>
+
+        <div class="guard-row">
+          <div>
+            <div class="guard-title">Anti-Website Cloner &amp; Scraper Guard</div>
+            <div class="guard-desc">Rejects HTTrack, WebCopier, SiteSucker, Wget, Scrapy, Nikto, SQLmap and automated ripper signatures with HTTP 403.</div>
+          </div>
+          <div class="form-check form-switch flex-shrink-0 m-0">
+            <input class="form-check-input" type="checkbox" id="pol-block_scrapers">
+          </div>
+        </div>
+
+        <div class="guard-row">
+          <div>
+            <div class="guard-title">Source, Config &amp; Secret Probe Trap</div>
+            <div class="guard-desc">Blocks direct probes for <code>.env</code>, <code>.git</code>, <code>.py</code>, <code>.ts</code>, <code>.map</code>, <code>package.json</code>, and internal JSON stores, logging offender IPs.</div>
+          </div>
+          <div class="form-check form-switch flex-shrink-0 m-0">
+            <input class="form-check-input" type="checkbox" id="pol-block_source_probes">
+          </div>
+        </div>
+
+        <div class="guard-row">
+          <div>
+            <div class="guard-title">Hide Server &amp; Framework Fingerprints</div>
+            <div class="guard-desc">Strips <code>Server</code> and <code>X-Powered-By</code> headers and adds strict <code>nosniff</code> &amp; cross-origin resource guards so scanners cannot fingerprint your stack.</div>
+          </div>
+          <div class="form-check form-switch flex-shrink-0 m-0">
+            <input class="form-check-input" type="checkbox" id="pol-hide_server_banner">
+          </div>
+        </div>
+
+        <div class="guard-row">
+          <div>
+            <div class="guard-title">Anti-Inspect &amp; DevTools Guard (Storefront &amp; Client Panels)</div>
+            <div class="guard-desc">Disables right-click context menu, drag, View Source (Ctrl+U), Save Page (Ctrl+S), and DevTools shortcuts (F12 / Ctrl+Shift+I) for visitors. Super Admin remains unrestricted.</div>
+          </div>
+          <div class="form-check form-switch flex-shrink-0 m-0">
+            <input class="form-check-input" type="checkbox" id="pol-anti_inspect">
+          </div>
+        </div>
+
+        <div class="guard-row">
+          <div>
+            <div class="guard-title">Anti-Copy UI Selection &amp; Image Drag Lock</div>
+            <div class="guard-desc">Prevents bulk UI text copying and image ripping across client storefronts while keeping forms, inputs, and terminal outputs selectable.</div>
+          </div>
+          <div class="form-check form-switch flex-shrink-0 m-0">
+            <input class="form-check-input" type="checkbox" id="pol-anti_copy_select">
+          </div>
+        </div>
+
+        <div class="guard-row">
+          <div>
+            <div class="guard-title">Strip HTML Comments</div>
+            <div class="guard-desc">Removes HTML template comments before gzip delivery so cloned markup reveals zero developer notes or internal layout hints.</div>
+          </div>
+          <div class="form-check form-switch flex-shrink-0 m-0">
+            <input class="form-check-input" type="checkbox" id="pol-strip_html_comments">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Domain Integrity & Rate Limit -->
+    <div class="card saas-card">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <h6 class="fw-bold mb-0"><i class="fa-solid fa-globe text-primary me-2"></i>Domain Integrity Lock &amp; Rate Guard</h6>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" id="pol-domain_lock">
+            <label class="form-check-label small fw-semibold ms-1" for="pol-domain_lock">Enable Domain Lock</label>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold mb-1">Allowed Domains (comma or newline separated)</label>
+          <textarea class="form-control form-control-sm mono-code" id="pol-allowed_domains" rows="2"
+                    placeholder="example.com, shop.yourdomain.com"></textarea>
+          <div class="text-muted mt-1" style="font-size:0.72rem;">
+            When enabled, cloned copies hosted on unauthorized domains lock down automatically (localhost &amp; preview hosts remain permitted unless restricted).
+          </div>
+        </div>
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold mb-1">Auto-Ban Strike Threshold</label>
+            <input type="number" min="2" max="50" class="form-control form-control-sm tabular" id="pol-auto_ban_threshold" value="6">
+            <div class="text-muted mt-1" style="font-size:0.7rem;">Strikes within 5 min before auto-banning offender IP</div>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold mb-1">Public Rate Limit (req / min)</label>
+            <input type="number" min="30" max="2000" class="form-control form-control-sm tabular" id="pol-api_rate_limit_rpm" value="180">
+            <div class="text-muted mt-1" style="font-size:0.7rem;">Burst cap per IP on public storefront &amp; login routes</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IP Firewall -->
+  <div class="col-lg-5">
+    <div class="card saas-card h-100">
+      <div class="card-body p-4 d-flex flex-column">
+        <h6 class="fw-bold mb-1"><i class="fa-solid fa-user-shield text-danger me-2"></i>IP Blocklist &amp; Firewall</h6>
+        <p class="text-muted mb-3" style="font-size:0.76rem;">
+          Manually ban suspicious scraper IPs or unban auto-blocked addresses.
+        </p>
+
+        <div class="row g-2 mb-3">
+          <div class="col-12">
+            <input type="text" class="form-control form-control-sm mono-code" id="ban-ip-input" placeholder="e.g. 203.0.113.45">
+          </div>
+          <div class="col-8">
+            <input type="text" class="form-control form-control-sm" id="ban-reason-input" placeholder="Reason (optional)">
+          </div>
+          <div class="col-4 d-grid">
+            <button class="btn btn-sm btn-danger" onclick="banIpNow()">
+              <i class="fa-solid fa-ban me-1"></i>Ban IP
+            </button>
+          </div>
+        </div>
+
+        <div class="small fw-semibold text-muted mb-2 d-flex justify-content-between">
+          <span>Active Blocked IPs</span>
+          <span class="tabular" id="ban-list-count">0</span>
+        </div>
+        <div id="ban-list" class="d-flex flex-column gap-2 overflow-auto" style="max-height:360px;">
+          <div class="text-muted small py-3 text-center">No IPs blocked yet.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 3: Live Threat Defense Feed -->
+<div class="card saas-card">
+  <div class="card-body p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+      <div>
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-radar text-warning me-2"></i>Live Threat Defense Feed</h6>
+        <div class="text-muted" style="font-size:0.74rem;">Recent blocked cloner hits, source probes, rate bursts, and firewall actions.</div>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-outline-secondary" onclick="loadShield()">
+          <i class="fa-solid fa-rotate-right me-1"></i>Reload Feed
+        </button>
+        <button class="btn btn-sm btn-outline-danger" onclick="clearThreats()">
+          <i class="fa-solid fa-trash-can me-1"></i>Clear Feed
+        </button>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0" style="font-size:0.81rem;">
+        <thead class="table-light">
+          <tr>
+            <th>Time</th>
+            <th>IP Address</th>
+            <th>Threat Type</th>
+            <th>Target Path</th>
+            <th>User Agent</th>
+            <th>Action</th>
+            <th class="text-end">Firewall</th>
+          </tr>
+        </thead>
+        <tbody id="threat-tbody">
+          <tr><td colspan="7" class="text-center text-muted py-4">Loading threat telemetry…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<script>
+var _shieldState = null;
+
+function showShieldAlert(msg, kind) {
+  var el = document.getElementById('sh-alert');
+  if (!el) return;
+  el.className = 'alert py-2 mb-3 alert-' + (kind || 'info');
+  el.textContent = msg;
+  el.style.display = '';
+  clearTimeout(window._shAlertTimer);
+  window._shAlertTimer = setTimeout(function () { el.style.display = 'none'; }, 4200);
+}
+
+function fmtThreatTime(ts) {
+  if (!ts) return '—';
+  try {
+    return new Date(Number(ts) * 1000).toLocaleString();
+  } catch (_e) { return '—'; }
+}
+
+function kindBadgeHtml(kind) {
+  var k = String(kind || '');
+  if (k === 'cloner_blocked') return '<span class="threat-badge tb-cloner">CLONER BLOCKED</span>';
+  if (k === 'source_probe')   return '<span class="threat-badge tb-probe">SOURCE PROBE</span>';
+  if (k === 'rate_limit')     return '<span class="threat-badge tb-rate">RATE LIMIT</span>';
+  if (k === 'domain_mismatch')return '<span class="threat-badge tb-domain">DOMAIN LOCK</span>';
+  if (k === 'ip_banned')      return '<span class="threat-badge tb-ban">IP BANNED</span>';
+  return '<span class="threat-badge tb-probe">' + escHtml(k.toUpperCase()) + '</span>';
+}
+
+function renderShield(data) {
+  _shieldState = data || {};
+  var pol = data.policy || {};
+  var st = data.stats || {};
+
+  var score = Number(st.score || 0);
+  document.getElementById('st-score').textContent = score + '%';
+  document.getElementById('st-cloners').textContent = Number(st.cloner_hits || 0);
+  document.getElementById('st-probes').textContent = Number(st.probe_hits || 0);
+  document.getElementById('st-bans').textContent = Number(st.banned_ips || 0);
+  document.getElementById('st-rate-sub').textContent = Number(st.rate_hits || 0) + ' rate-limit trips';
+
+  var pill = document.getElementById('sh-score-pill');
+  if (pill) {
+    pill.innerHTML = '<i class="fa-solid fa-shield-halved me-1"></i>Shield Score: ' + score + '%';
+  }
+
+  ['block_scrapers','block_source_probes','hide_server_banner','anti_inspect','anti_copy_select','strip_html_comments','domain_lock'].forEach(function (k) {
+    var el = document.getElementById('pol-' + k);
+    if (el) el.checked = !!pol[k];
+  });
+  var domEl = document.getElementById('pol-allowed_domains');
+  if (domEl) domEl.value = (pol.allowed_domains || []).join(', ');
+  var thrEl = document.getElementById('pol-auto_ban_threshold');
+  if (thrEl) thrEl.value = pol.auto_ban_threshold || 6;
+  var rpmEl = document.getElementById('pol-api_rate_limit_rpm');
+  if (rpmEl) rpmEl.value = pol.api_rate_limit_rpm || 180;
+
+  // Banned IPs
+  var banned = pol.blocked_ips || [];
+  document.getElementById('ban-list-count').textContent = banned.length;
+  var banBox = document.getElementById('ban-list');
+  if (!banned.length) {
+    banBox.innerHTML = '<div class="text-muted small py-3 text-center">No IPs blocked yet.</div>';
+  } else {
+    banBox.innerHTML = banned.map(function (ip) {
+      return '<div class="ban-chip">'
+        + '<span class="mono-code fw-semibold text-danger">' + escHtml(ip) + '</span>'
+        + '<button class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:0.72rem;" onclick="unbanIpNow(\'' + escJs(ip) + '\')">Unban</button>'
+        + '</div>';
+    }).join('');
+  }
+
+  // Threat feed
+  var threats = data.threats || [];
+  var tb = document.getElementById('threat-tbody');
+  if (!threats.length) {
+    tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No hostile probes or cloner attempts recorded yet.</td></tr>';
+  } else {
+    tb.innerHTML = threats.map(function (t) {
+      var ip = String(t.ip || '');
+      var isLocal = (ip === '127.0.0.1' || ip === '::1' || ip === 'localhost');
+      var alreadyBanned = banned.indexOf(ip) !== -1;
+      var actionBtn = isLocal
+        ? '<span class="text-muted" style="font-size:0.72rem;">Loopback</span>'
+        : (alreadyBanned
+          ? '<button class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:0.72rem;" onclick="unbanIpNow(\'' + escJs(ip) + '\')">Unban</button>'
+          : '<button class="btn btn-xs btn-outline-danger py-0 px-2" style="font-size:0.72rem;" onclick="banIpNow(\'' + escJs(ip) + '\',\'' + escJs(t.kind || 'Threat') + '\')">Ban IP</button>');
+      return '<tr>'
+        + '<td class="text-muted text-nowrap" style="font-size:0.74rem;">' + escHtml(fmtThreatTime(t.ts)) + '</td>'
+        + '<td class="mono-code fw-semibold">' + escHtml(ip) + '</td>'
+        + '<td>' + kindBadgeHtml(t.kind) + '</td>'
+        + '<td class="mono-code text-truncate" style="max-width:190px;" title="' + escHtml(t.path || '') + '">' + escHtml(t.path || '/') + '</td>'
+        + '<td class="text-muted text-truncate" style="max-width:220px;" title="' + escHtml(t.ua || '') + '">' + escHtml(t.ua || '—') + '</td>'
+        + '<td><span class="badge bg-light text-dark border">' + escHtml((t.action || 'blocked').toUpperCase()) + '</span></td>'
+        + '<td class="text-end">' + actionBtn + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+}
+
+async function loadShield() {
+  try {
+    var r = await window.apiFetch('/admin/api/super/shield');
+    var j = await r.json();
+    if (!j.ok) { showShieldAlert(j.error || 'Failed to load shield state', 'danger'); return; }
+    renderShield(j);
+  } catch (e) {
+    showShieldAlert('Network error loading Security Shield', 'danger');
+  }
+}
+
+async function saveShieldPolicy() {
+  var btn = document.getElementById('btn-save-shield');
+  if (btn) btn.disabled = true;
+  var payload = {
+    block_scrapers: document.getElementById('pol-block_scrapers').checked,
+    block_source_probes: document.getElementById('pol-block_source_probes').checked,
+    hide_server_banner: document.getElementById('pol-hide_server_banner').checked,
+    anti_inspect: document.getElementById('pol-anti_inspect').checked,
+    anti_copy_select: document.getElementById('pol-anti_copy_select').checked,
+    strip_html_comments: document.getElementById('pol-strip_html_comments').checked,
+    domain_lock: document.getElementById('pol-domain_lock').checked,
+    allowed_domains: document.getElementById('pol-allowed_domains').value,
+    auto_ban_threshold: Number(document.getElementById('pol-auto_ban_threshold').value || 6),
+    api_rate_limit_rpm: Number(document.getElementById('pol-api_rate_limit_rpm').value || 180)
+  };
+  try {
+    var r = await window.apiFetch('/admin/api/super/shield', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    var j = await r.json();
+    if (!j.ok) { showShieldAlert(j.error || 'Failed to save policy', 'danger'); return; }
+    renderShield(j);
+    showShieldAlert('Anti-Clone Shield policy saved and active immediately.', 'success');
+  } catch (e) {
+    showShieldAlert('Save failed: ' + e.message, 'danger');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function banIpNow(ipOverride, reasonOverride) {
+  var ipEl = document.getElementById('ban-ip-input');
+  var rsnEl = document.getElementById('ban-reason-input');
+  var ip = (ipOverride !== undefined ? ipOverride : (ipEl ? ipEl.value : '')).trim();
+  var reason = (reasonOverride !== undefined ? reasonOverride : (rsnEl ? rsnEl.value : '')).trim() || 'Manual block';
+  if (!ip) { showShieldAlert('Enter an IP address to ban.', 'warning'); return; }
+  try {
+    var r = await window.apiFetch('/admin/api/super/shield/ban', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ip: ip, reason: reason })
+    });
+    var j = await r.json();
+    if (!j.ok) { showShieldAlert(j.error || 'Could not ban IP', 'danger'); return; }
+    if (ipOverride === undefined && ipEl) ipEl.value = '';
+    if (reasonOverride === undefined && rsnEl) rsnEl.value = '';
+    renderShield(j);
+    showShieldAlert('IP ' + ip + ' added to permanent firewall blocklist.', 'success');
+  } catch (e) {
+    showShieldAlert('Ban request failed', 'danger');
+  }
+}
+
+async function unbanIpNow(ip) {
+  try {
+    var r = await window.apiFetch('/admin/api/super/shield/unban', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ip: ip })
+    });
+    var j = await r.json();
+    if (!j.ok) { showShieldAlert(j.error || 'Unban failed', 'danger'); return; }
+    renderShield(j);
+    showShieldAlert('IP ' + ip + ' removed from blocklist.', 'info');
+  } catch (e) {
+    showShieldAlert('Unban failed', 'danger');
+  }
+}
+
+async function clearThreats() {
+  try {
+    var r = await window.apiFetch('/admin/api/super/shield/clear-threats', { method: 'POST' });
+    var j = await r.json();
+    if (j.ok) {
+      showShieldAlert('Threat feed cleared.', 'info');
+      loadShield();
+    }
+  } catch (e) {
+    showShieldAlert('Failed to clear feed', 'danger');
+  }
+}
+
+window.onReady(loadShield);
+</script>
+{% endblock %}

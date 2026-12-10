@@ -1,0 +1,3 @@
+# This file ensures the data/ directory exists in the repository.
+# Actual data files (database.json, .secrets, logs) are in .gitignore
+# and must NEVER be committed.

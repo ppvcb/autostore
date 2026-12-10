@@ -1,0 +1,32 @@
+# ================================================================
+# AutoStore — Python Dependencies
+# Python 3.10+ compatible (tested on 3.10, 3.11, 3.12, 3.13)
+#
+# সব package এখানে আছে — deploy করলে passenger_wsgi.py নিজেই
+# install করে নেবে, terminal এ কিছু করতে হবে না।
+# ================================================================
+
+# Required — Telegram Bot (Python 3.10+ compatible)
+python-telegram-bot[job-queue]==21.10
+
+# Web admin panel
+flask==3.1.0
+flask-session==0.8.0
+msgspec==0.22.0
+
+# System monitoring (CPU/RAM stats in Bot Server page)
+psutil==6.1.0
+
+# Proxy Manager (admin panel) — PySocks drives the SOCKS4/SOCKS5 checks in
+# importers.check_proxy; requests is still probed by passenger_wsgi /
+# app_wsgi at boot, so both stay installed.
+requests==2.32.3
+PySocks==1.7.1
+
+# MySQL database — the live store. Required once the installer has
+# connected the database (one-click connect); the bot/panel will not
+# start cleanly without it after install.
+mysql-connector-python==9.3.0
+
+# Production WSGI server (optional standalone Python entrypoint)
+gunicorn==23.0.0

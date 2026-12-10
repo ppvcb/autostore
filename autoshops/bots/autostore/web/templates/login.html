@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <script>
+    (function () {
+      try {
+        var proto = Object.getPrototypeOf(window);
+        var own = Object.getOwnPropertyDescriptor(window, 'fetch');
+        var pDesc = proto ? Object.getOwnPropertyDescriptor(proto, 'fetch') : null;
+        var nativeFetch = window.fetch;
+        if (!own && pDesc && typeof pDesc.get === 'function' && !pDesc.set && typeof nativeFetch === 'function') {
+          Object.defineProperty(window, 'fetch', { value: nativeFetch, writable: true, configurable: true, enumerable: true });
+        } else if (own && own.configurable && !own.writable && typeof own.get === 'function' && !own.set && typeof nativeFetch === 'function') {
+          Object.defineProperty(window, 'fetch', { value: nativeFetch, writable: true, configurable: true, enumerable: true });
+        }
+      } catch (_e) {}
+      window.addEventListener('error', function (ev) {
+        if (ev && typeof ev.filename === 'string' && ev.filename.indexOf('chrome-extension://') === 0) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', function (ev) {
+        var st = ev && ev.reason && ev.reason.stack ? String(ev.reason.stack) : '';
+        var msg = ev && ev.reason && ev.reason.message ? String(ev.reason.message) : '';
+        if (st.indexOf('chrome-extension://') !== -1 || (msg.indexOf('fetch') !== -1 && st.indexOf('executors/') !== -1)) {
+          ev.preventDefault();
+        }
+      }, true);
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ shop_brand_name() }} — Login</title>
+  <link rel="icon" type="image/png" href="/static/logo.png">
+  <link rel="apple-touch-icon" href="/static/logo.png">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}?v=1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css-all.min.css') }}?v=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null"
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  </noscript>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+      background:
+        radial-gradient(ellipse 900px 600px at 60% -10%, #ddd6fe 0%, transparent 65%),
+        radial-gradient(ellipse 700px 500px at -5%  80%, #c7d2fe 0%, transparent 60%),
+        #f4f2fb;
+      -webkit-font-smoothing: antialiased;
+    }
+    .login-wrap {
+      width: 360px;
+      max-width: 94vw;
+      background: #ffffff;
+      border-radius: 18px;
+      box-shadow:
+        0 2px 4px rgba(109,40,217,.06),
+        0 12px 40px rgba(109,40,217,.14);
+      overflow: hidden;
+      border: 1px solid rgba(196,181,253,.25);
+    }
+    .login-top {
+      background: linear-gradient(135deg, #673de6 0%, #5b21b6 100%);
+      padding: 24px 28px 20px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .login-logo-wrap {
+      width: 68px; height: 68px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.22);
+      border: 2px solid rgba(255,255,255,.35);
+      margin: 0 auto 14px;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+      position: relative; z-index: 1;
+      box-shadow: 0 6px 20px rgba(0,0,0,.15);
+    }
+    .login-logo-wrap img { width: 100%; height: 100%; object-fit: cover; border-radius: 16px; }
+    .login-logo-wrap i { color: rgba(255,255,255,.9); font-size: 1.8rem; }
+    .login-title {
+      font-size: 1.28rem; font-weight: 700; color: #fff; margin-bottom: 4px;
+      position: relative; z-index: 1; letter-spacing: -.2px;
+    }
+    .login-sub { font-size: .85rem; color: rgba(255,255,255,.78); position: relative; z-index: 1; }
+    .login-body { padding: 28px 32px 32px; }
+    .login-label {
+      display: block; font-size: .78rem; font-weight: 600; color: #4a4268;
+      text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px;
+    }
+    .login-input-group {
+      display: flex; align-items: center; background: #f8f6ff;
+      border: 1.5px solid #dcd8f5; border-radius: 12px; overflow: hidden;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .login-input-group:focus-within {
+      border-color: #673de6; box-shadow: 0 0 0 3.5px rgba(103,61,230,.15); background: #fff;
+    }
+    .login-input-group .ig-icon { padding: 0 14px; color: #a89fd0; font-size: .9rem; flex-shrink: 0; }
+    .login-input-group input {
+      flex: 1; border: 0; background: transparent; padding: 11px 14px 11px 0;
+      font-size: .9rem; color: #1a1630; outline: none; font-family: inherit;
+    }
+    .login-input-group input::placeholder { color: #b0a8d0; }
+    .pw-toggle {
+      background: none; border: none; padding: 0 14px; color: #b0a8d0;
+      cursor: pointer; font-size: .85rem; flex-shrink: 0; transition: color .15s;
+    }
+    .pw-toggle:hover { color: #673de6; }
+    .login-error {
+      background: #fde8e8; border: 1px solid #f5c2c2; border-radius: 10px;
+      padding: 10px 14px; color: #a31e1e; font-size: .84rem; margin-bottom: 18px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .btn-login {
+      width: 100%; padding: 12px;
+      background: linear-gradient(135deg, #673de6 0%, #5b21b6 100%);
+      color: #fff; border: none; border-radius: 12px; font-size: .95rem;
+      font-weight: 600; cursor: pointer; letter-spacing: .1px; margin-top: 20px;
+      transition: all .16s ease; display: flex; align-items: center; justify-content: center;
+      gap: 8px; box-shadow: 0 4px 16px rgba(103,61,230,.30); font-family: inherit;
+    }
+    .btn-login:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(103,61,230,.38); }
+    .btn-login:active { transform: scale(.98); }
+    .login-footer { text-align: center; margin-top: 18px; font-size: .75rem; color: #94a3b8; }
+    .login-lang-select {
+      position: absolute; top: 12px; right: 12px; z-index: 5;
+      background: rgba(255,255,255,.95); color: #1a1630;
+      border: 1px solid rgba(255,255,255,.65); border-radius: 9px;
+      padding: 5px 9px; font-size: .76rem; font-weight: 600;
+      outline: none; cursor: pointer; max-width: 140px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.18); font-family: inherit;
+    }
+    .login-lang-select option {
+      background: #ffffff; color: #1a1630; font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-top">
+      <select data-autostore-lang aria-label="Language" class="login-lang-select"></select>
+      <div class="login-logo-wrap">
+        <img src="/static/logo.png" alt="Logo"
+             onerror="this.style.display='none';this.parentElement.innerHTML='<i class=\'fa-solid fa-store\'></i>'">
+      </div>
+      {% set panel_target = request.args.get('panel', '') %}
+      {% set t_active = active_tenant() %}
+      <div class="login-title">
+        {% if t_active %}{{ t_active.name }} — Client Admin
+        {% elif panel_target == 'super' %}Super Admin Panel
+        {% elif panel_target == 'admin' %}Shop Admin Panel
+        {% else %}{{ shop_brand_name() }} Admin{% endif %}
+      </div>
+      <div class="login-sub">
+        {% if t_active %}Enter your Client Admin token to manage your shop
+        {% elif panel_target == 'super' %}Enter your Super Admin token to sign in
+        {% elif panel_target == 'admin' %}Enter your Admin token to sign in
+        {% else %}Enter your token to sign in{% endif %}
+      </div>
+    </div>
+
+    <div class="login-body">
+      {% if error %}
+      <div class="login-error">
+        <i class="fa-solid fa-triangle-exclamation" style="flex-shrink:0;"></i>
+        {{ error }}
+      </div>
+      {% endif %}
+
+      <form method="POST" action="{{ panel_prefix() }}/admin/login{% if panel_target %}?panel={{ panel_target }}{% endif %}">
+        <label class="login-label" for="token">{% if panel_target == 'super' %}Super Admin Token{% else %}Admin Token{% endif %}</label>
+        <div class="login-input-group">
+          <span class="ig-icon"><i class="fa-solid fa-key"></i></span>
+          <input type="password" id="token" name="token" placeholder="Enter your token…" required autofocus>
+          <button type="button" class="pw-toggle" onclick="togglePw()" title="Show/hide">
+            <i class="fa-solid fa-eye" id="pw-eye"></i>
+          </button>
+        </div>
+
+        <button type="submit" class="btn-login">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          Login to Dashboard
+        </button>
+      </form>
+
+      <div class="login-footer">
+        {% if t_active %}
+          {{ t_active.name }} &middot; <a href="{{ panel_prefix() }}/store/" style="color:#673de6;text-decoration:none;">Open Storefront</a>
+        {% else %}
+          Auto Store &copy; 2026 — Secured Panel
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function togglePw() {
+      const inp = document.getElementById('token');
+      const eye = document.getElementById('pw-eye');
+      if (inp.type === 'password') { inp.type = 'text'; eye.className = 'fa-solid fa-eye-slash'; }
+      else { inp.type = 'password'; eye.className = 'fa-solid fa-eye'; }
+    }
+  </script>
+  <script src="/static/i18n.js?v=1"></script>
+</body>
+</html>

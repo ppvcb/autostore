@@ -1,0 +1,896 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Auto Store Admin{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- Dashboard Hero Banner -->
+<div class="dashboard-hero mb-4 rounded-3 p-4 d-flex align-items-center justify-content-between flex-wrap gap-3"
+     style="background: linear-gradient(135deg, #7c3aed 0%, #4c1d95 55%, #2e1065 100%); color: #fff; box-shadow: 0 12px 34px rgba(124,58,237,.28); border-radius: 20px !important;">
+  <div>
+    <h4 class="mb-1 fw-bold"><i class="fa-solid fa-bolt me-2"></i>Control Center</h4>
+    <p class="mb-0 opacity-75" style="font-size:0.92rem;">Auto Store Admin Dashboard — Everything at a glance</p>
+  </div>
+  <div class="d-flex align-items-center gap-3 flex-wrap">
+    <span class="badge d-flex align-items-center gap-2 px-3 py-2"
+          style="background:rgba(255,255,255,0.18);font-size:0.85rem;border-radius:999px;">
+      <span style="width:8px;height:8px;background:#06d6a0;border-radius:50%;display:inline-block;animation:liveBlip 1.4s ease-in-out infinite;"></span>
+      Store is Live
+    </span>
+    <!-- Auto Payment / SMS forwarder online status — live-polled by loadSummary -->
+    <span class="badge d-flex align-items-center gap-2 px-3 py-2" id="dash-sms-badge"
+          style="background:rgba(255,255,255,0.10);font-size:0.78rem;border-radius:999px;"
+          title="Auto Payment APK connection status">
+      <span id="dash-sms-dot" style="width:8px;height:8px;background:#888;border-radius:50%;display:inline-block;"></span>
+      <span id="dash-sms-label">Auto Payment…</span>
+    </span>
+    <!-- Static "Live" pill — the dashboard data live-polls on a 3s timer
+         (1500ms while work is pending); no timestamp, no spinner, no timer UI. -->
+    <span class="badge d-flex align-items-center gap-2 px-3 py-2"
+          style="background:rgba(6,214,160,0.18);font-size:0.78rem;border-radius:999px;border:1px solid rgba(6,214,160,0.35);cursor:default;"
+          title="Dashboard data live-refreshes automatically">
+      <span style="width:8px;height:8px;background:#06d6a0;border-radius:50%;display:inline-block;animation:liveBlip 1.4s ease-in-out infinite;"></span>
+      Live
+    </span>
+    <a href="{{ panel_prefix() }}/admin/bot" class="btn btn-sm"
+       style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.3);">
+      <i class="fa-solid fa-robot me-1"></i>Bot Server
+    </a>
+    <a href="{{ panel_prefix() }}/admin/settings" class="btn btn-sm"
+       style="background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);">
+      <i class="fa-solid fa-gear me-1"></i>Settings
+    </a>
+  </div>
+</div>
+
+<!-- ADVANCED WORKSPACE ALERTS & PACKAGE QUOTA MONITOR -->
+<div id="client-alert-banner" class="alert py-2 px-3 mb-3 d-none d-flex align-items-center justify-content-between flex-wrap gap-2"
+     style="border-radius:14px;border-left:4px solid #dc2626;">
+  <div class="d-flex align-items-center gap-2">
+    <i class="fa-solid fa-triangle-exclamation text-danger"></i>
+    <div>
+      <strong id="cal-title">Workspace Alert</strong>
+      <span class="ms-2 small" id="cal-detail"></span>
+    </div>
+  </div>
+  <a href="{{ panel_prefix() }}/admin/support" class="btn btn-sm btn-outline-danger">
+    <i class="fa-solid fa-headset me-1"></i>Contact Super Admin
+  </a>
+</div>
+
+<div class="card border-0 shadow-sm mb-3" id="client-quota-card" style="border-radius:16px;border:1px solid rgba(124,58,237,.14) !important;">
+  <div class="card-body py-3 px-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="badge px-2 py-1" id="cq-plan-badge" style="background:#f0ebff;color:#673de6;font-size:0.78rem;border:1px solid #ddd6fe;">
+          <i class="fa-solid fa-box-open me-1"></i>Package Loading…
+        </span>
+        <span class="badge bg-light text-dark border tabular" id="cq-expiry-badge" style="font-size:0.75rem;">
+          <i class="fa-regular fa-clock me-1"></i>Checking cycle…
+        </span>
+        <span class="badge bg-secondary-subtle text-dark border tabular" id="cq-bot-badge" style="font-size:0.75rem;">
+          Bot: —
+        </span>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button type="button" class="btn btn-xs btn-outline-success py-1 px-2" style="font-size:0.76rem;" onclick="clientBotCtrl('start')">
+          <i class="fa-solid fa-play me-1"></i>Start
+        </button>
+        <button type="button" class="btn btn-xs btn-outline-danger py-1 px-2" style="font-size:0.76rem;" onclick="clientBotCtrl('stop')">
+          <i class="fa-solid fa-stop me-1"></i>Stop
+        </button>
+        <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2" style="font-size:0.76rem;" onclick="clientBotCtrl('restart')">
+          <i class="fa-solid fa-rotate me-1"></i>Restart
+        </button>
+        {% if active_tenant() and active_tenant().get('allow_terminal') %}
+        <a href="{{ panel_prefix() }}/admin/terminal" id="cq-term-btn" class="btn btn-xs btn-dark py-1 px-2" style="font-size:0.76rem;">
+          <i class="fa-solid fa-terminal me-1"></i>Terminal
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-md-4">
+        <div class="d-flex justify-content-between small mb-1">
+          <span class="fw-semibold text-muted"><i class="fa-solid fa-microchip me-1 text-primary"></i>CPU Allocation</span>
+          <span class="fw-bold tabular" id="cq-cpu-txt">—</span>
+        </div>
+        <div class="progress" style="height:8px;background:#f1f5f9;">
+          <div class="progress-bar" id="cq-cpu-bar" style="width:0%;background:#673de6;transition:width .35s ease;"></div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="d-flex justify-content-between small mb-1">
+          <span class="fw-semibold text-muted"><i class="fa-solid fa-memory me-1 text-info"></i>RAM Allocation</span>
+          <span class="fw-bold tabular" id="cq-ram-txt">—</span>
+        </div>
+        <div class="progress" style="height:8px;background:#f1f5f9;">
+          <div class="progress-bar" id="cq-ram-bar" style="width:0%;background:#4361ee;transition:width .35s ease;"></div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="d-flex justify-content-between small mb-1">
+          <span class="fw-semibold text-muted"><i class="fa-solid fa-hard-drive me-1 text-success"></i>Disk Storage Quota</span>
+          <span class="fw-bold tabular" id="cq-stor-txt">—</span>
+        </div>
+        <div class="progress" style="height:8px;background:#f1f5f9;">
+          <div class="progress-bar" id="cq-stor-bar" style="width:0%;background:#059669;transition:width .35s ease;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MAIN CARDS — every number is a total first, with the split
+     underneath, so one glance tells the whole story.
+     ============================================================ -->
+<div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3 mb-3">
+
+  <!-- USERS -->
+  <div class="col">
+    <div class="stat-card" style="--card-color:#4361ee">
+      <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+      <div class="stat-value" id="s-users">0</div>
+      <div class="stat-label">Total Users</div>
+      <div class="stat-sub">
+      <span class="chip ok"><i class="fa-solid fa-circle-check"></i> <b id="s-users-active">0</b> active</span>
+      <span class="chip mut"><i class="fa-solid fa-moon"></i> <b id="s-users-inactive">0</b> inactive</span>
+        <span class="chip bad"><i class="fa-solid fa-ban"></i> <b id="s-users-blocked">0</b> blocked</span>
+        <span class="chip info" style="background:#e0f0ff;color:#0277bd;" title="Joined in the last 24 hours — resets every 24h">
+          <i class="fa-solid fa-user-plus"></i> <b id="s-new-24h">0</b> new today
+          <span style="font-size:0.68rem;opacity:0.7;margin-left:2px;">↺24h</span>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRODUCTS -->
+  <div class="col">
+    <div class="stat-card" style="--card-color:#06d6a0">
+      <div class="stat-icon"><i class="fa-solid fa-box"></i></div>
+      <div class="stat-value" id="s-products">0</div>
+      <div class="stat-label">Total Products (by category)</div>
+      <div class="stat-sub">
+        <span class="chip ok"><i class="fa-solid fa-layer-group"></i> <b id="s-stock">0</b> total stock</span>
+        <span class="chip warn"><i class="fa-solid fa-triangle-exclamation"></i> <b id="s-low">0</b> low stock</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEPOSITS -->
+  <div class="col">
+    <div class="stat-card" style="--card-color:#e63946">
+      <div class="stat-icon"><i class="fa-solid fa-money-bill-wave"></i></div>
+      <div class="stat-value" id="s-deposits">0</div>
+      <div class="stat-label">Total Deposits</div>
+      <div class="stat-sub">
+      <span class="chip warn"><i class="fa-solid fa-clock"></i> <b id="s-dep-pending">0</b> pending</span>
+        <span class="chip ok"><i class="fa-solid fa-circle-check"></i> <b id="s-dep-approved">0</b> approved</span>
+        <span class="chip bad"><i class="fa-solid fa-xmark"></i> <b id="s-dep-rejected">0</b> rejected</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ORDERS -->
+  <div class="col">
+    <div class="stat-card" style="--card-color:#f4a261">
+      <div class="stat-icon"><i class="fa-solid fa-receipt"></i></div>
+      <div class="stat-value" id="s-orders">0</div>
+      <div class="stat-label">Total Orders</div>
+      <div class="stat-sub">
+      <span class="chip warn"><i class="fa-solid fa-clock"></i> <b id="s-ord-pending">0</b> pending</span>
+        <span class="chip ok"><i class="fa-solid fa-truck-fast"></i> <b id="s-ord-delivered">0</b> delivered</span>
+      <span class="chip bad"><i class="fa-solid fa-xmark"></i> <b id="s-ord-rejected">0</b> rejected</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MONEY ROW
+     ============================================================ -->
+<div class="row g-3 mb-3">
+  <div class="col-12 col-sm-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span style="width:36px;height:36px;background:#eef0fd;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;">
+            <i class="fa-solid fa-chart-line" style="color:#4361ee;font-size:1rem;"></i>
+          </span>
+          <div class="text-truncate">
+      <div class="fw-semibold" style="font-size:0.9rem;">Total Revenue</div>
+            <div class="text-muted" style="font-size:0.75rem;">Delivered orders</div>
+          </div>
+        </div>
+        <div class="fw-bold fs-4 text-truncate" id="s-revenue">0.00</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-sm-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span style="width:36px;height:36px;background:#e9faf4;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;">
+            <i class="fa-solid fa-sack-dollar" style="color:#06d6a0;font-size:1rem;"></i>
+          </span>
+          <div class="text-truncate">
+            <div class="fw-semibold" style="font-size:0.9rem;">Deposit Credit</div>
+            <div class="text-muted" style="font-size:0.75rem;">Approved deposits</div>
+          </div>
+        </div>
+        <div class="fw-bold fs-4 text-truncate" id="s-credited">0.00</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-sm-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span style="width:36px;height:36px;background:#fdf0e6;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;">
+            <i class="fa-solid fa-wallet" style="color:#f4a261;font-size:1rem;"></i>
+          </span>
+          <div class="text-truncate">
+      <div class="fw-semibold" style="font-size:0.9rem;">User Wallet</div>
+            <div class="text-muted" style="font-size:0.75rem;">All balances</div>
+          </div>
+        </div>
+        <div class="fw-bold fs-4 text-truncate" id="s-wallet">0.00</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     PROFIT ROW
+     ============================================================ -->
+<div class="row g-3 mb-3">
+  <div class="col-12 col-sm-4">
+    <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #7c3aed !important;">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span style="width:36px;height:36px;background:#f3eefe;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;">
+            <i class="fa-solid fa-chart-line" style="color:#7c3aed;font-size:1rem;"></i>
+          </span>
+          <div>
+            <div class="fw-semibold" style="font-size:0.9rem;">Total Profit</div>
+            <div class="text-muted" style="font-size:0.75rem;">Revenue − Investment</div>
+          </div>
+        </div>
+        <div class="fw-bold fs-4 text-truncate" id="s-profit">0</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-sm-4">
+    <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #e63946 !important;">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span style="width:36px;height:36px;background:#fdeaea;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;">
+            <i class="fa-solid fa-coins" style="color:#e63946;font-size:1rem;"></i>
+          </span>
+          <div>
+            <div class="fw-semibold" style="font-size:0.9rem;">Total Investment</div>
+            <div class="text-muted" style="font-size:0.75rem;">Cost of sold items</div>
+          </div>
+        </div>
+        <div class="fw-bold fs-4 text-truncate" id="s-investment">0</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-sm-4">
+    <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #06d6a0 !important;">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span style="width:36px;height:36px;background:#e9faf4;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;">
+            <i class="fa-solid fa-arrow-trend-up" style="color:#06d6a0;font-size:1rem;"></i>
+          </span>
+          <div>
+            <div class="fw-semibold" style="font-size:0.9rem;">Daily Profit</div>
+            <div class="text-muted" style="font-size:0.75rem;">Today's net gain</div>
+          </div>
+        </div>
+        <div class="fw-bold fs-4 text-truncate" id="s-daily-profit">0</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LOW STOCK WARNING — only when something really is running out -->
+<div id="low-card" class="card border-0 shadow-sm mb-3 d-none"
+     style="border-left:4px solid #f4a261 !important;">
+  <div class="card-body">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+      <div>
+        <i class="fa-solid fa-triangle-exclamation me-2" style="color:#f4a261;"></i>
+        <strong id="lc-count">0</strong> products are low on stock —
+        <span class="text-muted" id="lc-note"></span>
+      </div>
+      <a href="{{ panel_prefix() }}/admin/products" class="btn btn-sm btn-light">
+        <i class="fa-solid fa-box me-1"></i>View stock
+      </a>
+    </div>
+    <div id="lc-list" class="d-flex flex-wrap gap-2"></div>
+  </div>
+</div>
+
+<!-- STUCK BANNER -->
+<div id="stuck-card" class="card border-0 shadow-sm mb-3 d-none"
+     style="border-left:4px solid #e63946 !important;">
+  <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div>
+      <i class="fa-solid fa-triangle-exclamation me-2" style="color:#e63946;"></i>
+      <strong id="sc-count">0</strong> deposits need attention — <span id="sc-detail" class="text-muted"></span>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ panel_prefix() }}/admin/deposits" class="btn btn-sm btn-light">
+        <i class="fa-solid fa-list me-1"></i>View
+      </a>
+      <button class="btn btn-sm btn-danger" onclick="fixAllStuck()">
+        <i class="fa-solid fa-unlock me-1"></i>Unblock all
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     CHARTS
+     ============================================================ -->
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+  <h5 class="mb-0" style="font-size:1.05rem;">
+    <i class="fa-solid fa-chart-area me-2" style="color:#4361ee;"></i>Charts &amp; analytics
+  </h5>
+  <div class="btn-group btn-group-sm" role="group">
+      <button class="btn btn-outline-secondary" onclick="loadCharts(7)">7 days</button>
+      <button class="btn btn-outline-primary active" onclick="loadCharts(30)">30 days</button>
+      <button class="btn btn-outline-secondary" onclick="loadCharts(90)">90 days</button>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-2" style="font-size:0.95rem;">
+          <i class="fa-solid fa-user-plus me-1" style="color:#4361ee;"></i> New users per day
+        </h6>
+        <div style="height:230px"><canvas id="c-new-users"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-2" style="font-size:0.95rem;">
+          <i class="fa-solid fa-bolt me-1" style="color:#06d6a0;"></i> Active users per day
+        </h6>
+        <div style="height:230px"><canvas id="c-active-users"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-2" style="font-size:0.95rem;">
+          <i class="fa-solid fa-receipt me-1" style="color:#f4a261;"></i> Orders per day
+        </h6>
+        <div style="height:230px"><canvas id="c-orders"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-2" style="font-size:0.95rem;">
+          <i class="fa-solid fa-money-bill-wave me-1" style="color:#e63946;"></i> Deposits per day
+        </h6>
+        <div style="height:230px"><canvas id="c-deposits"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-2" style="font-size:0.95rem;">
+          <i class="fa-solid fa-chart-line me-1" style="color:#4361ee;"></i> Daily revenue
+        </h6>
+        <div style="height:240px"><canvas id="c-revenue"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- QUICK ACTIONS -->
+<div class="row mt-3 g-3">
+  <div class="col-12 mb-1">
+    <h6 class="fw-semibold" style="font-size:0.95rem;">
+      <i class="fa-solid fa-bolt me-2" style="color:#4361ee;"></i>Quick Actions
+    </h6>
+  </div>
+  <div class="col">
+    <a href="{{ panel_prefix() }}/admin/categories" class="text-decoration-none">
+      <div class="card border-0 shadow-sm h-100 quick-action-card" style="border-top:3px solid #7c3aed !important;">
+        <div class="card-body text-center py-4">
+          <div class="quick-action-icon mb-2" style="background:#f3eefe;">
+            <i class="fa-solid fa-folder-tree" style="color:#7c3aed;font-size:1.4rem;"></i>
+          </div>
+          <div class="fw-semibold">Categories</div>
+      <div class="small text-muted mt-1">🗂 Product group manager</div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col">
+    <a href="{{ panel_prefix() }}/admin/products" class="text-decoration-none">
+      <div class="card border-0 shadow-sm h-100 quick-action-card" style="border-top:3px solid #06d6a0 !important;">
+        <div class="card-body text-center py-4">
+          <div class="quick-action-icon mb-2" style="background:#e9faf4;">
+            <i class="fa-solid fa-box" style="color:#06d6a0;font-size:1.4rem;"></i>
+          </div>
+          <div class="fw-semibold">Manage Products</div>
+          <div class="small text-muted mt-1">🧩 <span id="s-partial">0</span> partial &bull; 🚫 <span id="s-blocked">0</span> blocked</div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col">
+    <a href="{{ panel_prefix() }}/admin/orders" class="text-decoration-none">
+      <div class="card border-0 shadow-sm h-100 quick-action-card" style="border-top:3px solid #f4a261 !important;">
+        <div class="card-body text-center py-4">
+          <div class="quick-action-icon mb-2" style="background:#fdf3ea;">
+            <i class="fa-solid fa-receipt" style="color:#f4a261;font-size:1.4rem;"></i>
+          </div>
+          <div class="fw-semibold">Review Orders</div>
+      <div class="small text-muted mt-1">⏳ <span id="s-pending-orders">0</span> pending</div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col">
+    <a href="{{ panel_prefix() }}/admin/deposits" class="text-decoration-none">
+      <div class="card border-0 shadow-sm h-100 quick-action-card" style="border-top:3px solid #e63946 !important;">
+        <div class="card-body text-center py-4">
+          <div class="quick-action-icon mb-2" style="background:#fdeaea;">
+            <i class="fa-solid fa-money-bill-wave" style="color:#e63946;font-size:1.4rem;"></i>
+          </div>
+          <div class="fw-semibold">Review Deposits</div>
+      <div class="small text-muted mt-1">⏳ <span id="s-pending-deposits">0</span> pending</div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col">
+    <a href="{{ panel_prefix() }}/admin/users" class="text-decoration-none">
+      <div class="card border-0 shadow-sm h-100 quick-action-card" style="border-top:3px solid #4361ee !important;">
+        <div class="card-body text-center py-4">
+          <div class="quick-action-icon mb-2" style="background:#eef0fd;">
+            <i class="fa-solid fa-users" style="color:#4361ee;font-size:1.4rem;"></i>
+          </div>
+          <div class="fw-semibold">Manage Users</div>
+      <div class="small text-muted mt-1">🆕 <span id="s-new-24h-qa">0</span> joined today</div>
+        </div>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- ============================================================
+     CATEGORY BREAKDOWN
+     ============================================================ -->
+<div class="mt-4 mb-2">
+  <h6 class="fw-semibold" style="font-size:0.95rem;">
+    <i class="fa-solid fa-folder-tree me-2" style="color:#7c3aed;"></i>Product Categories Breakdown
+  </h6>
+</div>
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th style="padding-left:16px;">Category</th>
+            <th class="text-center">Products</th>
+            <th class="text-center">Stock</th>
+            <th class="text-center">Sold</th>
+            <th class="text-end" style="padding-right:16px;">Revenue</th>
+          </tr>
+        </thead>
+        <tbody id="cat-breakdown-body">
+          <tr><td colspan="5" class="text-center text-muted py-3">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.quick-action-card { transition: transform 0.15s, box-shadow 0.15s; }
+.quick-action-card:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,0.12) !important; }
+.quick-action-icon {
+  width: 52px; height: 52px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center; margin: 0 auto;
+}
+.dashboard-hero { box-shadow: 0 4px 20px rgba(67,97,238,0.3); }
+@keyframes liveBlip {
+  0%,100% { opacity:1; transform:scale(1); }
+  50%      { opacity:.4; transform:scale(1.5); }
+}
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}?v=1"></script>
+<script>
+const DASH = { charts: {}, days: 30 };
+const chartsAvailable = typeof Chart !== 'undefined';
+
+// ---- number formatting -------------------------------------------------
+const nf = n => (n ?? 0).toLocaleString('en-US');
+const money = n => (n ?? 0).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+function set(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
+
+// ---- charts ------------------------------------------------------------
+function drawChart(id, type, labels, datasets) {
+  if (!chartsAvailable) return;
+  if (DASH.charts[id]) { DASH.charts[id].destroy(); DASH.charts[id] = null; }
+  const canvas = document.getElementById(id);
+  if (!canvas) return;
+  DASH.charts[id] = new Chart(canvas.getContext('2d'), {
+    type,
+    data: {
+      labels: labels.map(d => d.slice(5)),      // MM-DD, keeps the axis readable
+      datasets
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: datasets.length > 1, position: 'bottom',
+                  labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { padding: 8 }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxTicksLimit: 12, font: { size: 10 } } },
+        y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } },
+             grid: { color: 'rgba(0,0,0,0.05)' } }
+      }
+    }
+  });
+}
+
+function lineSet(label, data, color) {
+  return {
+    label, data,
+    borderColor: color,
+    backgroundColor: color + '22',
+    fill: true, tension: 0.35,
+    borderWidth: 2, pointRadius: 0, pointHoverRadius: 4
+  };
+}
+function barSet(label, data, color) {
+  return { label, data, backgroundColor: color, borderRadius: 4, maxBarThickness: 22 };
+}
+
+function renderCharts(d) {
+  const s = d.series || {};
+  const labels = d.days || [];
+    drawChart('c-new-users', 'line', labels, [lineSet('New users', s.new_users || [], '#4361ee')]);
+    drawChart('c-active-users', 'line', labels, [lineSet('Active users', s.active_users || [], '#06d6a0')]);
+  drawChart('c-orders', 'bar', labels, [
+    barSet('Total orders', s.orders || [], '#f4a261'),
+    barSet('Delivered', s.delivered_orders || [], '#06d6a0')
+  ]);
+  drawChart('c-deposits', 'bar', labels, [
+    barSet('Total deposits', s.deposits || [], '#e63946'),
+    barSet('Approved', s.approved_deposits || [], '#06d6a0'),
+    barSet('Rejected', s.rejected_deposits || [], '#9aa0a6')
+  ]);
+  drawChart('c-revenue', 'line', labels,
+      [lineSet('Revenue', d.revenue_series || [], '#4361ee')]);
+}
+
+// ---- load + paint ------------------------------------------------------
+async function loadCharts(days) {
+  DASH.days = days || DASH.days;
+  document.querySelectorAll('.btn-group button').forEach(b => {
+    const on = b.textContent.trim().startsWith(
+    {7: '7', 30: '30', 90: '90'}[DASH.days]);
+    b.classList.toggle('active', on);
+    b.classList.toggle('btn-outline-primary', !on);
+    b.classList.toggle('btn-outline-secondary', on);
+  });
+  try {
+    const res = await window.apiFetch('/admin/api/analytics?days=' + DASH.days);
+    const d = await res.json();
+    if (d.ok) renderCharts(d);
+  } catch (e) { console.error('analytics failed', e); }
+}
+
+async function loadSummary() {
+  // Only show dashes on initial load (when all are still showing 0)
+  const firstLoad = document.getElementById('s-users')?.textContent === '0';
+  if (firstLoad) {
+    const statIds = ['s-users','s-products','s-stock','s-orders','s-deposits',
+                     's-revenue','s-credited','s-wallet','s-profit','s-investment','s-daily-profit'];
+    statIds.forEach(id => { const el = document.getElementById(id); if (el) el.textContent = '…'; });
+  }
+
+  let d = null;
+  let extra = {};
+  // SMS badge loads SEPARATELY (fire-and-forget): it used to sit in this
+  // Promise.all, so a slow/dead webhook held back EVERY stat card on the page.
+  window.apiFetch('/admin/api/sms/status', {cache: 'no-store'})
+    .then(resSms => {
+      if (!resSms || !resSms.ok) return;
+      try {
+        const smsJson = resSms.json();
+        Promise.resolve(smsJson).then(j => {
+          const dot   = document.getElementById('dash-sms-dot');
+          const label = document.getElementById('dash-sms-label');
+          if (dot && label) {
+            if (j.online) {
+              dot.style.background = '#06d6a0';
+              dot.style.animation  = 'liveBlip 1.4s ease-in-out infinite';
+              label.textContent = 'Auto Payment • Online';
+            } else {
+              dot.style.background = '#f97316';
+              dot.style.animation  = '';
+              label.textContent = 'Auto Payment • Offline';
+            }
+          }
+        });
+      } catch(_) {}
+    })
+    .catch(() => {});
+  try {
+    const [resAnalytics, resStats] = await Promise.all([
+      window.apiFetch('/admin/api/analytics?days=30', {cache: 'no-store'}),
+      window.apiFetch('/admin/api/stats', {cache: 'no-store'}),
+    ]);
+    if (resAnalytics && resAnalytics.ok) {
+      try {
+        const json = await resAnalytics.json();
+        if (json.ok) d = json;
+      } catch(_) {}
+    }
+    if (resStats && resStats.ok) {
+      try {
+        const json = await resStats.json();
+        if (json.ok) extra = json.data || {};
+      } catch(_) {}
+    }
+  } catch (e) { console.error('dashboard parallel load failed', e); }
+
+  if (d) {
+    const u = d.users || {}, p = d.products || {}, o = d.orders || {}, dp = d.deposits || {};
+    set('s-users', nf(u.total));       set('s-users-active', nf(u.active));
+    set('s-users-inactive', nf(u.inactive)); set('s-users-blocked', nf(u.blocked));
+    set('s-products', nf(p.total));     set('s-stock', nf(p.stock));
+    set('s-low', nf(p.low_stock));
+    set('s-deposits', nf(dp.total));   set('s-dep-pending', nf(dp.pending));
+    set('s-dep-approved', nf(dp.approved)); set('s-dep-rejected', nf(dp.rejected));
+    set('s-orders', nf(o.total));      set('s-ord-pending', nf(o.pending));
+    set('s-ord-delivered', nf(o.delivered)); set('s-ord-rejected', nf(o.rejected));
+    // Every money card prints its unit — Deposit Credit / Wallet are
+    // shop-currency values (BDT claims already divided by the dollar
+    // rate server-side), so a bare number read as "13 million dollars".
+    const cur = d.currency || '';
+    set('s-revenue', money(d.revenue) + ' ' + cur);
+    set('s-credited', money(dp.credited) + ' ' + cur);
+    set('s-wallet', money(d.wallet) + ' ' + cur);
+    set('s-new-24h', nf(u.new_24h));
+    set('s-new-24h-qa', nf(u.new_24h));
+
+    // Profit / Investment
+    set('s-profit',     money(d.profit || 0)     + ' ' + (cur || ''));
+    set('s-investment', money(d.investment || 0) + ' ' + (cur || ''));
+    // Daily profit = last element of daily_profit series (today)
+    const dpArr = d.daily_profit || [];
+    set('s-daily-profit', money(dpArr.length ? dpArr[dpArr.length - 1] : 0) + ' ' + (cur || ''));
+
+    // Category breakdown
+    const cats = d.categories || [];
+    const tbody = document.getElementById('cat-breakdown-body');
+    if (tbody) {
+      if (!cats.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">No categories.</td></tr>';
+      } else {
+        tbody.innerHTML = cats.map(c => `
+          <tr>
+            <td style="padding-left:16px;">
+              <a href="${escHtml((window.__PANEL_PREFIX || '') + '/admin/products?cat=' + encodeURIComponent(c.id))}" class="text-decoration-none fw-semibold">
+                <span style="font-size:1.1rem;">${escHtml(safeEmoji(c.emoji, '📦'))}</span>
+                <span class="ms-2">${escHtml(c.name || c.id)}</span>
+              </a>
+            </td>
+            <td class="text-center"><span class="badge bg-secondary">${nf(c.products)}</span></td>
+            <td class="text-center">
+              <span class="badge ${c.stock <= 0 ? 'bg-danger' : c.stock <= 5 ? 'bg-warning text-dark' : 'bg-success'}">
+                ${nf(c.stock)}
+              </span>
+            </td>
+            <td class="text-center"><span class="badge bg-primary">${nf(c.sold)}</span></td>
+            <td class="text-end fw-semibold" style="padding-right:16px;">${money(c.revenue)}</td>
+          </tr>`).join('');
+      }
+    }
+
+    // Low-stock warning
+    const items = p.low_items || [];
+    if (items.length) {
+      document.getElementById('low-card').classList.remove('d-none');
+      set('lc-count', items.length);
+  set('lc-note', 'Under 10 — customers cannot order once they run out.');
+      const list = document.getElementById('lc-list');
+      list.innerHTML = items.map(it =>
+        `<span class="badge bg-warning text-dark" style="font-size:0.8rem;">
+    ${escHtml(it.name || 'No name')} — <b>${it.stock}</b> pcs
+         </span>`).join('');
+    }
+
+    // Stuck banner
+    const stuck = extra.stuck_deposits ?? 0;
+    if (stuck > 0) {
+      document.getElementById('stuck-card').classList.remove('d-none');
+      set('sc-count', stuck);
+      const bits = [];
+      if (extra.blocked_deposits) bits.push('🚫 ' + extra.blocked_deposits + ' blocked');
+      if (extra.flagged_deposits) bits.push('⚠️ ' + extra.flagged_deposits + ' flagged');
+      if (extra.partial_deposits)  bits.push('🧩 ' + extra.partial_deposits + ' partial');
+      set('sc-detail', bits.join(' • '));
+    }
+    renderCharts(d);
+  }
+
+  set('s-partial', extra.partial_deposits ?? 0);
+  set('s-blocked', extra.blocked_deposits ?? 0);
+  set('s-pending-orders', extra.pending_orders ?? 0);
+  set('s-pending-deposits', (extra.pending_deposits ?? 0));
+}
+
+
+async function fixAllStuck() {
+  if (!confirm('Unblock every stuck deposit?\n\n(no money is credited to a balance)')) return;
+  try {
+    const json = await (await window.apiFetch('/admin/api/deposits/stuck/fix-all', {method:'POST'})).json();
+    // FIX BUG-DA4: use loadSummary() instead of location.reload() — preserves scroll + state
+    if (json.ok) {
+      const t = document.createElement('div');
+      t.className = 'alert alert-success position-fixed bottom-0 end-0 m-3';
+      t.style.cssText = 'z-index:9999;min-width:260px;';
+      t.textContent = '✅ ' + (json.message || 'Fixed!');
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 4000);
+      loadSummary();
+    } else {
+      alert('Error: ' + (json.error || 'Unknown'));
+    }
+  } catch(e) {
+    alert('Network error: ' + e.message);
+  }
+}
+
+function _barColor(pct, defColor) {
+  if (pct >= 100) return '#dc2626';
+  if (pct >= 80)  return '#d97706';
+  return defColor;
+}
+
+function paintClientStatus(ov) {
+  if (!ov || !ov.ok) return;
+  const tn = ov.tenant || {};
+  const bot = ov.bot || {};
+  const q = ov.quota || {};
+
+  const planBadge = document.getElementById('cq-plan-badge');
+  if (planBadge) {
+    planBadge.innerHTML = '<i class="fa-solid fa-box-open me-1"></i>' + escHtml(tn.plan_name || 'Package')
+      + (tn.tier ? ' · ' + escHtml(tn.tier) : '');
+  }
+
+  const expBadge = document.getElementById('cq-expiry-badge');
+  if (expBadge) {
+    if (tn.expired) {
+      expBadge.className = 'badge bg-danger text-white tabular';
+      expBadge.innerHTML = '<i class="fa-solid fa-lock me-1"></i>Subscription Expired';
+    } else if (tn.sub_status === 'suspended') {
+      expBadge.className = 'badge bg-danger text-white tabular';
+      expBadge.innerHTML = '<i class="fa-solid fa-ban me-1"></i>Suspended';
+    } else if (tn.days_left !== null && tn.days_left !== undefined) {
+      expBadge.className = 'badge bg-light text-dark border tabular';
+      expBadge.innerHTML = '<i class="fa-regular fa-clock me-1"></i>' + tn.days_left + 'd remaining';
+    } else {
+      expBadge.className = 'badge bg-light text-dark border tabular';
+      expBadge.innerHTML = '<i class="fa-solid fa-infinity me-1"></i>Active Plan';
+    }
+  }
+
+  const botBadge = document.getElementById('cq-bot-badge');
+  if (botBadge) {
+    if (bot.running) {
+      botBadge.className = 'badge bg-success-subtle text-success border border-success-subtle tabular';
+      botBadge.innerHTML = '<i class="fa-solid fa-circle-play me-1"></i>Bot Live (PID ' + (bot.pid || '') + ')';
+    } else {
+      botBadge.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle tabular';
+      botBadge.innerHTML = '<i class="fa-solid fa-circle-stop me-1"></i>Bot Stopped';
+    }
+  }
+
+  const termBtn = document.getElementById('cq-term-btn');
+  if (termBtn) termBtn.classList.toggle('d-none', !tn.allow_terminal);
+
+  const cpuPct = Math.min(100, Math.max(0, Number(q.cpu || 0)));
+  const ramPct = Math.min(100, Math.max(0, Number(q.ram || 0)));
+  const storPct = Math.min(100, Math.max(0, Number(q.storage || 0)));
+
+  set('cq-cpu-txt', (q.used_cpu != null ? Number(q.used_cpu).toFixed(1) : '0') + '% / ' + (q.cpu_limit ? q.cpu_limit + '%' : '∞'));
+  const cpuBar = document.getElementById('cq-cpu-bar');
+  if (cpuBar) { cpuBar.style.width = cpuPct + '%'; cpuBar.style.background = _barColor(Number(q.cpu || 0), '#673de6'); }
+
+  set('cq-ram-txt', (q.used_ram_mb != null ? Number(q.used_ram_mb).toFixed(0) : '0') + ' MB / ' + (q.ram_limit ? q.ram_limit + ' MB' : '∞'));
+  const ramBar = document.getElementById('cq-ram-bar');
+  if (ramBar) { ramBar.style.width = ramPct + '%'; ramBar.style.background = _barColor(Number(q.ram || 0), '#4361ee'); }
+
+  set('cq-stor-txt', (q.used_storage_mb != null ? Number(q.used_storage_mb).toFixed(2) : '0') + ' MB / ' + (q.storage_limit ? q.storage_limit + ' MB' : '∞'));
+  const storBar = document.getElementById('cq-stor-bar');
+  if (storBar) { storBar.style.width = storPct + '%'; storBar.style.background = _barColor(Number(q.storage || 0), '#059669'); }
+
+  const alertBox = document.getElementById('client-alert-banner');
+  const alerts = ov.alerts || [];
+  if (alertBox) {
+    if (alerts.length) {
+      const top = alerts[0];
+      alertBox.classList.remove('d-none');
+      alertBox.className = 'alert py-2 px-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2 '
+        + (top.level === 'critical' ? 'alert-danger' : 'alert-warning');
+      set('cal-title', top.title || 'Workspace Alert');
+      set('cal-detail', top.detail || '');
+    } else {
+      alertBox.classList.add('d-none');
+    }
+  }
+}
+
+async function loadClientStatusOverview() {
+  try {
+    const r = await window.apiFetch('/admin/api/client/status-overview', { cache: 'no-store' });
+    const j = await r.json();
+    if (j.ok) paintClientStatus(j);
+  } catch (_e) {}
+}
+
+async function clientBotCtrl(act) {
+  try {
+    const r = await window.apiFetch('/admin/api/bot/' + act, { method: 'POST' });
+    const j = await r.json();
+    const t = document.createElement('div');
+    t.className = 'alert position-fixed bottom-0 end-0 m-3 ' + (j.ok ? 'alert-success' : 'alert-danger');
+    t.style.cssText = 'z-index:9999;min-width:260px;';
+    t.textContent = j.message || j.error || (j.ok ? 'Done' : 'Action blocked');
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 4200);
+    loadClientStatusOverview();
+  } catch (_e) {}
+}
+
+const _origLoadSummary = loadSummary;
+loadSummary = async function () {
+  await Promise.all([_origLoadSummary(), loadClientStatusOverview()]);
+};
+
+window.onReady(loadSummary);
+// Note: LiveUpdater in base.html automatically re-calls loadSummary every 3s.
+</script>
+{% endblock %}

@@ -1,0 +1,369 @@
+{% extends "base.html" %}
+{% block title %}Workspace Terminal — {{ shop_brand_name() }}{% endblock %}
+{% block page_title %}Workspace Terminal{% endblock %}
+
+{% block extra_css %}
+<style>
+  .ct-topbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .ct-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .ct-actions .btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  @media (max-width: 992px) {
+    .ct-actions { flex-wrap: wrap; width: 100%; }
+  }
+  .ct-quick-wrap {
+    background: var(--card, #fff);
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+  }
+  .ct-cat-tab {
+    border: 0; background: transparent; color: #64748b;
+    font-size: 0.74rem; font-weight: 600; padding: 4px 10px;
+    border-radius: 7px; cursor: pointer;
+  }
+  .ct-cat-tab.active {
+    background: #f0ebff;
+    color: #5b21b6;
+  }
+  .ct-qcmd {
+    border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a;
+    border-radius: 7px; padding: 4px 9px; font-size: 0.73rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    cursor: pointer; transition: all .12s;
+  }
+  .ct-qcmd:hover {
+    background: #eef2ff; border-color: #673de6; color: #4338ca;
+  }
+  .ct-window {
+    background: #0c0c0c; border-radius: 10px; overflow: hidden;
+    border: 1px solid #2b2b2b; box-shadow: 0 12px 34px rgba(0,0,0,.22);
+    display: flex; flex-direction: column;
+  }
+  .ct-window.fullscreen {
+    position: fixed; inset: 10px; z-index: 2050; border-radius: 10px;
+  }
+  .ct-titlebar {
+    background: #202020; color: #e5e7eb; height: 38px;
+    display: flex; align-items: flex-end; justify-content: space-between;
+    padding: 0 0 0 10px; user-select: none; border-bottom: 1px solid #2d2d2d;
+  }
+  .ct-tab {
+    background: #0c0c0c; color: #f3f4f6; height: 31px;
+    padding: 0 14px; border-radius: 7px 7px 0 0;
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 0.78rem; font-weight: 500;
+    max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .ct-winbtns { display: flex; height: 38px; flex-shrink: 0; }
+  .ct-winbtn {
+    width: 40px; height: 38px; border: 0; background: transparent;
+    color: #9ca3af; font-size: 0.78rem; display: inline-flex;
+    align-items: center; justify-content: center; cursor: pointer;
+  }
+  .ct-winbtn:hover { background: #333; color: #fff; }
+  .ct-screen {
+    background: #0c0c0c; color: #cccccc;
+    font-family: 'Cascadia Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
+    font-size: 0.84rem; line-height: 1.55;
+    padding: 14px 16px; height: calc(100vh - 340px); min-height: 360px;
+    overflow-y: auto; cursor: text; word-break: break-word;
+  }
+  .ct-window.fullscreen .ct-screen { height: calc(100vh - 60px); }
+  .ct-line { white-space: pre-wrap; margin: 0; }
+  .ct-ps { color: #facc15; }
+  .ct-path { color: #38bdf8; }
+  .ct-ok { color: #4ade80; }
+  .ct-err { color: #f87171; }
+  .ct-mut { color: #9ca3af; }
+  .ct-prompt-row {
+    display: flex; align-items: center; gap: 6px; margin-top: 2px;
+  }
+  .ct-prompt-prefix { color: #e5e7eb; white-space: nowrap; flex-shrink: 0; }
+  #ct-inline-input {
+    background: transparent; border: 0; outline: none; color: #ffffff;
+    font-family: inherit; font-size: inherit; line-height: inherit;
+    flex: 1 1 auto; min-width: 80px; padding: 0; margin: 0;
+    caret-color: #ffffff;
+  }
+  @media (max-width: 768px) {
+    .ct-screen { height: 52vh; min-height: 300px; font-size: 0.78rem; padding: 12px; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Top Telemetry & Workspace Action Bar (Matches Super Admin Hosting Shell) -->
+<div class="ct-topbar-row">
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <span class="fw-bold" style="font-size:0.95rem;"><i class="fa-solid fa-terminal me-1" style="color:#673de6;"></i>Workspace Shell</span>
+    <span class="badge bg-secondary tabular" id="ct-live-stats" style="font-size:0.72rem;">CPU — · RAM — · Storage —</span>
+    <span class="badge bg-primary" style="font-size:0.7rem;"><i class="fa-solid fa-lock me-1"></i>Strict Quota Sandbox</span>
+  </div>
+  <div class="ct-actions">
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clientTermBotCtrl('restart')">
+      <i class="fa-solid fa-rotate"></i>Restart Bot
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="runClientCmd('tail -n 35 bot.log')">
+      <i class="fa-solid fa-file-lines"></i>Bot Log
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearClientTerm()">
+      <i class="fa-solid fa-eraser"></i>Clear
+    </button>
+  </div>
+</div>
+
+<!-- Quick Commands ABOVE Terminal Window -->
+<div class="ct-quick-wrap">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+    <div class="d-flex gap-1 flex-wrap" id="ct-cats">
+      <button type="button" class="ct-cat-tab active" onclick="setClientCat('workspace', this)">Workspace Files</button>
+      <button type="button" class="ct-cat-tab" onclick="setClientCat('logs', this)">Logs &amp; Errors</button>
+      <button type="button" class="ct-cat-tab" onclick="setClientCat('storage', this)">Quota &amp; Storage</button>
+      <button type="button" class="ct-cat-tab" onclick="setClientCat('health', this)">Database Health</button>
+    </div>
+    <span class="text-muted" style="font-size:0.71rem;"><i class="fa-solid fa-shield-halved me-1"></i>Isolated client container · Click any command or type inline below</span>
+  </div>
+  <div class="d-flex flex-wrap gap-2" id="ct-quick-list"></div>
+</div>
+
+<!-- Windows Terminal / PowerShell Style Window (Direct Prompt Input) -->
+<div class="ct-window" id="ct-window">
+  <div class="ct-titlebar">
+    <div class="ct-tab">
+      <span style="background:#673de6;color:#fff;padding:1px 5px;border-radius:4px;font-size:0.68rem;font-weight:700;">PS</span>
+      <span>Client Workspace: {{ shop_brand_name() }}</span>
+    </div>
+    <div class="ct-winbtns">
+      <button type="button" class="ct-winbtn" onclick="clearClientTerm()" title="Clear (Ctrl+L)"><i class="fa-solid fa-broom"></i></button>
+      <button type="button" class="ct-winbtn" onclick="toggleClientFull()" title="Toggle Fullscreen"><i class="fa-regular fa-square"></i></button>
+    </div>
+  </div>
+  <div class="ct-screen" id="ct-screen" onclick="focusClientPrompt()">
+    <div id="ct-history"></div>
+    <div class="ct-prompt-row">
+      <span class="ct-prompt-prefix"><span class="ct-ps">PS</span> <span class="ct-path" id="ct-cwd">~</span>&gt;</span>
+      <input type="text" id="ct-inline-input" autocomplete="off" spellcheck="false" autocapitalize="off"
+             aria-label="Workspace terminal prompt" onkeydown="clientTermKey(event)">
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const CT_CATS = {
+  workspace: [
+    ['pwd', 'Current Workspace'],
+    ['ls -la', 'List Files'],
+    ['find . -maxdepth 2', 'Directory Tree'],
+    ['stat database.json', 'Database Metadata'],
+  ],
+  logs: [
+    ['tail -n 35 bot.log', 'Latest Bot Logs'],
+    ['tail -n 100 bot.log | grep -i error', 'Recent Errors'],
+    ['wc -l bot.log', 'Log Line Count'],
+    ['ls -lh bot.log', 'Log File Size'],
+  ],
+  storage: [
+    ['du -sh .', 'Total Workspace Size'],
+    ['du -ah --max-depth=1', 'Size Per File'],
+    ['ls -lh database.json bot.log', 'Core File Sizes'],
+  ],
+  health: [
+    ['cat bot.pid', 'Bot PID'],
+    ['date -u', 'Server UTC Time'],
+    ['head -n 5 bot.log', 'Bot Startup Header'],
+  ],
+};
+
+let CT_ACTIVE_CAT = 'workspace';
+let CT_HIST = [];
+let CT_HIST_IDX = -1;
+let CT_CWD = '';
+let CT_BUSY = false;
+
+function setClientCat(cat, btn) {
+  CT_ACTIVE_CAT = cat;
+  document.querySelectorAll('#ct-cats .ct-cat-tab').forEach(function (b) { b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  renderClientQuick();
+}
+
+function renderClientQuick() {
+  const list = CT_CATS[CT_ACTIVE_CAT] || [];
+  document.getElementById('ct-quick-list').innerHTML = list.map(function (pair) {
+    return '<button type="button" class="ct-qcmd" onclick="runClientCmd(\'' + escJs(pair[0]) + '\')" title="' + escHtml(pair[1]) + '">'
+      + escHtml(pair[0]) + '</button>';
+  }).join('');
+}
+
+function appendClientLog(text, cls) {
+  const box = document.getElementById('ct-history');
+  const div = document.createElement('div');
+  div.className = 'ct-line' + (cls ? (' ' + cls) : '');
+  div.textContent = text;
+  box.appendChild(div);
+  scrollClientBottom();
+}
+
+function appendClientEcho(cwdDisplay, cmd) {
+  const box = document.getElementById('ct-history');
+  const div = document.createElement('div');
+  div.className = 'ct-line';
+  const s1 = document.createElement('span'); s1.className = 'ct-ps'; s1.textContent = 'PS ';
+  const s2 = document.createElement('span'); s2.className = 'ct-path'; s2.textContent = cwdDisplay || '~';
+  const s3 = document.createElement('span'); s3.textContent = '> ' + cmd;
+  div.appendChild(s1); div.appendChild(s2); div.appendChild(s3);
+  box.appendChild(div);
+  scrollClientBottom();
+}
+
+function scrollClientBottom() {
+  const scr = document.getElementById('ct-screen');
+  if (scr) scr.scrollTop = scr.scrollHeight;
+}
+
+function focusClientPrompt() {
+  if (window.getSelection && String(window.getSelection()).length > 0) return;
+  const inp = document.getElementById('ct-inline-input');
+  if (inp) inp.focus();
+}
+
+function clearClientTerm() {
+  document.getElementById('ct-history').innerHTML = '';
+  appendClientLog('Screen cleared. Workspace sandbox ready.', 'ct-mut');
+  focusClientPrompt();
+}
+
+function toggleClientFull() {
+  document.getElementById('ct-window').classList.toggle('fullscreen');
+  focusClientPrompt();
+}
+
+function clientTermKey(e) {
+  const inp = document.getElementById('ct-inline-input');
+  if (e.ctrlKey && e.key.toLowerCase() === 'l') {
+    e.preventDefault();
+    clearClientTerm();
+    return;
+  }
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const cmd = (inp.value || '').trim();
+    inp.value = '';
+    if (cmd) runClientCmd(cmd);
+    else appendClientEcho(document.getElementById('ct-cwd').textContent, '');
+    return;
+  }
+  if (e.key === 'ArrowUp') {
+    if (CT_HIST_IDX < CT_HIST.length - 1) {
+      CT_HIST_IDX++;
+      inp.value = CT_HIST[CT_HIST_IDX];
+    }
+    e.preventDefault();
+    return;
+  }
+  if (e.key === 'ArrowDown') {
+    if (CT_HIST_IDX > 0) {
+      CT_HIST_IDX--;
+      inp.value = CT_HIST[CT_HIST_IDX];
+    } else {
+      CT_HIST_IDX = -1;
+      inp.value = '';
+    }
+    e.preventDefault();
+  }
+}
+
+async function runClientCmd(cmd) {
+  if (!cmd || CT_BUSY) return;
+  const cleaned = cmd.trim();
+  if (!cleaned) return;
+  if (cleaned.toLowerCase() === 'cls' || cleaned.toLowerCase() === 'clear') {
+    clearClientTerm();
+    return;
+  }
+  CT_HIST.unshift(cleaned);
+  CT_HIST_IDX = -1;
+
+  const cwdDisplay = document.getElementById('ct-cwd').textContent || '~';
+  appendClientEcho(cwdDisplay, cleaned);
+
+  CT_BUSY = true;
+  try {
+    const r = await window.apiFetch('/admin/api/client-terminal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cmd: cleaned, cwd: CT_CWD }),
+    });
+    const j = await r.json();
+    if (j.cwd) CT_CWD = j.cwd;
+    if (j.display_cwd) document.getElementById('ct-cwd').textContent = j.display_cwd;
+    if (j.ok) {
+      const out = (j.output || '').replace(/\n+$/, '');
+      if (out) appendClientLog(out);
+    } else {
+      appendClientLog('[LOCKED / BLOCKED] ' + (j.error || 'Command failed'), 'ct-err');
+    }
+  } catch (e) {
+    appendClientLog('[NETWORK ERROR] ' + e, 'ct-err');
+  } finally {
+    CT_BUSY = false;
+    focusClientPrompt();
+  }
+}
+
+async function clientTermBotCtrl(mode) {
+  appendClientLog('Sending ' + mode + ' signal to client bot...', 'ct-mut');
+  try {
+    const r = await window.apiFetch('/admin/api/bot/' + mode, { method: 'POST' });
+    const j = await r.json();
+    appendClientLog(j.message || j.error || (j.ok ? 'Bot restarted.' : 'Blocked by quota/lock.'), j.ok ? 'ct-ok' : 'ct-err');
+    loadClientTermStats();
+  } catch (e) {
+    appendClientLog('[ERROR] ' + e, 'ct-err');
+  }
+}
+
+async function loadClientTermStats() {
+  try {
+    const r = await window.apiFetch('/admin/api/client/status-overview', { cache: 'no-store' });
+    const j = await r.json();
+    if (!j.ok) return;
+    const q = j.quota || {};
+    const b = document.getElementById('ct-live-stats');
+    if (b) {
+      b.className = 'badge tabular ' + (q.over ? 'bg-danger' : 'bg-secondary');
+      b.textContent = 'CPU ' + Number(q.used_cpu || 0).toFixed(1) + '/' + (q.cpu_limit || '∞') + '%'
+        + ' · RAM ' + Number(q.used_ram_mb || 0).toFixed(0) + '/' + (q.ram_limit || '∞') + 'MB'
+        + ' · Disk ' + Number(q.used_storage_mb || 0).toFixed(2) + '/' + (q.storage_limit || '∞') + 'MB';
+    }
+  } catch (_e) {}
+}
+
+window.onReady(function () {
+  renderClientQuick();
+  appendClientLog('Cloud Workspace Shell — Isolated Client Container', 'ct-ok');
+  appendClientLog('Strict Package Quota Lock Active: resources are bounded to your plan limits.', 'ct-mut');
+  runClientCmd('pwd');
+  loadClientTermStats();
+  setInterval(loadClientTermStats, 10000);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "install/base.html" %}
+{% block title %}Site Information{% endblock %}
+{% block content %}
+    <div class="steps-content">
+        <div class="steps-body">
+            <div class="col-lg-8 col-xl-7 col-xxl-6 mx-auto">
+                <div class="mb-4 text-center">
+                    <h2 class="fw-light mb-2">Site Information</h2>
+                    <p class="fw-light text-muted mb-0">Set up your bot and the owner (admin) account.</p>
+                </div>
+
+                {% if result %}
+                <div class="alert alert-success text-center mb-4">
+                    <i class="fa-solid fa-circle-check me-1"></i> {{ result }}
+                </div>
+                {% endif %}
+
+                {% if error %}
+                <div class="alert alert-danger text-center mb-4">
+                    <i class="fa-solid fa-circle-exclamation me-1"></i> {{ error }}
+                </div>
+                {% endif %}
+
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <form method="post" action="{{ url_for('install.site_info_post') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                            <div class="mb-3">
+                                <label class="form-label">Bot Token <span class="text-muted small">(Optional &mdash; can be set later in Settings)</span></label>
+                                <input type="text" name="bot_token" class="form-control form-control-md"
+                                       value="{{ bot_token or '' }}" placeholder="1234567890:AA...">
+                                <div class="form-text">Get this from <code>@BotFather</code> in Telegram, or leave blank if launching Super Admin SaaS only.</div>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Bot Name</label>
+                                    <input type="text" name="bot_name" class="form-control form-control-md"
+                                           value="{{ bot_name or 'Auto Store' }}" placeholder="Auto Store">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Admin Username</label>
+                                    <input type="text" name="admin_username" class="form-control form-control-md"
+                                           value="{{ admin_username or '' }}" placeholder="yourusername">
+                                    <div class="form-text">Your Telegram @username (without @) for the Support button.</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Admin Telegram ID</label>
+                                    <input type="number" name="admin_id" class="form-control form-control-md"
+                                           value="{{ admin_id or 0 }}" placeholder="0">
+                                    <div class="form-text">Leave <code>0</code> to auto-claim ownership on first <code>/start</code>, or paste your numeric ID.</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Admin Panel Password <span class="text-danger">*</span></label>
+                                    <div class="input-button">
+                                        <input type="password" name="admin_password" id="ap-pass"
+                                               class="form-control form-control-md" value="{{ admin_password or '' }}" placeholder="••••••••" required>
+                                        <button type="button" onclick="toggleAp()">
+                                            <i class="fa-regular fa-eye" id="ap-pass-icon"></i>
+                                        </button>
+                                    </div>
+                                    <div class="form-text">Used to log in to this web admin panel.</div>
+                                </div>
+                            </div>
+
+                            <div class="text-center mt-4">
+                                <button type="submit" class="btn btn-primary btn-md">
+                                    <i class="fa-solid fa-check me-1"></i> Save &amp; Complete
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+{% block scripts %}
+<script>
+function toggleAp() {
+    var i = document.getElementById('ap-pass');
+    var ic = document.getElementById('ap-pass-icon');
+    if (i.type === 'password') { i.type = 'text'; ic.classList.replace('fa-eye','fa-eye-slash'); }
+    else { i.type = 'password'; ic.classList.replace('fa-eye-slash','fa-eye'); }
+}
+</script>
+{% endblock %}

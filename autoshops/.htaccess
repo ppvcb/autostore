@@ -1,0 +1,50 @@
+# ============================================================
+#  AutoStore — Root .htaccess  (cPanel LiteSpeed / Passenger)
+# ============================================================
+
+# --- LiteSpeed Passenger handler ------------------------------
+<IfModule Litespeed>
+    RewriteEngine On
+    RewriteRule .* - [E=noabort:1]
+    RewriteRule .* - [E=noproxy:1]
+</IfModule>
+
+# --- Apache mod_rewrite (fallback) ----------------------------
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # Static vendor files served directly (speed)
+    RewriteRule ^static/vendor/ - [L]
+
+    # Everything else → Passenger WSGI
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ passenger_wsgi.py [QSA,L]
+</IfModule>
+
+# --- Security headers -----------------------------------------
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+# --- Block direct access to sensitive files -------------------
+<FilesMatch "\.(json|sh|log|pid|lock|secrets|cfg|env|pyc)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order deny,allow
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Allow passenger_wsgi.py to be executed by the server
+<Files "passenger_wsgi.py">
+    <IfModule mod_authz_core.c>
+        Require all granted
+    </IfModule>
+</Files>
+
+Options -Indexes
+AddDefaultCharset UTF-8

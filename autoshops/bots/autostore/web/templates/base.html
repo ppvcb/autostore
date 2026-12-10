@@ -1,0 +1,3273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <script>
+    (function () {
+      try {
+        var proto = Object.getPrototypeOf(window);
+        var own = Object.getOwnPropertyDescriptor(window, 'fetch');
+        var pDesc = proto ? Object.getOwnPropertyDescriptor(proto, 'fetch') : null;
+        var nativeFetch = window.fetch;
+        if (!own && pDesc && typeof pDesc.get === 'function' && !pDesc.set && typeof nativeFetch === 'function') {
+          Object.defineProperty(window, 'fetch', { value: nativeFetch, writable: true, configurable: true, enumerable: true });
+        } else if (own && own.configurable && !own.writable && typeof own.get === 'function' && !own.set && typeof nativeFetch === 'function') {
+          Object.defineProperty(window, 'fetch', { value: nativeFetch, writable: true, configurable: true, enumerable: true });
+        }
+      } catch (_e) {}
+      window.addEventListener('error', function (ev) {
+        if (ev && typeof ev.filename === 'string' && ev.filename.indexOf('chrome-extension://') === 0) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', function (ev) {
+        var st = ev && ev.reason && ev.reason.stack ? String(ev.reason.stack) : '';
+        var msg = ev && ev.reason && ev.reason.message ? String(ev.reason.message) : '';
+        if (st.indexOf('chrome-extension://') !== -1 || (msg.indexOf('fetch') !== -1 && st.indexOf('executors/') !== -1)) {
+          ev.preventDefault();
+        }
+      }, true);
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Auto Store Admin{% endblock %}</title>
+  <!-- App icon: drop your logo at web/static/logo.png and it shows
+       up here (favicon), on the login card, and in the sidebar automatically. -->
+  <link rel="icon" type="image/png" href="/static/logo.png">
+  <link rel="apple-touch-icon" href="/static/logo.png">
+  <meta name="theme-color" content="#7c3aed">
+  <!-- Bootstrap 5.3 — VENDORED LOCALLY (no CDN). A blocked/slow CDN meant
+       bootstrap.Modal was undefined on the page, which killed every modal
+       button in the panel (Products "Loading...", Add Product dead). -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}?v=1">
+  <!-- Font Awesome 6.5 — vendored locally (icons must never depend on a CDN) -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css-all.min.css') }}?v=1">
+  <!-- Fonts: Preconnect & DNS-prefetch for fastest rendering -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="dns-prefetch" href="https://fonts.googleapis.com">
+  <!-- NON-BLOCKING fonts: this stylesheet used to be render-blocking, so on a
+       slow/Google-blocked network every page sat blank ~3s waiting for it.
+       Loaded async (media swap trick) + system fallbacks below, so text paints
+       INSTANTLY with the local font and upgrades when/if Google answers. -->
+  <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null"
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap">
+  <noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap">
+  </noscript>
+  <style>
+    :root {
+      --primary:       #6d28d9;
+      --primary-light: #7c3aed;
+      --primary-soft:  #ede9fe;
+      --success:       #10b981;
+      --warning:       #f59e0b;
+      --danger:        #ef4444;
+      --info:          #3b82f6;
+      /* Sidebar — deep purple-navy, same shade as earnfast.cyou */
+      --sidebar-bg:    #1c1139;
+      --sidebar-bg2:   #130d2a;
+      --sidebar-text:  rgba(255,255,255,.72);
+      --sidebar-hover: rgba(255,255,255,.09);
+      --sidebar-active-start: rgba(124,58,237,.55);
+      --sidebar-active-end:   rgba(124,58,237,.12);
+      --sidebar-accent: #c4b5fd;
+      --ai-color: #8b5cf6;
+      --ink:      #1a1630;
+      --ink2:     #2d2850;
+      --muted:    #6d6a88;
+      --line:     #eae8f4;
+      --card:     #ffffff;
+      --page-bg:  #f6f4fc;
+      --radius:   16px;
+      --radius-sm: 10px;
+      --text-muted: var(--muted);
+      --border: var(--line);
+      --bg: var(--page-bg);
+      --text: var(--ink);
+      --shadow-xs: 0 1px 3px rgba(30,20,60,.05);
+      --shadow-sm: 0 2px 8px rgba(76,29,149,.07), 0 1px 2px rgba(30,20,60,.04);
+      --shadow-md: 0 6px 24px rgba(76,29,149,.13);
+      --shadow-lg: 0 16px 48px rgba(76,29,149,.20);
+    }
+
+    html {
+      background: var(--page-bg);
+    }
+
+    @view-transition {
+      navigation: auto;
+    }
+
+    @keyframes vtFadeIn {
+      from { opacity: 0.45; transform: translateY(2px); }
+      to   { opacity: 1;    transform: translateY(0); }
+    }
+
+    ::view-transition-old(root) {
+      animation: none;
+    }
+    ::view-transition-new(root) {
+      animation: none;
+    }
+    ::view-transition-old(app-content) {
+      animation: none;
+      opacity: 0;
+    }
+    ::view-transition-new(app-content) {
+      animation: vtFadeIn 130ms ease-out both;
+    }
+
+    #sidebar {
+      view-transition-name: app-sidebar;
+    }
+    #topbar {
+      view-transition-name: app-topbar;
+    }
+
+    body {
+      margin: 0;
+      background: var(--page-bg);
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Bengali', 'Segoe UI', sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    body, .form-control, .form-select, .form-label, .table, .badge, .btn {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Bengali', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    /* ---- Sidebar ---- */
+    #sidebar {
+      width: 264px;
+      height: 100vh;
+      /* Settings sub-menu grew the sidebar past one screen — internal
+         vertical scroll keeps lower items reachable. */
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: linear-gradient(180deg, var(--sidebar-bg) 0%, var(--sidebar-bg2) 100%);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0; left: 0;
+      z-index: 1000;
+      transition: transform 0.28s cubic-bezier(.4,0,.2,1);
+      box-shadow: 4px 0 24px rgba(18,8,42,.18);
+      border-right: 1px solid rgba(255,255,255,.04);
+    }
+
+    /* Brand area */
+    #sidebar .sidebar-brand {
+      padding: 20px 16px 16px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      letter-spacing: .1px;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+      margin-bottom: 6px;
+    }
+    #sidebar .sidebar-brand .brand-logo {
+      width: 34px; height: 34px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex: 0 0 auto;
+      box-shadow: 0 4px 14px rgba(0,0,0,.30);
+      border: 1.5px solid rgba(255,255,255,.15);
+    }
+    #sidebar .sidebar-brand i {
+      color: var(--sidebar-accent);
+      background: rgba(196,181,253,.15);
+      width: 34px; height: 34px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .95rem;
+      flex: 0 0 auto;
+    }
+    #sidebar .brand-text {
+      font-size: .97rem;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #sidebar .brand-sub {
+      font-size: .68rem;
+      color: rgba(255,255,255,.38);
+      font-weight: 500;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      margin-top: 1px;
+    }
+
+    /* Nav section label */
+    #sidebar .nav-section {
+      font-size: .66rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,.28);
+      padding: 14px 18px 4px;
+      user-select: none;
+    }
+
+    /* Nav links */
+    #sidebar nav { padding: 4px 0 8px; }
+    #sidebar nav a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 14px;
+      margin: 2px 10px;
+      border-radius: 10px;
+      color: var(--sidebar-text);
+      text-decoration: none;
+      font-size: .875rem;
+      font-weight: 500;
+      transition: all .17s ease;
+      position: relative;
+      white-space: nowrap;
+    }
+    #sidebar nav a:hover {
+      color: #fff;
+      background: var(--sidebar-hover);
+    }
+    #sidebar nav a.active {
+      color: #fff;
+      background: linear-gradient(90deg, var(--sidebar-active-start), var(--sidebar-active-end));
+      font-weight: 600;
+      box-shadow: inset 0 0 0 1px rgba(196,181,253,.18);
+    }
+    #sidebar nav a.active::before {
+      content: '';
+      position: absolute;
+      left: -10px; top: 50%;
+      width: 3px; height: 20px;
+      border-radius: 0 3px 3px 0;
+      background: var(--sidebar-accent);
+      transform: translateY(-50%);
+    }
+    #sidebar nav a i {
+      width: 16px;
+      text-align: center;
+      font-size: .85rem;
+      color: rgba(255,255,255,.55);
+      flex-shrink: 0;
+      transition: color .17s, transform .25s cubic-bezier(.34,1.56,.64,1);
+    }
+    #sidebar nav a:hover i  { color: rgba(255,255,255,.9); transform: scale(1.25); }
+    #sidebar nav a.active i { color: var(--sidebar-accent); }
+
+    #sidebar nav a .badge {
+      background: rgba(239,68,68,.85);
+      color: #fff;
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-size: .64rem;
+      font-weight: 700;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
+    /* Sidebar footer — kept readable: .25 alpha was all but invisible
+       against the dark gradient, so the copyright line looked missing.
+       The rule above it is soft, so the footer reads as a footer and
+       not as a stray line. */
+    #sidebar .sidebar-footer {
+      margin-top: auto;
+      padding: 14px 18px 18px;
+      font-size: .72rem;
+      color: rgba(255,255,255,.55);
+      border-top: 1px solid rgba(255,255,255,.08);
+      text-align: center;
+      flex-shrink: 0;
+      letter-spacing: .02em;
+    }
+    #sidebar .sidebar-footer::before {
+      content: "";
+      display: block;
+      width: 26px;
+      height: 2px;
+      margin: 0 auto 10px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent);
+    }
+
+    /* Settings SUB-MENU (shown only on /admin/settings) */
+    .settings-sub {
+      padding: 4px 10px 6px;
+      margin-left: 12px;
+      border-left: 2px solid rgba(196,181,253,.22);
+    }
+    .settings-sub ul { list-style: none; margin: 0; padding: 0; }
+    .settings-sub li { margin: 1px 0; }
+    .settings-sub .nav-link {
+      display: block;
+      padding: 6px 10px;
+      font-size: .78rem;
+      color: rgba(255,255,255,.72);
+      text-decoration: none;
+      border-radius: 8px;
+      transition: background .15s ease, color .15s ease;
+      border: 0;
+      background: transparent;
+      white-space: nowrap;
+    }
+    .settings-sub .nav-link:hover {
+      background: rgba(255,255,255,.08);
+      color: #fff;
+    }
+    .settings-sub .nav-link.active {
+      background: rgba(124,58,237,.28);
+      color: #fff;
+      font-weight: 600;
+      border-bottom: 0;
+    }
+
+    /* ---- Main layout ---- */
+    #main-wrap {
+      margin-left: 264px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--page-bg);
+      overflow-x: hidden;
+    }
+
+    /* ---- Top navbar ---- */
+    #topbar {
+      background: rgba(255,255,255,.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--line);
+      padding: 0 24px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      box-shadow: 0 1px 0 rgba(109,40,217,.06);
+    }
+    #topbar .page-title {
+      font-weight: 700;
+      font-size: .97rem;
+      color: var(--ink);
+      letter-spacing: -.15px;
+    }
+    #topbar .topbar-right a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: .85rem;
+      margin-left: 12px;
+      padding: 6px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      transition: all .15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    #topbar .topbar-right a:hover {
+      color: var(--danger);
+      background: rgba(239,68,68,.07);
+      border-color: rgba(239,68,68,.15);
+    }
+
+    /* ---- Content ---- */
+    #content {
+      padding: 24px 28px;
+      flex: 1;
+      max-width: 1540px;
+    }
+    @media (max-width: 1200px) { #content { padding: 20px; } }
+
+    /* ---- Stat cards ---- */
+    .stat-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      padding: 18px 20px 16px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: transform .18s ease, box-shadow .18s ease;
+      border: 1px solid rgba(109,40,217,.055);
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 3.5px;
+      background: var(--card-color, var(--primary-light));
+      border-radius: 0 2px 2px 0;
+    }
+    .stat-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-md);
+    }
+    .stat-card .stat-icon {
+      font-size: .98rem;
+      color: #fff;
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      background: var(--card-color, var(--primary-light));
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 14px color-mix(in srgb, var(--card-color, #7c3aed) 30%, transparent);
+      margin-bottom: 4px;
+      flex-shrink: 0;
+    }
+    .stat-card .stat-value {
+      font-size: 1.85rem;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -.5px;
+      line-height: 1;
+    }
+    .stat-card .stat-label {
+      font-size: .78rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .stat-card .stat-sub {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .stat-card .stat-sub .chip {
+      font-size: .7rem;
+      line-height: 1.5;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f2f0fa;
+      color: #56536e;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+    .stat-card .stat-sub .chip.ok   { background: #eaf7f1; color: #0b6e4a; }
+    .stat-card .stat-sub .chip.warn { background: #fef4e7; color: #8a5204; }
+    .stat-card .stat-sub .chip.bad  { background: #fdeeed; color: #a31e1e; }
+    .stat-card .stat-sub .chip.mut  { background: #f0eff8; color: #65637a; }
+    .stat-card .stat-sub .chip i { font-size: .62rem; }
+
+    /* ============ GLOBAL SURFACE POLISH (cards, tables, forms) ======== */
+    .card {
+      border: 1px solid rgba(109,40,217,.07) !important;
+      border-radius: var(--radius) !important;
+      box-shadow: var(--shadow-sm) !important;
+      background: var(--card);
+      transition: box-shadow .18s ease, transform .18s ease;
+    }
+    .card:hover { box-shadow: var(--shadow-md) !important; }
+    .card-header {
+      background: transparent;
+      border-bottom: 1px solid var(--line) !important;
+      font-weight: 650;
+      color: var(--ink);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: .9rem;
+    }
+    .card-body { padding: 20px; }
+
+    .table { border-radius: 12px; overflow: hidden; margin-bottom: 0; }
+    .table > thead { background: #faf8ff; }
+    .table thead th {
+      font-size: .71rem;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--muted);
+      font-weight: 700;
+      border-bottom: 1px solid var(--line);
+      padding: 11px 14px;
+      white-space: nowrap;
+    }
+    .table tbody td {
+      padding: 12px 14px;
+      vertical-align: middle;
+      border-color: #f3f1fa;
+      font-size: .875rem;
+    }
+    .table tbody tr { transition: background .1s; }
+    .table tbody tr:hover { background: #faf8ff; }
+    .table > :not(caption) > * > * { border-color: var(--line); }
+
+    .form-control, .form-select {
+      border-radius: var(--radius-sm);
+      border: 1px solid #dcd9ef;
+      padding: 9px 13px;
+      font-size: .875rem;
+      background: #fdfcff;
+      color: var(--ink);
+      transition: border-color .14s, box-shadow .14s;
+    }
+    .form-control:focus, .form-select:focus {
+      border-color: #a78bfa;
+      background: #fff;
+      box-shadow: 0 0 0 3.5px rgba(139,92,246,.14);
+      outline: none;
+    }
+    .form-label { font-weight: 600; color: #35304f; font-size: .84rem; }
+    .form-text { color: #8280a0; font-size: .76rem; }
+
+    .btn {
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      font-size: .85rem;
+      padding: .46rem .95rem;
+      transition: all .14s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+      border: 0;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(109,40,217,.28);
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(109,40,217,.36);
+      background: linear-gradient(135deg, #9163f9 0%, #7730e0 100%);
+    }
+    .btn-success { background: linear-gradient(135deg, #34d399, #059669); border: 0; color: #fff; }
+    .btn-danger  { background: linear-gradient(135deg, #f87171, #dc2626); border: 0; color: #fff; }
+    .btn-warning { background: linear-gradient(135deg, #fcd34d, #d97706); border: 0; color: #fff; }
+    .btn-info    { background: linear-gradient(135deg, #60a5fa, #2563eb); border: 0; color: #fff; }
+    .btn-outline-secondary {
+      border: 1px solid #dcd9ef;
+      color: #4a4668;
+      background: #fff;
+    }
+    .btn-outline-secondary:hover { background: #f5f2ff; border-color: #a78bfa; color: #5b21b6; }
+    .btn-light { background: #f5f2ff; border: 1px solid #e2defc; color: var(--ink); }
+    .btn-light:hover { background: #ede9fe; border-color: #c4b5fd; }
+
+    .badge {
+      border-radius: 999px;
+      padding: .3em .7em;
+      font-weight: 600;
+      font-size: .7rem;
+    }
+    .badge.bg-success, .text-bg-success { background: #d9f7eb !important; color: #0b6e4a !important; }
+    .badge.bg-danger,  .text-bg-danger  { background: #fde1e1 !important; color: #a31e1e !important; }
+    .badge.bg-warning, .text-bg-warning { background: #fef0d4 !important; color: #8a5204 !important; }
+    .badge.bg-info,    .text-bg-info    { background: #dbeafe !important; color: #1e40af !important; }
+    .badge.bg-secondary,.text-bg-secondary { background: #eeedf7 !important; color: #524e6a !important; }
+    .badge.bg-primary  { background: #ede9fe !important; color: #5b21b6 !important; }
+
+    .alert { border-radius: var(--radius); border: 0 !important; box-shadow: var(--shadow-sm); }
+
+    /* ---- AI Chat Bubble ---- */
+    #ai-bubble {
+      position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px;
+      background: var(--ai-color); border-radius: 50%; display: flex; align-items: center;
+      justify-content: center; cursor: pointer; z-index: 9999;
+      box-shadow: 0 4px 16px rgba(121,62,241,0.4); transition: transform 0.2s;
+    }
+    #ai-bubble:hover { transform: scale(1.1); }
+    #ai-bubble i { color: #fff; font-size: 1.2rem; }
+    #ai-bubble.speaking {
+      animation: pulse-ai 1s ease-in-out infinite;
+    }
+    @keyframes pulse-ai {
+      0%, 100% { box-shadow: 0 4px 16px rgba(121,62,241,0.4); }
+      50%       { box-shadow: 0 4px 28px rgba(121,62,241,0.85); transform: scale(1.1); }
+    }
+
+    #ai-panel {
+      /* Compact sleek portrait size — avoids overlapping the workspace behind it */
+      position: fixed; bottom: 78px; right: 20px; width: min(320px, calc(100vw - 24px));
+      height: min(490px, calc(100vh - 104px)); max-height: 520px;
+      background: linear-gradient(168deg, #fbfaff 0%, #ffffff 42%, #fdfcff 100%);
+      border: 1px solid rgba(121,62,241,.16); border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(52,20,110,.22), 0 2px 8px rgba(0,0,0,.06);
+      display: flex; flex-direction: column; z-index: 9998; overflow: hidden;
+      transform: translateY(20px); opacity: 0; pointer-events: none; transition: all 0.25s ease;
+    }
+    #ai-panel.open { transform: translateY(0); opacity: 1; pointer-events: all; }
+
+    .ai-header {
+      background: linear-gradient(120deg, #7c3aed 0%, #8b5cf6 55%, #a855f7 100%);
+      color: #fff; padding: 9px 11px; font-weight: 600; font-size: 0.85rem;
+      display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+      box-shadow: 0 2px 10px rgba(124,58,237,.28);
+    }
+    .ai-header span { white-space: nowrap; flex-shrink: 0; }
+    .ai-header small {
+      font-weight: 400; opacity: 0.82; font-size: 0.68rem; margin-left: auto;
+      max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .ai-header .ai-header-close {
+      background: none; border: none; color: rgba(255,255,255,0.75); cursor: pointer;
+      font-size: 0.95rem; padding: 0 0 0 4px; line-height: 1; flex-shrink: 0;
+    }
+    .ai-header .ai-header-close:hover { color: #fff; }
+
+    /* voice-output (TTS) & activity drawer buttons */
+    #ai-voice-out-btn, #ai-activity-btn {
+      background: none; border: none; color: rgba(255,255,255,0.78);
+      cursor: pointer; font-size: .82rem; padding: 0 3px; line-height: 1;
+      transition: color .15s, transform .15s; flex-shrink: 0;
+    }
+    #ai-voice-out-btn:hover, #ai-activity-btn:hover { color: #fff; transform: scale(1.1); }
+    #ai-voice-out-btn.on, #ai-activity-btn.on { color: #fde68a; }
+
+    /* inline confirmation chips & model meta */
+    .ai-confirm-row {
+      display: flex; gap: 6px; flex-wrap: wrap; align-self: flex-start; margin-top: 2px;
+    }
+    .ai-confirm-btn {
+      border: none; border-radius: 999px; padding: 4px 11px; font-size: .74rem;
+      font-weight: 700; cursor: pointer; transition: transform .12s, opacity .15s;
+    }
+    .ai-confirm-btn.yes { background: #10b981; color: #fff; }
+    .ai-confirm-btn.yes:hover { background: #059669; transform: translateY(-1px); }
+    .ai-confirm-btn.no { background: #fee2e2; color: #991b1b; }
+    .ai-confirm-btn.no:hover { background: #fecaca; }
+    .ai-confirm-btn:disabled { opacity: .5; cursor: default; transform: none; }
+    .ai-meta-tag {
+      display: block; margin-top: 4px; font-size: .66rem; color: #7c6ba0; opacity: .88;
+    }
+
+    /* live activity drawer inside the compact panel */
+    #ai-activity-drawer {
+      position: absolute; top: 40px; left: 0; right: 0; bottom: 0; z-index: 25;
+      background: #fbfaff; display: none; flex-direction: column; overflow: hidden;
+    }
+    #ai-activity-drawer.on { display: flex; }
+    .ai-act-head {
+      padding: 8px 10px; border-bottom: 1px solid #ede9fe;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: .78rem; font-weight: 700; color: #4c1d95; background: #f5f3ff;
+    }
+    #ai-activity-list {
+      flex: 1; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .ai-act-item {
+      background: #fff; border: 1px solid #ece7fb; border-radius: 10px; padding: 7px 9px;
+      font-size: .73rem; line-height: 1.38; box-shadow: 0 1px 2px rgba(76,29,149,.05);
+    }
+    .ai-act-item .act-top {
+      display: flex; justify-content: space-between; gap: 6px; color: #6b7280; font-size: .66rem; margin-bottom: 3px;
+    }
+    .ai-act-item .act-prompt { font-weight: 700; color: #1e1b4b; }
+    .ai-act-item .act-reply { color: #4b5563; margin-top: 2px; }
+    .ai-act-item .act-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .ai-act-badge {
+      background: #f3e8ff; color: #6b21a8; border-radius: 999px; padding: 1px 7px; font-size: .65rem; font-weight: 600;
+    }
+    .ai-act-nav {
+      background: #ecfdf5; color: #047857; border-radius: 999px; padding: 1px 7px; font-size: .65rem; font-weight: 600;
+      text-decoration: none;
+    }
+
+    #ai-messages {
+      flex: 1; overflow-y: auto; padding: 10px; display: flex;
+      flex-direction: column; gap: 7px; min-height: 180px;
+    }
+    .ai-msg {
+      max-width: 90%; padding: 8px 11px; border-radius: 13px;
+      font-size: 0.82rem; line-height: 1.45; word-break: break-word;
+    }
+    .ai-msg.user {
+      background: var(--primary); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px;
+    }
+    .ai-msg.bot {
+      background: linear-gradient(180deg, #f6f3ff 0%, #f3f0fe 100%);
+      color: #2c2340; align-self: flex-start; border-bottom-left-radius: 4px;
+      box-shadow: 0 1px 2px rgba(80,40,160,.06);
+    }
+    .ai-msg.thinking { opacity: 0.55; font-style: italic; }
+    .ai-msg.error { background: #fdecec; color: #a02020; border-left: 3px solid #e63946; }
+    .ai-msg.bot { white-space: pre-wrap; line-height: 1.55; }
+    .ai-msg.files { background: #f6f2ff; color: #5b21b6; border: 1px dashed #cdb6ff; font-size: 0.75rem; }
+
+    /* file / image strip inside the chat */
+    #ai-files { display: none; padding: 0 10px 6px; }
+    #ai-files.on { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ai-file {
+      position: relative; width: 52px; height: 52px; border-radius: 8px;
+      overflow: hidden; border: 1px solid #ddd; background: #f3f4f6;
+    }
+    .ai-file img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .ai-file.doc {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem; background: #f6f2ff;
+    }
+    .ai-file button {
+      position: absolute; top: 0; right: 0; border: 0; cursor: pointer;
+      background: rgba(0,0,0,.55); color: #fff; border-bottom-left-radius: 8px;
+      font-size: 10px; line-height: 1; padding: 3px 5px;
+    }
+
+    /* attach button inside the input row */
+    #ai-attach {
+      background: transparent; border: none; color: #a3a0b8; cursor: pointer;
+      font-size: 1rem; padding: 0; flex: 0 0 auto; line-height: 1;
+    }
+    #ai-attach:hover { color: var(--ai-color); }
+    #ai-file-input { display: none; }
+    .ai-msg.error { background: #fdecec; color: #a02020; border-left: 3px solid #e63946; }
+    .ai-msg.tools { background: transparent; padding: 0; max-width: 100%; }
+    .ai-tool-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: #f3edff; color: #5b21b6; border: 1px solid #d9c8ff;
+      border-radius: 999px; padding: 2px 9px; font-size: 0.7rem; font-weight: 600;
+    }
+    .ai-tool-chip.bad { background: #fdecec; color: #a02020; border-color: #f3b9b9; }
+
+    /* ============ LIVE MODE — INSIDE the chat panel (side-panel style) === */
+    #ai-live-overlay {
+      position: absolute; inset: 0; z-index: 30; display: none;
+      flex-direction: column; align-items: center;
+      background: linear-gradient(170deg, #1a1030 0%, #0d0718 55%, #07040e 100%);
+      border-radius: 14px; overflow: hidden;
+    }
+    #ai-live-overlay.on { display: flex; }
+    #ai-live-overlay .live-top {
+      position: absolute; top: 10px; left: 10px; right: 10px; z-index: 3;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .live-round-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: none; cursor: pointer;
+      background: rgba(255,255,255,.12); color: #fff; font-size: .9rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .15s; flex-shrink: 0;
+    }
+    .live-round-btn:hover { background: rgba(255,255,255,.22); }
+    .live-voice-select {
+      background: rgba(255,255,255,.12); color: #f5f3ff; border: 1px solid rgba(255,255,255,.18);
+      border-radius: 999px; padding: 4px 9px; font-size: .7rem; font-weight: 600;
+      outline: none; cursor: pointer; max-width: 128px;
+    }
+    .live-voice-select option { background: #1e1338; color: #fff; }
+    #ai-live-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+    #ai-live-caption {
+      position: absolute; left: 12px; right: 12px; bottom: 112px; z-index: 2;
+      text-align: center; color: #d9c8ff; font-size: .79rem;
+      text-shadow: 0 1px 6px rgba(0,0,0,.85); pointer-events: none;
+      max-height: 110px; overflow: hidden;
+    }
+    #ai-live-caption .you { color: #b6add1; font-weight: 600; }
+    #ai-live-caption .me { color: #f5f0ff; display: block; margin-top: 5px; font-size: .82rem; line-height: 1.38; }
+    #ai-live-quick-form {
+      position: absolute; left: 12px; right: 12px; bottom: 72px; z-index: 3;
+      display: flex; gap: 5px; align-items: center;
+    }
+    #ai-live-quick-input {
+      flex: 1; min-width: 0; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22);
+      color: #fff; border-radius: 999px; padding: 5px 11px; font-size: .75rem; outline: none;
+    }
+    #ai-live-quick-input::placeholder { color: rgba(255,255,255,.55); }
+    #ai-live-quick-send {
+      width: 28px; height: 28px; border-radius: 50%; border: none; cursor: pointer;
+      background: var(--ai-color); color: #fff; font-size: .75rem; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #ai-live-actions {
+      position: absolute; left: 0; right: 0; bottom: 16px; z-index: 2;
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+    }
+    .live-act {
+      width: 44px; height: 44px; border-radius: 50%; border: none; cursor: pointer;
+      background: rgba(255,255,255,.14); color: #fff; font-size: 1rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .15s, transform .1s;
+    }
+    .live-act:hover { background: rgba(255,255,255,.24); }
+    .live-act:active { transform: scale(.93); }
+    .live-act.danger { background: #e11d48; }
+    .live-act.danger:hover { background: #be123c; }
+    .live-act.on { background: var(--ai-color); }
+    #ai-live-overlay.listening #ai-live-canvas { opacity: 1; }
+    #ai-live-overlay.thinking #ai-live-canvas { opacity: .5; animation: livePulse 1.3s ease-in-out infinite; }
+    #ai-live-overlay.speaking  #ai-live-canvas { opacity: 1; }
+    @keyframes livePulse { 0%,100% { filter: brightness(.8); } 50% { filter: brightness(1.25); } }
+
+    /* ============ MODEL SELECTOR IN THE HEADER ============ */
+    #ai-model-chip {
+      background: rgba(255,255,255,.18); border: none; color: #fff;
+      font-size: .68rem; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+      cursor: pointer; max-width: 96px; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; flex: 0 1 auto;
+    }
+    #ai-model-chip:hover { background: rgba(255,255,255,.30); }
+    #ai-model-chip::after { content: ' \25BE'; font-size: .62rem; }
+    #ai-model-menu { display: none; }
+    #ai-model-menu.on {
+      display: block; position: absolute; top: 42px; right: 6px; width: 235px;
+      max-height: 280px; overflow-y: auto; background: #fff; border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 40; padding: 6px;
+    }
+    #ai-model-menu .mi {
+      display: block; width: 100%; text-align: left; border: 0; background: none;
+      padding: 8px 10px; border-radius: 8px; cursor: pointer; color: #333; font-size: .8rem;
+    }
+    #ai-model-menu .mi:hover { background: #f3edff; }
+    #ai-model-menu .mi.on { background: #f3edff; font-weight: 700; }
+    #ai-model-menu .mi small { display: block; color: #888; font-weight: 400; font-size: .68rem; }
+    #ai-model-menu .mi.head { font-weight: 700; color: var(--ai-color); cursor: default; }
+    #ai-model-menu .mi.head:hover { background: none; }
+
+    /* voice status bar */
+    #ai-voice-status {
+      font-size: 0.72rem; text-align: center; padding: 2px 10px;
+      color: #aaa; min-height: 16px; flex-shrink: 0;
+    }
+    #ai-voice-status.listening { color: #e63946; font-weight: 700; }
+    #ai-voice-status.speaking  { color: var(--ai-color); font-weight: 700; }
+
+    /* input row */
+    .ai-input-row {
+      display: flex; gap: 5px; padding: 8px 9px; border-top: 1px solid #f1eefb; flex-shrink: 0;
+      align-items: center;
+    }
+    #ai-input {
+      /* min-width:0 prevents overflowing the compact 320px panel */
+      flex: 1 1 auto; min-width: 0; border: 1px solid #ece9f7; border-radius: 20px;
+      padding: 7px 11px; font-size: 0.8rem; outline: none; background: #fbfaff;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    #ai-input:focus { border-color: var(--ai-color); }
+    #ai-input.recording { border-color: #e63946; background: #fff8f8; }
+
+    #ai-send {
+      background: var(--ai-color); color: #fff; border: none; border-radius: 50%;
+      width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center;
+      justify-content: center; flex-shrink: 0; transition: background 0.15s; font-size: 0.85rem;
+    }
+    #ai-send:hover { background: #6830d4; }
+
+    #ai-voice-btn {
+      background: transparent; border: 1.5px solid #ddd; border-radius: 50%;
+      width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center;
+      justify-content: center; flex-shrink: 0; transition: all 0.2s; color: #888; font-size: 0.85rem;
+    }
+    #ai-voice-btn:hover { border-color: var(--ai-color); color: var(--ai-color); }
+    #ai-voice-btn.listening {
+      background: #fee2e2; border-color: #e63946; color: #e63946;
+      animation: pulse-mic 0.9s ease-in-out infinite;
+    }
+    @keyframes pulse-mic {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(230,57,70,0.35); }
+      50%       { box-shadow: 0 0 0 7px rgba(230,57,70,0); }
+    }
+    #ai-live-btn {
+      background: transparent; border: 1.5px solid #ddd; border-radius: 50%;
+      width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center;
+      justify-content: center; flex-shrink: 0; transition: all 0.2s; color: #888;
+    }
+    #ai-live-btn:hover { border-color: var(--ai-color); color: var(--ai-color); }
+    #ai-live-btn.active {
+      background: #e63946; color: #fff; border-color: #e63946;
+      animation: pulse-mic 1.2s ease-in-out infinite;
+      box-shadow: 0 0 10px rgba(230,57,70,0.65);
+    }
+
+    /* ---- Mobile Sidebar Backdrop ---- */
+    #sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 10, 30, 0.5);
+      backdrop-filter: blur(2px);
+      z-index: 999;
+    }
+    #sidebar-backdrop.show { display: block; }
+
+    /* ---- Responsive ---- */
+    @media (max-width: 768px) {
+      #sidebar { transform: translateX(-264px); }
+      #sidebar.open { transform: translateX(0); box-shadow: 8px 0 40px rgba(18,8,42,.35); }
+      #main-wrap { margin-left: 0; }
+      #topbar { height: 50px; padding: 0 12px; gap: 8px; }
+      #topbar .page-title { font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+      #topbar .topbar-right a { margin-left: 4px; padding: 6px 10px; min-height: 40px; }
+      #pgSearchWrap { max-width: 180px !important; }
+      #content { padding: 14px 12px 72px; }
+      .btn { min-height: 38px; }
+      .btn-sm { min-height: 34px; }
+      #ai-bubble { bottom: 14px; right: 14px; width: 44px; height: 44px; }
+      #ai-bubble i { font-size: 1.05rem; }
+      #ai-panel {
+        width: min(320px, calc(100vw - 20px)); right: 10px; bottom: 66px;
+        height: min(470px, calc(100vh - 96px)); max-height: calc(100vh - 96px);
+      }
+    }
+    @media (max-width: 540px) {
+      #pgSearchWrap { display: none; }
+    }
+
+    #sidebar nav a { justify-content: flex-start; }
+    .sidebar-pending { flex-shrink: 0; }
+
+    /* ============================================================
+       ANIMATED / LIVELY ICONS — spring feel for the whole panel
+       ============================================================ */
+
+    /* Sidebar nav icons — already handled above in the sidebar block */
+
+    /* Global reusable animations */
+    @keyframes liveBlip {
+      0%,100% { opacity:1; transform:scale(1); }
+      50%      { opacity:.35; transform:scale(1.7); }
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+
+    /* Button icons — spring pop on hover */
+    .btn i {
+      transition: transform 0.18s cubic-bezier(.34,1.56,.64,1), filter 0.14s ease;
+      display: inline-block;
+    }
+    .btn:hover i  { transform: scale(1.25); }
+    .btn:active i { transform: scale(0.9); }
+    .btn-primary:hover i { filter: drop-shadow(0 0 4px rgba(255,255,255,.5)); }
+
+    /* Stat card icons — continuous floating */
+    .stat-card .stat-icon {
+      animation: statFloat 3s ease-in-out infinite;
+    }
+    .stat-card:hover .stat-icon {
+      animation: statBounce 0.45s cubic-bezier(.34,1.56,.64,1) forwards;
+    }
+    @keyframes statFloat {
+      0%,100% { transform: translateY(0) scale(1); }
+      50%      { transform: translateY(-3px) scale(1.05); }
+    }
+    @keyframes statBounce {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.22) rotate(-4deg); }
+      70%  { transform: scale(0.96) rotate(2deg); }
+      100% { transform: scale(1.08) rotate(0); }
+    }
+
+    /* Table row action buttons */
+    .table .btn i { transition: transform 0.18s cubic-bezier(.34,1.56,.64,1); }
+    .table .btn:hover i { transform: scale(1.35) rotate(-8deg); }
+
+    /* Nav tab icons (Settings etc.) */
+    .nav-link i { transition: transform 0.2s cubic-bezier(.34,1.56,.64,1); display: inline-block; }
+    .nav-link:hover i  { transform: scale(1.22) rotate(-4deg); }
+    .nav-link.active i { animation: tabIconSpin 0.35s cubic-bezier(.34,1.56,.64,1); }
+    @keyframes tabIconSpin {
+      0%   { transform: scale(0.8) rotate(-15deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    /* Badge pop */
+    @keyframes badgePop {
+      0%   { transform: scale(0.7); opacity: 0; }
+      100% { transform: scale(1);   opacity: 1; }
+    }
+
+    .lang-select {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 6px 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+      max-width: 126px;
+    }
+    .lang-select option,
+    select[data-autostore-lang] option {
+      background: #ffffff;
+      color: #0f172a;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+
+    /* Ensure Bootstrap modals & backdrops always sit above #topbar, #sidebar, and #ai-bubble */
+    .modal-backdrop { z-index: 10050 !important; }
+    .modal { z-index: 10055 !important; }
+
+    /* Compact, viewport-safe sizing for ALL form & dialog modals (matches compact popup scale) */
+    .modal:not(#saasWorkspaceModal) .modal-dialog {
+      max-width: min(400px, calc(100vw - 24px)) !important;
+      margin: 0.75rem auto !important;
+      min-height: calc(100vh - 1.5rem);
+      display: flex;
+      align-items: center;
+    }
+    .modal:not(#saasWorkspaceModal) .modal-dialog.modal-sm {
+      max-width: min(320px, calc(100vw - 24px)) !important;
+    }
+    .modal:not(#saasWorkspaceModal) .modal-dialog.modal-lg {
+      max-width: min(460px, calc(100vw - 24px)) !important;
+    }
+    .modal:not(#saasWorkspaceModal) .modal-dialog.modal-xl {
+      max-width: min(560px, calc(100vw - 24px)) !important;
+    }
+    .modal:not(#saasWorkspaceModal) .modal-content {
+      width: 100%;
+      max-height: calc(100vh - 1.5rem);
+      display: flex;
+      flex-direction: column;
+      border-radius: 15px;
+      border: 1px solid rgba(15, 23, 42, .08);
+      box-shadow: 0 16px 48px rgba(15, 23, 42, .22);
+      overflow: hidden;
+    }
+    .modal:not(#saasWorkspaceModal) .modal-header {
+      padding: 10px 14px;
+      flex-shrink: 0;
+    }
+    .modal:not(#saasWorkspaceModal) .modal-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+    }
+    .modal:not(#saasWorkspaceModal) .modal-body {
+      padding: 12px 14px;
+      overflow-y: auto;
+      flex: 1 1 auto;
+      font-size: 0.84rem;
+    }
+    .modal:not(#saasWorkspaceModal) .modal-body .form-label {
+      font-size: 0.78rem;
+      margin-bottom: 0.25rem;
+    }
+    .modal:not(#saasWorkspaceModal) .modal-body .form-control,
+    .modal:not(#saasWorkspaceModal) .modal-body .form-select,
+    .modal:not(#saasWorkspaceModal) .modal-body .input-group-text {
+      font-size: 0.82rem;
+      padding: 0.36rem 0.6rem;
+    }
+    .modal:not(#saasWorkspaceModal) .modal-body .form-text {
+      font-size: 0.71rem !important;
+    }
+    .modal:not(#saasWorkspaceModal) .modal-body .row.g-3 {
+      --bs-gutter-y: 0.6rem;
+      --bs-gutter-x: 0.65rem;
+    }
+    .modal:not(#saasWorkspaceModal) .modal-footer {
+      padding: 9px 14px;
+      flex-shrink: 0;
+      gap: 6px;
+    }
+
+    {% block extra_css %}{% endblock %}
+  </style>
+<!-- Bootstrap JS — vendored locally (the CDN copy could be blocked,
+     which left `bootstrap` undefined and broke every modal button) -->
+<script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}?v=1"></script>
+
+<script>
+// ─────────────────────────────────────────────────────────────
+//  Global CSRF, panel URL & extension-resilient fetch helpers
+// ─────────────────────────────────────────────────────────────
+const _CSRF_TOKEN = "{{ csrf_token() }}";
+window._CSRF_TOKEN = _CSRF_TOKEN;
+window.__PANEL_PREFIX = "{{ panel_prefix() }}";
+window.panelUrl = function(path) {
+  var p = String(path || '');
+  var pre = window.__PANEL_PREFIX || '';
+  if (!pre) return p;
+  if ((p.startsWith('/admin/') || p === '/admin' || p.startsWith('/store/') || p === '/store') && !p.startsWith(pre + '/')) {
+    return pre + p;
+  }
+  return p;
+};
+window.onReady = function(fn) {
+  if (typeof fn !== 'function') return;
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', fn, { once: true });
+  } else {
+    setTimeout(fn, 0);
+  }
+};
+
+// Escape any parent stacking context (#content / backdrop-filter) so modals never sit behind .modal-backdrop
+document.addEventListener('show.bs.modal', function(ev) {
+  try {
+    var m = ev && ev.target;
+    if (m && m.nodeType === 1 && m.parentNode !== document.body) {
+      document.body.appendChild(m);
+    }
+  } catch (_e) {}
+}, true);
+window.onReady(function() {
+  try {
+    document.querySelectorAll('#content .modal, #main-wrap .modal').forEach(function(m) {
+      if (m.parentNode !== document.body) document.body.appendChild(m);
+    });
+  } catch (_e) {}
+});
+
+function _applyRequestDefaults(input, init) {
+  var url = typeof input === 'string' ? window.panelUrl(input) : input;
+  var opts = Object.assign({}, init || {});
+  if (!opts.credentials) opts.credentials = 'same-origin';
+  var method = String(opts.method || 'GET').toUpperCase();
+  if (['POST', 'PUT', 'DELETE', 'PATCH'].indexOf(method) !== -1 && _CSRF_TOKEN) {
+    if (opts.headers instanceof Headers) {
+      if (!opts.headers.has('X-CSRF-Token')) opts.headers.set('X-CSRF-Token', _CSRF_TOKEN);
+    } else {
+      opts.headers = Object.assign({}, opts.headers || {});
+      if (!opts.headers['X-CSRF-Token']) opts.headers['X-CSRF-Token'] = _CSRF_TOKEN;
+    }
+  }
+  return { url: url, opts: opts, method: method };
+}
+
+window._xhrFetch = function(input, init) {
+  var reqInfo = _applyRequestDefaults(input, init);
+  var url = typeof reqInfo.url === 'string' ? reqInfo.url : String(reqInfo.url && reqInfo.url.url ? reqInfo.url.url : reqInfo.url);
+  var opts = reqInfo.opts;
+  var method = reqInfo.method;
+  return new Promise(function(resolve, reject) {
+    var xhr = new XMLHttpRequest();
+    xhr.open(method, url, true);
+    xhr.withCredentials = (opts.credentials !== 'omit');
+    if (opts.responseType === 'blob') xhr.responseType = 'blob';
+
+    if (opts.headers) {
+      if (opts.headers instanceof Headers) {
+        opts.headers.forEach(function(v, k) { xhr.setRequestHeader(k, v); });
+      } else {
+        Object.keys(opts.headers).forEach(function(k) {
+          if (opts.headers[k] !== undefined && opts.headers[k] !== null) {
+            xhr.setRequestHeader(k, String(opts.headers[k]));
+          }
+        });
+      }
+    }
+
+    if (opts.signal) {
+      if (opts.signal.aborted) {
+        reject(new DOMException('The operation was aborted.', 'AbortError'));
+        return;
+      }
+      opts.signal.addEventListener('abort', function() { xhr.abort(); }, { once: true });
+    }
+
+    xhr.onload = function() {
+      var rawHeaders = xhr.getAllResponseHeaders() || '';
+      var hdrs = new Headers();
+      rawHeaders.trim().split(/[\r\n]+/).forEach(function(line) {
+        if (!line) return;
+        var idx = line.indexOf(':');
+        if (idx > 0) hdrs.append(line.slice(0, idx).trim(), line.slice(idx + 1).trim());
+      });
+      var bodyText = (xhr.responseType === '' || xhr.responseType === 'text') ? (xhr.responseText || '') : '';
+      var status = xhr.status || 0;
+      if (status === 0) {
+        reject(new TypeError('Network request failed'));
+        return;
+      }
+      var redirected = Boolean(xhr.responseURL && url.indexOf('http') !== 0 && !xhr.responseURL.endsWith(url.split('?')[0]));
+      var respObj = {
+        ok: status >= 200 && status < 300,
+        status: status,
+        statusText: xhr.statusText || '',
+        url: xhr.responseURL || url,
+        redirected: redirected,
+        headers: hdrs,
+        text: function() { return Promise.resolve(bodyText); },
+        json: function() { return Promise.resolve().then(function() { return JSON.parse(bodyText); }); },
+        blob: function() {
+          if (xhr.response instanceof Blob) return Promise.resolve(xhr.response);
+          return Promise.resolve(new Blob([bodyText], { type: xhr.getResponseHeader('Content-Type') || 'application/octet-stream' }));
+        }
+      };
+      if ((status === 401 || (redirected && respObj.url.indexOf('/admin/login') !== -1)) && String(url).indexOf('/admin/api/') !== -1 && !window.location.pathname.includes('/admin/login')) {
+        window.location.href = (window.__PANEL_PREFIX || '') + '/admin/login';
+      }
+      resolve(respObj);
+    };
+    xhr.onerror = function() { reject(new TypeError('Network request failed')); };
+    xhr.onabort = function() { reject(new DOMException('The operation was aborted.', 'AbortError')); };
+    xhr.send(opts.body !== undefined ? opts.body : null);
+  });
+};
+
+var _NATIVE_FETCH = (typeof window.fetch === 'function') ? window.fetch.bind(window) : null;
+
+window.apiFetch = async function(input, init) {
+  var reqInfo = _applyRequestDefaults(input, init);
+  var urlStr = typeof reqInfo.url === 'string' ? reqInfo.url : String(reqInfo.url && reqInfo.url.url ? reqInfo.url.url : reqInfo.url);
+  if (typeof _NATIVE_FETCH === 'function') {
+    try {
+      var resp = await _NATIVE_FETCH(reqInfo.url, reqInfo.opts);
+      if (resp && (resp.status === 401 || (resp.redirected && resp.url && resp.url.indexOf('/admin/login') !== -1)) && urlStr.indexOf('/admin/api/') !== -1 && !window.location.pathname.includes('/admin/login')) {
+        window.location.href = (window.__PANEL_PREFIX || '') + '/admin/login';
+      }
+      return resp;
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw err;
+      return window._xhrFetch(reqInfo.url, reqInfo.opts);
+    }
+  }
+  return window._xhrFetch(reqInfo.url, reqInfo.opts);
+};
+
+// Safe fetch patcher — handles browsers/extensions where window.fetch
+// is defined as a getter-only property on Window or Window.prototype.
+function _safeWrapFetch(wrapFn) {
+  try {
+    const orig = window.fetch;
+    if (typeof orig !== 'function') return;
+    const wrapped = wrapFn(orig);
+    const ownDesc = Object.getOwnPropertyDescriptor(window, 'fetch');
+    if (ownDesc && !ownDesc.configurable && !ownDesc.writable) return;
+    if (!ownDesc || ownDesc.writable) {
+      try {
+        window.fetch = wrapped;
+        return;
+      } catch (_e) {}
+    }
+    Object.defineProperty(window, 'fetch', {
+      value: wrapped,
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
+  } catch (_err) {}
+}
+
+// Monkey-patch fetch so every POST/PUT/DELETE automatically carries
+// the CSRF token header AND relative /admin/... URLs get __PANEL_PREFIX.
+_safeWrapFetch(function(_origFetch) {
+  return async function(input, init) {
+    var reqInfo = _applyRequestDefaults(input, init);
+    var urlStr = typeof reqInfo.url === 'string' ? reqInfo.url : String(reqInfo.url || '');
+    try {
+      const resp = await _origFetch.call(this, reqInfo.url, reqInfo.opts);
+      if (resp && (resp.status === 401 || (resp.redirected && resp.url && resp.url.indexOf('/admin/login') !== -1)) && urlStr.indexOf('/admin/api/') !== -1 && !window.location.pathname.includes('/admin/login')) {
+        window.location.href = (window.__PANEL_PREFIX || '') + '/admin/login';
+      }
+      return resp;
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw err;
+      return window._xhrFetch(reqInfo.url, reqInfo.opts);
+    }
+  };
+});
+</script>
+
+</head>
+<body>
+
+<!-- The ONE escHtml of the whole panel. It lives here — BEFORE every
+     template script — so it is defined first everywhere. It escapes the
+     quote characters too: the weak copies that used to sit in nine
+     templates left a " in a value able to break out of an attribute. -->
+<script>
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  /**
+   * escHtml is WRONG inside an inline handler: the HTML parser decodes
+   * &#39; back to ' before the browser ever parses the JavaScript, so a
+   * name like "Customer's" ended the string literal early and killed the
+   * whole button (SyntaxError, silently swallowed).
+   *
+   * escJs escapes for the JS string FIRST (that is where ' must become
+   * \') and then makes the result safe for the surrounding double-quoted
+   * attribute. Used as: onclick="doIt('${escJs(v)}')".
+   */
+  function escJs(s) {
+    return String(s == null ? '' : s)
+      .replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+      .replace(/\r/g, '\\r').replace(/\n/g, '\\n')
+      .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+      .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  /**
+   * safeEmoji(value, fallback='')
+   * A Premium custom-emoji id (15-25 digits) can only be drawn as a
+   * Telegram button icon — it must NEVER appear as raw text in the UI.
+   * Returns the plain emoji as-is, or `fallback` when the value is a
+   * numeric id or empty.
+   */
+  function safeEmoji(v, fallback) {
+    var s = String(v == null ? '' : v).trim();
+    if (s === '') return fallback || '';
+    if (/^\d{15,25}$/.test(s)) return fallback || '';
+    return s;
+  }
+</script>
+
+<!-- Mobile Sidebar Backdrop -->
+<div id="sidebar-backdrop" onclick="document.getElementById('sidebar').classList.remove('open');this.classList.remove('show');"></div>
+
+<!-- Sidebar -->
+<div id="sidebar">
+  <div class="sidebar-brand">
+    <img src="/static/logo.png" alt="" class="brand-logo" loading="lazy" decoding="async"
+         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+    <span class="brand-logo" style="display:none;align-items:center;justify-content:center;background:rgba(196,181,253,.2);color:#c4b5fd;font-size:1rem;"><i class="fa-solid fa-store"></i></span>
+    <div style="min-width:0;">
+      <div class="brand-text">{{ shop_brand_name() }}</div>
+      <div class="brand-sub">{% if active_tenant() %}Client Admin{% else %}Admin Panel{% endif %}</div>
+    </div>
+  </div>
+  <nav>
+    {% block sidebar_nav %}
+    <div class="nav-section">Overview</div>
+    <a href="{{ panel_prefix() }}/admin/dashboard" class="{% if request.path == '/admin/dashboard' %}active{% endif %}">
+      <i class="fa-solid fa-gauge-high"></i> Dashboard
+    </a>
+
+    <div class="nav-section">Store</div>
+    <a href="{{ panel_prefix() }}/admin/categories" class="{% if request.path == '/admin/categories' %}active{% endif %}">
+      <i class="fa-solid fa-folder-tree"></i> Categories
+    </a>
+    <a href="{{ panel_prefix() }}/admin/products" class="{% if request.path == '/admin/products' %}active{% endif %}">
+      <i class="fa-solid fa-box"></i> Products
+    </a>
+
+    <div class="nav-section">Users & Orders</div>
+    <a href="{{ panel_prefix() }}/admin/users" class="{% if request.path == '/admin/users' %}active{% endif %}">
+      <i class="fa-solid fa-users"></i> Users
+    </a>
+    <a href="{{ panel_prefix() }}/admin/orders" class="{% if request.path == '/admin/orders' %}active{% endif %}">
+      <i class="fa-solid fa-receipt"></i> Orders
+      <span class="badge ms-auto sidebar-pending" id="sb-orders-badge" style="display:none;background:rgba(239,68,68,.9);color:#fff;"></span>
+    </a>
+    <a href="{{ panel_prefix() }}/admin/deposits" class="{% if request.path == '/admin/deposits' %}active{% endif %}">
+      <i class="fa-solid fa-money-bill-wave"></i> Deposits
+      <span class="badge ms-auto sidebar-pending" id="sb-deposits-badge" style="display:none;background:rgba(239,68,68,.9);color:#fff;"></span>
+    </a>
+
+    <div class="nav-section">Tools</div>
+    <a href="{{ panel_prefix() }}/admin/broadcast" class="{% if request.path == '/admin/broadcast' %}active{% endif %}">
+      <i class="fa-solid fa-bullhorn"></i> Broadcast
+    </a>
+    <a href="{{ panel_prefix() }}/admin/promo" class="{% if request.path == '/admin/promo' %}active{% endif %}">
+      <i class="fa-solid fa-ticket"></i> Promo Codes
+    </a>
+    <a href="{{ panel_prefix() }}/admin/support" class="{% if request.path == '/admin/support' %}active{% endif %}">
+      <i class="fa-solid fa-headset"></i> Support
+      <span class="badge ms-auto sidebar-pending" id="sb-support-badge" style="display:none;background:#7c3aed;color:#fff;"></span>
+    </a>
+    <a href="{{ panel_prefix() }}/admin/bot" class="{% if request.path == '/admin/bot' %}active{% endif %}">
+      <i class="fa-solid fa-robot"></i> Bot Server
+    </a>
+    {% if active_tenant() and active_tenant().get('allow_terminal') %}
+    <a href="{{ panel_prefix() }}/admin/terminal" class="{% if request.path == '/admin/terminal' %}active{% endif %}">
+      <i class="fa-solid fa-terminal"></i> Terminal
+    </a>
+    {% endif %}
+
+    <div class="nav-section">System</div>
+    <a id="settings-nav-link" href="{{ panel_prefix() }}/admin/settings" class="{% if request.path == '/admin/settings' %}active{% endif %}">
+      <i class="fa-solid fa-gear"></i> Settings
+    </a>
+
+    {% if request.path == '/admin/settings' %}
+    <div id="settings-sub" class="settings-sub" style="margin-top:4px;">
+      <ul class="nav nav-tabs mb-0" id="settingsTabs">
+        <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'general')">General</a></li>
+        <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'payment')">Payment Methods</a></li>
+        <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'support')">Support</a></li>
+        <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'forcejoin')">📢 Force Join</a></li>
+        <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'admins')">👥 Admin Support</a></li>
+        <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'database')">🗄 Database</a></li>
+        <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'buttons')">🔗 Buttons</a></li>
+        <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'sms')">📱 Auto Payment</a></li>
+        {% if is_super_admin() %}
+        <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'ai')">AI Plugin</a></li>
+        <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'owner')">👑 Owner</a></li>
+        {% endif %}
+      </ul>
+    </div>
+    {% endif %}
+    {% endblock %}
+  </nav>
+  <div class="sidebar-footer">{{ shop_brand_name() }} &copy; 2026</div>
+</div>
+
+<!-- Main Wrapper -->
+<div id="main-wrap">
+  <div id="topbar">
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-sm d-md-none" onclick="var s=document.getElementById('sidebar'),b=document.getElementById('sidebar-backdrop');s.classList.toggle('open');if(b)b.classList.toggle('show',s.classList.contains('open'));"
+              style="background:var(--primary-soft);color:var(--primary);border:0;padding:7px 10px;border-radius:9px;">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+      <span class="page-title">{% block page_title %}Dashboard{% endblock %}</span>
+    </div>
+    <div class="position-relative" id="pgSearchWrap"
+         style="flex:1;max-width:340px;margin-left:auto;">
+      <i class="fa-solid fa-magnifying-glass"
+         style="position:absolute;left:11px;top:50%;transform:translateY(-50%);
+                color:var(--text-muted);font-size:0.8rem;pointer-events:none;"></i>
+      <input type="search" id="pgSearch" autocomplete="off" spellcheck="false"
+             placeholder="Search pages…"
+             style="width:100%;padding:7px 11px 7px 32px;border-radius:9px;
+                    border:1px solid var(--border);background:var(--bg);
+                    color:var(--text);font-size:0.82rem;outline:none;">
+      <div id="pgSearchResults"
+           style="display:none;position:absolute;top:calc(100% + 6px);left:0;right:0;
+                  background:var(--card);border:1px solid var(--border);
+                  border-radius:11px;box-shadow:0 10px 30px rgba(0,0,0,.18);
+                  max-height:320px;overflow-y:auto;z-index:999;"></div>
+    </div>
+    <div class="topbar-right">
+      <select id="globalLangSelect" data-autostore-lang aria-label="Language" class="lang-select" title="Language"></select>
+      <a href="{{ panel_prefix() }}/admin/logout">
+        <i class="fa-solid fa-right-from-bracket"></i>Logout
+      </a>
+    </div>
+  </div>
+  <div id="content">
+    {% block content %}{% endblock %}
+  </div>
+</div>
+
+<!-- AI Chat Bubble — every admin can USE the assistant (chat, run
+     tasks A-to-Z). Only the plugin CONFIGURATION behind it (Settings →
+     AI Plugin, Plugins, model/API-key edits) is Super Admin only. -->
+    <div id="ai-bubble" onclick="toggleAiPanel()" title="AI Assistant (click / 🎤 voice chat)">
+  <i class="fa-solid fa-robot"></i>
+</div>
+
+<!-- AI Chat Panel -->
+<div id="ai-panel">
+  <div class="ai-header">
+    <i class="fa-solid fa-robot"></i>
+    <span>AI Assistant</span>
+    <button id="ai-model-chip" {% if not is_super_admin() %}onclick="void 0" title="The AI model is chosen by the Super Admin" style="cursor:default;"{% else %}onclick="toggleAiModelMenu(event)" title="Choose a model"{% endif %}>Loading…</button>
+    <button id="ai-voice-out-btn" onclick="toggleAiVoiceOut()" title="Read the answer out loud">
+      <i class="fa-solid fa-volume-high"></i>
+    </button>
+    <button id="ai-activity-btn" onclick="toggleAiActivity()" title="AI Live Activity">
+      <i class="fa-solid fa-clock-rotate-left"></i>
+    </button>
+    <small id="ai-status-label">Auto Store AI</small>
+    <button class="ai-header-close" onclick="toggleAiPanel()" title="Close">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    <div id="ai-model-menu"></div>
+  </div>
+  <div id="ai-activity-drawer">
+    <div class="ai-act-head">
+      <span><i class="fa-solid fa-bolt me-1"></i>AI Live Activity</span>
+      <div class="d-flex gap-1">
+        <button class="btn btn-sm py-0 px-2 btn-outline-secondary" style="font-size:.68rem;" onclick="loadAiActivity()" title="Refresh">↻</button>
+        <button class="btn btn-sm py-0 px-2 btn-outline-secondary" style="font-size:.68rem;" onclick="toggleAiActivity(false)">✕</button>
+      </div>
+    </div>
+    <div id="ai-activity-list"><div class="text-muted text-center py-3" style="font-size:.75rem;">Loading…</div></div>
+  </div>
+  <div id="ai-messages">
+    <div class="ai-msg bot">Hello! I am Auto Store AI, your shop assistant 😊 Press the mic for live conversation, or tell me what to do — deposits, orders, users, page navigation — I do it all!</div>
+  </div>
+  <div id="ai-files"></div>
+  <div id="ai-voice-status"></div>
+  <div class="ai-input-row">
+    <button id="ai-attach" onclick="document.getElementById('ai-file-input').click()" title="Send a picture or a file">
+      <i class="fa-solid fa-paperclip"></i>
+    </button>
+    <input type="file" id="ai-file-input" multiple
+           accept="image/*,.txt,.md,.csv,.json,.py,.js,.ts,.tsx,.html,.css,.pdf,.doc,.docx,.xls,.xlsx"
+           onchange="handleAiFiles(this)">
+    <!-- Voice button: one click = live voice conversation starts immediately -->
+    <button id="ai-voice-btn" onclick="startLiveVoice()" title="🎙 Click to start live voice">
+      <i class="fa-solid fa-microphone"></i>
+    </button>
+    <button id="ai-live-btn" onclick="toggleLive()" title="📡 Live mode — talk without touching anything" style="display:none">
+      <i class="fa-solid fa-tower-broadcast"></i>
+    </button>
+    <input id="ai-input" type="text" placeholder="Type a message or press 🎤…" onkeydown="if(event.key==='Enter')sendAiMsg()">
+    <button id="ai-send" onclick="sendAiMsg()" title="Send">
+      <i class="fa-solid fa-paper-plane"></i>
+    </button>
+  </div>
+
+  <!-- LIVE MODE — sits INSIDE this chat panel -->
+  <div id="ai-live-overlay" class="listening">
+    <div class="live-top">
+      <button class="live-round-btn" onclick="toggleLive()" title="Stop live">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <select id="ai-live-voice-select" class="live-voice-select" onchange="setAiVoicePreset(this.value)" title="Choose sweet natural voice">
+        <option value="Aoede">Aoede · Sweet</option>
+        <option value="Kore">Kore · Clear</option>
+        <option value="Zephyr">Zephyr · Bright</option>
+        <option value="Puck">Puck · Lively</option>
+        <option value="Leda">Leda · Gentle</option>
+      </select>
+      <button class="live-round-btn" id="ai-live-ear-btn" onclick="toggleListenOnly()" title="Listen only — the AI will not answer">
+        <i class="fa-solid fa-ear-listen"></i>
+      </button>
+      <button class="live-round-btn" onclick="stopSpeaking()" title="Stop the AI speaking">
+        <i class="fa-solid fa-stop"></i>
+      </button>
+    </div>
+    <canvas id="ai-live-canvas" onclick="if(window._aiSpeaking)stopSpeaking();" title="Tap orb to interrupt speech"></canvas>
+    <div id="ai-live-caption">
+      <span class="you">Listening…</span>
+      <span class="me" id="ai-live-reply"></span>
+    </div>
+    <div id="ai-live-quick-form">
+      <input id="ai-live-quick-input" type="text" placeholder="Speak or type here in Live Mode…" onkeydown="if(event.key==='Enter')sendLiveQuick()">
+      <button id="ai-live-quick-send" type="button" onclick="sendLiveQuick()" title="Send"><i class="fa-solid fa-paper-plane"></i></button>
+    </div>
+    <div id="ai-live-actions">
+      <button class="live-act" id="ai-live-mute" onclick="toggleMuteLive()" title="Mute the microphone">
+        <i class="fa-solid fa-microphone"></i>
+      </button>
+      <button class="live-act danger" onclick="toggleLive()" title="End the conversation">
+        <i class="fa-solid fa-phone-slash"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==========================================================
+   Auto Store Admin — AI Assistant
+   · chat with memory + shop tools
+   · model switcher (model library / default)
+   · 📎 image & file attachments
+   · full-screen LIVE mode: orb, barge-in, mute, listen-only
+   ========================================================== */
+(function () {
+  'use strict';
+
+  window._aiVoiceOut = (localStorage.getItem('ai_voice_out') === '1');
+  const MAX_FILE_BYTES = 4 * 1024 * 1024;
+  const MAX_FILES = 4;
+
+  /* ── state ──────────────────────────────────────────── */
+  let liveMode = false;
+  let listenOnly = false;
+  let isMuted = false;
+  let liveStatus = 'idle';            /* idle|listening|thinking|speaking|muted|manual */
+  let lastReply = '';
+  let speechLang = localStorage.getItem('ai_lang') || 'en-US';
+  window._aiSpeaking = false;
+  window._aiVoicePreset = localStorage.getItem('ai_voice_preset') || 'Aoede';
+  window._aiSpeechRate = parseFloat(localStorage.getItem('ai_speech_rate') || '0.98') || 0.98;
+  let micBlocked = false;
+  let _ttsAudio = null;
+  let _ttsAbort = null;
+  let _ttsWatchdog = null;
+  let _ttsSeq = 0;
+  let _audioUnlocked = false;
+  const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+  window.addEventListener('autostore:langchange', function (ev) {
+    if (ev && ev.detail && ev.detail.speechLang) {
+      speechLang = ev.detail.speechLang;
+      if (recog) recog.lang = speechLang;
+    }
+  });
+
+  let pendingFiles = [];
+  let liveModels = { models: [], active: '', legacyModel: '', voice_preset: 'Aoede' };
+  // Exposed so the Super Admin panel can hand the full model library to
+  // the same bubble code (the model switcher is an owner-only action).
+  window.liveModels = liveModels;
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  let recog = null;
+  let listening = false;
+  let silenceTimer = null;
+  let finalText = '';
+  let interimText = '';
+  let captureMode = SR ? 'sr' : 'rec'; /* 'sr' | 'rec' */
+  let _srDisabled = !SR;
+  let _recStream = null;
+  let _recSource = null;
+  let _recAnalyser = null;
+  let _recMediaRec = null;
+  let _recChunks = [];
+  let _recDiscardOnStop = false;
+  let _recStarting = false;
+  let _recRotateTimer = null;
+  let _recRaf = 0;
+  let _orbAc = null;
+
+  function unlockAudio() {
+    try {
+      if (!_ttsAudio) _ttsAudio = new Audio();
+      if (!_audioUnlocked) {
+        _ttsAudio.muted = true;
+        _ttsAudio.src = SILENT_WAV;
+        const p = _ttsAudio.play();
+        if (p && p.then) {
+          p.then(function () {
+            try { _ttsAudio.pause(); _ttsAudio.muted = false; _ttsAudio.removeAttribute('src'); } catch (_e) {}
+            _audioUnlocked = true;
+          }).catch(function () {
+            try { _ttsAudio.muted = false; } catch (_e) {}
+          });
+        } else {
+          _ttsAudio.muted = false;
+          _audioUnlocked = true;
+        }
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        if (!_orbAc) _orbAc = new AC();
+        if (_orbAc.state === 'suspended') _orbAc.resume().catch(function () {});
+      }
+      if (window.speechSynthesis && window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+    } catch (_e) {}
+  }
+
+  const $ = function (id) { return document.getElementById(id); };
+
+  window.setAiVoicePreset = function (v) {
+    const allowed = ['Aoede', 'Kore', 'Zephyr', 'Puck', 'Leda'];
+    const next = allowed.indexOf(v) !== -1 ? v : 'Aoede';
+    window._aiVoicePreset = next;
+    localStorage.setItem('ai_voice_preset', next);
+    const sel = $('ai-live-voice-select');
+    if (sel && sel.value !== next) sel.value = next;
+  };
+
+  /* ── panel open/close ────────────────────────────────── */
+  window.toggleAiPanel = function () {
+    var p = $('ai-panel');
+    if (p) p.classList.toggle('open');
+  };
+
+  /* ── Live Activity Drawer inside AI Panel ────────────── */
+  window.loadAiActivity = async function () {
+    const list = $('ai-activity-list');
+    if (!list) return;
+    try {
+      const r = await window.apiFetch('/admin/api/ai-activity?limit=25', { cache: 'no-store' });
+      const j = await r.json();
+      if (!j.ok) {
+        list.innerHTML = '<div class="text-danger text-center py-3" style="font-size:.75rem;">Could not load activity</div>';
+        return;
+      }
+      const items = j.data || [];
+      if (!items.length) {
+        list.innerHTML = '<div class="text-muted text-center py-4" style="font-size:.75rem;">No AI activity recorded yet.</div>';
+        return;
+      }
+      list.innerHTML = items.map(function (it) {
+        const dt = it.at ? new Date(it.at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+        const promptTxt = it.message || it.prompt || '';
+        const tools = (it.tools || []).map(function (t) {
+          return '<span class="ai-act-badge">⚙️ ' + escHtml(t.name) + (t.ok === false ? ' ✕' : ' ✓') + '</span>';
+        }).join('');
+        const nav = it.navigate
+          ? '<a class="ai-act-nav" href="' + escHtml(window.panelUrl ? window.panelUrl(it.navigate) : it.navigate) + '">↗ ' + escHtml(it.navigate) + '</a>'
+          : '';
+        return '<div class="ai-act-item">'
+          + '<div class="act-top"><span>' + escHtml(it.tenant_name || it.actor || it.tenant_id || 'admin') + '</span><span>' + escHtml(dt) + '</span></div>'
+          + '<div class="act-prompt">' + escHtml(promptTxt) + '</div>'
+          + '<div class="act-reply">' + escHtml(it.reply || '') + '</div>'
+          + ((tools || nav) ? '<div class="act-badges">' + tools + nav + '</div>' : '')
+          + '</div>';
+      }).join('');
+    } catch (_e) {
+      list.innerHTML = '<div class="text-danger text-center py-3" style="font-size:.75rem;">Network error loading activity</div>';
+    }
+  };
+
+  window.toggleAiActivity = function (force) {
+    const dr = $('ai-activity-drawer');
+    const btn = $('ai-activity-btn');
+    if (!dr) return;
+    const next = (typeof force === 'boolean') ? force : !dr.classList.contains('on');
+    dr.classList.toggle('on', next);
+    if (btn) btn.classList.toggle('on', next);
+    if (next) window.loadAiActivity();
+  };
+
+  /* ── message bubbles ─────────────────────────────────── */
+  function appendMsg(text, role, extra) {
+    const box = $('ai-messages');
+    const d = document.createElement('div');
+    d.className = 'ai-msg ' + role + (extra ? ' ' + extra : '');
+    d.textContent = text;
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
+    return d;
+  }
+  window.appendAiMsg = appendMsg;
+
+  function renderConfirmChips() {
+    const box = $('ai-messages');
+    if (!box) return;
+    const row = document.createElement('div');
+    row.className = 'ai-confirm-row';
+    const yesBtn = document.createElement('button');
+    yesBtn.type = 'button';
+    yesBtn.className = 'ai-confirm-btn yes';
+    yesBtn.textContent = '✓ Yes, Confirm';
+    const noBtn = document.createElement('button');
+    noBtn.type = 'button';
+    noBtn.className = 'ai-confirm-btn no';
+    noBtn.textContent = '✕ Cancel';
+    yesBtn.onclick = function () {
+      yesBtn.disabled = true; noBtn.disabled = true;
+      window.sendAiMsg('হ্যাঁ, কনফার্ম করো', { voice: liveMode });
+    };
+    noBtn.onclick = function () {
+      yesBtn.disabled = true; noBtn.disabled = true;
+      appendMsg('Cancelled.', 'bot');
+    };
+    row.appendChild(yesBtn);
+    row.appendChild(noBtn);
+    box.appendChild(row);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  /* =====================================================
+     ATTACHMENTS — image / document
+     ===================================================== */
+  window.handleAiFiles = function (input) {
+    const files = Array.from(input.files || []);
+    input.value = '';
+    files.forEach(function (f) {
+      if (f.size > MAX_FILE_BYTES) {
+        appendMsg('⚠️ ' + f.name + ' — the file is too large (max 4 MB)', 'bot error');
+        return;
+      }
+      if (pendingFiles.length >= MAX_FILES) {
+        appendMsg('⚠️ You can send at most ' + MAX_FILES + ' files at once', 'bot error');
+        return;
+      }
+      pendingFiles.push(f);
+    });
+    renderFiles();
+  };
+
+  function renderFiles() {
+    const box = $('ai-files');
+    if (!pendingFiles.length) { box.className = ''; box.innerHTML = ''; return; }
+    box.className = 'on';
+    box.innerHTML = pendingFiles.map(function (f, i) {
+      if (f.type && f.type.indexOf('image/') === 0) {
+        return '<span class="ai-file"><img src="' + URL.createObjectURL(f) + '" alt="">'
+          + '<button onclick="removeAiFile(' + i + ')" title="Remove">✕</button></span>';
+      }
+      const icon = /\.pdf$/i.test(f.name) ? '📕'
+        : /\.csv$/i.test(f.name) ? '📊'
+          : /\.j?son$/i.test(f.name) ? '🧾'
+            : /\.xlsx?$/i.test(f.name) ? '📗' : '📄';
+      return '<span class="ai-file doc">' + icon
+          + '<button onclick="removeAiFile(' + i + ')" title="Remove">✕</button></span>';
+    }).join('');
+  }
+  window.removeAiFile = function (i) {
+    pendingFiles.splice(i, 1);
+    renderFiles();
+  };
+
+  function fileToB64(f) {
+    return new Promise(function (res, rej) {
+      const r = new FileReader();
+      r.onload = function () {
+        const s = String(r.result || '');
+        res({ name: f.name, mime: f.type || 'application/octet-stream', data: s.slice(s.indexOf(',') + 1) });
+      };
+      r.onerror = rej;
+      r.readAsDataURL(f);
+    });
+  }
+
+  async function collectAttachments() {
+    if (!pendingFiles.length) return [];
+    const out = [];
+    for (const f of pendingFiles.slice(0, MAX_FILES)) {
+      try { out.push(await fileToB64(f)); } catch (e) { /* skip broken file */ }
+    }
+    pendingFiles = [];
+    renderFiles();
+    return out;
+  }
+
+  /* =====================================================
+     MODEL SWITCHER
+     ===================================================== */
+  async function loadModels() {
+    try {
+      const r = await window.apiFetch('/admin/api/ai-active-model');
+      const j = await r.json();
+      if (!j.ok) return;
+      const st = j.data || {};
+      liveModels.models = liveModels.models || [];
+      liveModels.active = st.active_id || '';
+      liveModels.legacyModel = st.label || st.model || '';
+      liveModels.enabled = !!st.enabled;
+      if (st.voice_preset && !localStorage.getItem('ai_voice_preset')) {
+        window.setAiVoicePreset(st.voice_preset);
+      } else {
+        const sel = $('ai-live-voice-select');
+        if (sel) sel.value = window._aiVoicePreset || st.voice_preset || 'Aoede';
+      }
+      paintModelChip();
+    } catch (e) { /* panel not logged in — keep quiet */ }
+  }
+
+  window._aiLoadModels = loadModels;
+
+  function currentModelName() {
+    const m = liveModels.models.filter(function (x) { return x.id === liveModels.active; })[0];
+    if (m) return m.label || m.model;
+    return liveModels.legacyModel || 'No model set';
+  }
+
+  function paintModelChip() {
+    const chip = $('ai-model-chip');
+    if (chip) chip.textContent = currentModelName();
+    const label = $('ai-status-label');
+    if (label) label.textContent = liveModels.enabled ? 'Auto Store AI' : 'AI off';
+  }
+  window.paintModelChip = paintModelChip;
+
+  window.toggleAiModelMenu = function (ev) {
+    if (ev) ev.stopPropagation();
+    const menu = $('ai-model-menu');
+    if (!menu) return;
+    if (menu.classList.contains('on')) { menu.classList.remove('on'); return; }
+    const items = liveModels.models.map(function (m) {
+      return '<button class="mi' + (m.id === liveModels.active ? ' on' : '') + '" onclick="selectAiModel(\''
+        + m.id + '\')">' + escHtml(m.label || m.model)
+        + '<small>' + escHtml(m.provider + ' · ' + m.model) + '</small></button>';
+    }).join('');
+    menu.innerHTML = items
+      + '<button class="mi' + (liveModels.active ? '' : ' on') + '" onclick="selectAiModel(\'\')">'
+        + '➕ Use the default settings</button>'
+        + (items ? '' : '<span class="mi head">No model has been added yet</span>');
+    menu.classList.add('on');
+  };
+
+  window.selectAiModel = async function (id) {
+    $('ai-model-menu').classList.remove('on');
+    try {
+      if (id) {
+        await window.apiFetch('/admin/api/plugins/ai-agent/models/' + id + '/activate', { method: 'POST' });
+      } else {
+        await window.apiFetch('/admin/api/plugins/ai-agent/save', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ active_model: '' }),
+        });
+      }
+    } catch (e) { /* ignore — the reload below shows the truth */ }
+    await loadModels();
+    appendMsg('🔄 From now on: ' + currentModelName(), 'bot');
+  };
+
+  document.addEventListener('click', function (ev) {
+    const menu = $('ai-model-menu');
+    if (menu && menu.classList.contains('on') && !menu.contains(ev.target)) {
+      menu.classList.remove('on');
+    }
+  });
+
+  /* =====================================================
+     CHAT — send, memory, tool chips, attachments, confirm
+     ===================================================== */
+  const HISTORY_KEY = 'ai_chat_ts';
+  const lastTs = parseInt(localStorage.getItem(HISTORY_KEY) || '0', 10);
+  const now24 = Date.now();
+  if (now24 - lastTs > 24 * 60 * 60 * 1000) {
+    localStorage.removeItem(HISTORY_KEY);
+    const msgBox = $('ai-messages');
+    if (msgBox) {
+      const firstMsg = msgBox.querySelector('.ai-msg.bot');
+      if (firstMsg) {
+        msgBox.innerHTML = '';
+        msgBox.appendChild(firstMsg);
+      }
+    }
+  }
+  localStorage.setItem(HISTORY_KEY, String(now24));
+
+  const aiHistory = [];
+
+  function renderToolChips(tools) {
+    if (!Array.isArray(tools) || !tools.length) return;
+    const line = appendMsg('', 'bot', 'tools');
+    line.innerHTML = tools.map(function (t) {
+      return '<span class="ai-tool-chip' + (t.ok === false ? ' bad' : '') + '">⚙️ '
+        + escHtml(t.name) + (t.ok === false ? ' ✕' : ' ✓') + '</span>';
+    }).join('');
+  }
+
+  window.sendLiveQuick = function () {
+    unlockAudio();
+    const qi = $('ai-live-quick-input');
+    if (!qi) return;
+    const txt = (qi.value || '').trim();
+    if (!txt) return;
+    qi.value = '';
+    setLiveState('thinking');
+    window.sendAiMsg(txt, { voice: true });
+  };
+
+  async function _postAiJson(path, payload) {
+    const reqInit = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(payload || {}),
+      cache: 'no-store',
+    };
+    let lastErrMsg = '';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let res = null;
+      let rawText = '';
+      try {
+        res = await window.apiFetch(path, reqInit);
+        rawText = await res.text();
+      } catch (netErr) {
+        if (netErr && netErr.name === 'AbortError') {
+          return { ok: false, error: 'Request was cancelled' };
+        }
+        lastErrMsg = (typeof navigator !== 'undefined' && navigator.onLine === false)
+          ? 'Offline — check your internet connection and try again'
+          : 'Connection interrupted — please try again';
+        if (attempt === 0) {
+          await new Promise(function (r) { setTimeout(r, 850); });
+          continue;
+        }
+        return { ok: false, error: lastErrMsg };
+      }
+
+      let data = null;
+      if (rawText) {
+        try { data = JSON.parse(rawText); } catch (_parseErr) { data = null; }
+      }
+
+      const isTransientProxy = (res.status === 502 || res.status === 503) && (!data || data.starting);
+      if (isTransientProxy && attempt === 0) {
+        await new Promise(function (r) { setTimeout(r, 950); });
+        continue;
+      }
+
+      if (res.status === 401 || (res.redirected && res.url && res.url.indexOf('/admin/login') !== -1)) {
+        return { ok: false, error: 'Session expired — please sign in again' };
+      }
+      if (data && typeof data === 'object') {
+        if (!res.ok && data.ok !== false && !data.error) {
+          data.ok = false;
+          data.error = 'Server error (HTTP ' + res.status + ')';
+        }
+        return data;
+      }
+      if (res.status === 403) {
+        return { ok: false, error: 'Security token expired — refresh the page and try again' };
+      }
+      if (res.status === 413) {
+        return { ok: false, error: 'Message or file is too large to upload' };
+      }
+      if (res.status === 504) {
+        return { ok: false, error: 'AI provider timed out — please try again or pick a faster model' };
+      }
+      if (res.status >= 500) {
+        return { ok: false, error: 'AI service temporarily unavailable (HTTP ' + res.status + ') — please try again' };
+      }
+      return { ok: false, error: 'Unexpected response from server (HTTP ' + res.status + ')' };
+    }
+    return { ok: false, error: lastErrMsg || 'Connection interrupted — please try again' };
+  }
+
+  window.sendAiMsg = async function (overrideText, opts) {
+    unlockAudio();
+    opts = opts || {};
+    const inp = $('ai-input');
+    const msg = (overrideText !== undefined ? overrideText : (inp ? inp.value : '')).trim();
+    const attachments = await collectAttachments();
+    if (!msg && !attachments.length) return;
+    if (overrideText === undefined && inp) inp.value = '';
+
+    const isVoice = !!opts.voice || liveMode;
+
+    appendMsg(msg || '(file sent)', 'user');
+    if (attachments.length) {
+      appendMsg('📎 ' + attachments.map(function (a) { return a.name; }).join(' · '), 'user files');
+    }
+    const thinking = appendMsg(attachments.length && !msg
+      ? 'Looking at the file…' : 'Thinking…', 'bot', 'thinking');
+
+    const data = await _postAiJson('/admin/api/ai-chat', {
+      message: msg || 'Look at this file and tell me what is inside',
+      history: aiHistory.slice(-10),
+      voice: isVoice,
+      attachments: attachments,
+    });
+
+    if (!data || !data.ok) {
+      thinking.textContent = '⚠️ ' + ((data && data.error) || 'Something went wrong, please try again');
+      thinking.classList.remove('thinking');
+      thinking.classList.add('error');
+      if (liveMode) {
+        setLiveState(micBlocked ? 'manual' : 'listening');
+        if (!micBlocked) setTimeout(safeStart, 450);
+      }
+      return;
+    }
+
+    const reply = data.reply || '(no answer)';
+    thinking.textContent = reply;
+    thinking.classList.remove('thinking');
+
+    try {
+      if (data.failover && data.used_model) {
+        const tag = document.createElement('small');
+        tag.className = 'ai-meta-tag';
+        tag.textContent = '⚡ Auto-switched to ' + data.used_model;
+        thinking.appendChild(tag);
+      }
+      renderToolChips(data.tools);
+      if (data.needs_confirm) {
+        renderConfirmChips();
+      }
+
+      aiHistory.push({ role: 'user', content: msg || '[file]' });
+      aiHistory.push({ role: 'assistant', content: reply });
+      while (aiHistory.length > 12) aiHistory.shift();
+
+      if ($('ai-activity-drawer') && $('ai-activity-drawer').classList.contains('on')) {
+        window.loadAiActivity();
+      }
+      if (typeof window.loadActivityMonitor === 'function') {
+        window.loadActivityMonitor();
+      }
+
+      lastReply = reply;
+      if (liveMode && listenOnly) {
+        setLiveState(micBlocked ? 'manual' : 'listening');
+        if (!micBlocked) setTimeout(safeStart, 350);
+      } else {
+        speakText(reply, liveMode);
+      }
+
+      if (data.navigate) {
+        setTimeout(function () {
+          window.location.href = window.panelUrl ? window.panelUrl(data.navigate) : data.navigate;
+        }, 1200);
+      }
+    } catch (_uiErr) { /* keep valid reply visible */ }
+  };
+
+  /* =====================================================
+     VOICE — Web Speech + MediaRecorder/VAD auto-fallback
+     ===================================================== */
+  function paintMuteBtn() {
+    const btn = $('ai-live-mute');
+    if (!btn) return;
+    btn.classList.toggle('on', !!isMuted);
+    btn.classList.toggle('danger', !!micBlocked && !isMuted);
+    btn.innerHTML = (isMuted || micBlocked)
+      ? '<i class="fa-solid fa-microphone-slash"></i>'
+      : '<i class="fa-solid fa-microphone"></i>';
+    btn.title = micBlocked
+      ? 'Microphone blocked — click to retry mic access'
+      : (isMuted ? 'Unmute microphone' : 'Mute the microphone');
+  }
+
+  function paint() {
+    const mic = $('ai-voice-btn');
+    const inp = $('ai-input');
+    if (mic) {
+      mic.classList.toggle('listening', liveMode || listening);
+      mic.innerHTML = (liveMode || listening) ? '<i class="fa-solid fa-stop"></i>'
+        : '<i class="fa-solid fa-microphone"></i>';
+    }
+    if (inp) inp.classList.toggle('recording', listening);
+    paintMuteBtn();
+  }
+
+  function setStatus(cls, text) {
+    const el = $('ai-voice-status');
+    if (!el) return;
+    el.className = cls;
+    el.textContent = text;
+  }
+
+  /* live overlay state → caption + canvas class */
+  function setLiveState(state) {
+    liveStatus = state;
+    const ov = $('ai-live-overlay');
+    if (!ov) return;
+    ov.className = (liveMode ? 'on ' : '') + state;
+    const cap = $('ai-live-caption');
+    if (!cap) return;
+    const you = cap.querySelector('.you');
+    if (you) {
+      you.textContent = state === 'thinking' ? 'Thinking…'
+        : state === 'speaking'  ? (listenOnly ? 'Listening…' : 'Speaking… (tap orb to interrupt)')
+        : state === 'muted'     ? 'Microphone muted — unmute or type below'
+        : state === 'manual'    ? 'Tap mic below to retry voice, or type here'
+        : listenOnly ? 'Only listening — I will not answer…'
+        : 'Listening… — speak naturally';
+    }
+    paintMuteBtn();
+  }
+
+  function _markMicBlocked(notice) {
+    micBlocked = true;
+    listening = false;
+    clearTimeout(silenceTimer);
+    paint();
+    if (liveMode) {
+      setLiveState('manual');
+      const qi = $('ai-live-quick-input');
+      if (qi) setTimeout(function () { qi.focus(); }, 120);
+    }
+    if (notice) {
+      const box = $('ai-messages');
+      const lastMsg = box && box.lastElementChild ? (box.lastElementChild.textContent || '') : '';
+      if (!lastMsg.includes('mic access')) {
+        appendMsg(notice, 'bot error');
+      }
+    }
+  }
+
+  function _stopRecorderLoop(closeStream) {
+    clearTimeout(_recRotateTimer);
+    _recRotateTimer = null;
+    if (_recRaf) {
+      cancelAnimationFrame(_recRaf);
+      _recRaf = 0;
+    }
+    if (_recMediaRec && _recMediaRec.state !== 'inactive') {
+      _recDiscardOnStop = true;
+      try { _recMediaRec.stop(); } catch (_e) {}
+    }
+    _recMediaRec = null;
+    _recChunks = [];
+    if (closeStream) {
+      if (_recSource) {
+        try { _recSource.disconnect(); } catch (_e) {}
+        _recSource = null;
+      }
+      _recAnalyser = null;
+      if (_recStream) {
+        try { _recStream.getTracks().forEach(function (t) { t.stop(); }); } catch (_e) {}
+        _recStream = null;
+      }
+    }
+    if (captureMode === 'rec') listening = false;
+    paint();
+  }
+
+  function _pauseCaptureForSpeech() {
+    clearTimeout(silenceTimer);
+    try { if (listening && recog) recog.stop(); } catch (_e) {}
+    _stopRecorderLoop(false);
+  }
+
+  function stopSpeaking() {
+    _ttsSeq++;
+    clearTimeout(_ttsWatchdog);
+    if (_ttsAbort) {
+      try { _ttsAbort.abort(); } catch (_e) {}
+      _ttsAbort = null;
+    }
+    if (_ttsAudio) {
+      try {
+        _ttsAudio.pause();
+        _ttsAudio.removeAttribute('src');
+        _ttsAudio.load();
+      } catch (_e) {}
+    }
+    if (window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch (_e) {}
+    }
+    window._aiSpeaking = false;
+    const b = $('ai-bubble');
+    if (b) b.classList.remove('speaking');
+    setStatus('', '');
+    if (liveMode && liveStatus === 'speaking') {
+      setLiveState(isMuted ? 'muted' : (micBlocked ? 'manual' : 'listening'));
+      if (!isMuted && !micBlocked) setTimeout(safeStart, 220);
+    }
+  }
+
+  window.stopSpeaking = stopSpeaking;
+
+  function isEcho(text) {
+    const t = String(text || '').trim().toLowerCase();
+    if (!t || !lastReply) return false;
+    const said = lastReply.toLowerCase().replace(/[*#`_>]/g, '');
+    return said.indexOf(t) >= 0 || t.indexOf(said.slice(0, 24)) === 0;
+  }
+
+  function scheduleSend() {
+    clearTimeout(silenceTimer);
+    silenceTimer = setTimeout(function () {
+      const text = (finalText + ' ' + interimText).replace(/\s+/g, ' ').trim();
+      finalText = ''; interimText = '';
+      if (!text || !liveMode) return;
+      if (listenOnly) {
+        const you = $('ai-live-caption').querySelector('.you');
+        if (you) you.textContent = 'You: ' + text;
+        try { if (recog) recog.stop(); } catch (e) {}
+        setTimeout(function () { if (liveMode && !isMuted && !micBlocked) safeStart(); }, 450);
+        return;
+      }
+      setLiveState('thinking');
+      try { if (recog) recog.stop(); } catch (e) {}
+      sendAiMsg(text, { voice: true });
+    }, 1050);
+  }
+
+  function _pickRecorderMime() {
+    if (typeof MediaRecorder === 'undefined') return '';
+    const cands = [
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/mp4',
+      'audio/ogg;codecs=opus',
+      'audio/ogg',
+    ];
+    for (let i = 0; i < cands.length; i++) {
+      try {
+        if (!MediaRecorder.isTypeSupported || MediaRecorder.isTypeSupported(cands[i])) {
+          return cands[i];
+        }
+      } catch (_e) {}
+    }
+    return '';
+  }
+
+  function _blobToB64(blob) {
+    return new Promise(function (resolve, reject) {
+      const r = new FileReader();
+      r.onload = function () {
+        const s = String(r.result || '');
+        resolve(s.slice(s.indexOf(',') + 1));
+      };
+      r.onerror = reject;
+      r.readAsDataURL(blob);
+    });
+  }
+
+  async function sendVoiceAudioTurn(blob, mime) {
+    if (!blob || blob.size < 1400 || !liveMode) {
+      if (liveMode && !isMuted && !micBlocked && !window._aiSpeaking) setTimeout(safeStart, 220);
+      return;
+    }
+    setLiveState('thinking');
+    const userBubble = appendMsg('🎤 (listening…)', 'user');
+    const thinking = appendMsg('Thinking…', 'bot', 'thinking');
+    let b64 = '';
+    try {
+      b64 = await _blobToB64(blob);
+    } catch (_encErr) {
+      thinking.textContent = '⚠️ Could not encode recorded audio — please try again';
+      thinking.classList.remove('thinking');
+      thinking.classList.add('error');
+      if (liveMode) {
+        setLiveState(isMuted ? 'muted' : (micBlocked ? 'manual' : 'listening'));
+        if (!isMuted && !micBlocked) setTimeout(safeStart, 550);
+      }
+      return;
+    }
+
+    const data = await _postAiJson('/admin/api/ai-voice-turn', {
+      audio_b64: b64,
+      audio_mime: (mime || 'audio/webm').split(';')[0],
+      history: aiHistory.slice(-10),
+    });
+
+    if (!data || !data.ok) {
+      userBubble.textContent = '🎤 (voice)';
+      thinking.textContent = '⚠️ ' + ((data && data.error) || 'Could not hear clearly — try again');
+      thinking.classList.remove('thinking');
+      thinking.classList.add('error');
+      if (liveMode) {
+        setLiveState(isMuted ? 'muted' : (micBlocked ? 'manual' : 'listening'));
+        if (!isMuted && !micBlocked) setTimeout(safeStart, 500);
+      }
+      return;
+    }
+
+    const tr = (data.transcript || '').trim();
+    userBubble.textContent = tr || '🎤 (voice)';
+    const reply = data.reply || '(no answer)';
+    thinking.textContent = reply;
+    thinking.classList.remove('thinking');
+
+    try {
+      if (liveMode && tr) {
+        const cap = $('ai-live-caption');
+        const you = cap && cap.querySelector('.you');
+        if (you) you.textContent = 'You: ' + tr;
+      }
+      if (data.failover && data.used_model) {
+        const tag = document.createElement('small');
+        tag.className = 'ai-meta-tag';
+        tag.textContent = '⚡ Auto-switched to ' + data.used_model;
+        thinking.appendChild(tag);
+      }
+      renderToolChips(data.tools);
+      if (data.needs_confirm) renderConfirmChips();
+
+      aiHistory.push({ role: 'user', content: tr || '[voice audio]' });
+      aiHistory.push({ role: 'assistant', content: reply });
+      while (aiHistory.length > 12) aiHistory.shift();
+
+      if ($('ai-activity-drawer') && $('ai-activity-drawer').classList.contains('on')) {
+        window.loadAiActivity();
+      }
+      if (typeof window.loadActivityMonitor === 'function') {
+        window.loadActivityMonitor();
+      }
+      lastReply = reply;
+      if (liveMode && listenOnly) {
+        setLiveState(micBlocked ? 'manual' : 'listening');
+        if (!micBlocked) setTimeout(safeStart, 300);
+      } else {
+        speakText(reply, liveMode);
+      }
+      if (data.navigate) {
+        setTimeout(function () {
+          window.location.href = window.panelUrl ? window.panelUrl(data.navigate) : data.navigate;
+        }, 1600);
+      }
+    } catch (_uiErr) { /* keep valid reply visible */ }
+  }
+
+  function _ensureRecorderSegment() {
+    if (!liveMode || isMuted || micBlocked || window._aiSpeaking || liveStatus === 'thinking') return;
+    if (!_recStream || !_recAnalyser) return;
+    if (_recMediaRec && _recMediaRec.state === 'recording') return;
+    if (typeof MediaRecorder === 'undefined') return;
+
+    const mime = _pickRecorderMime();
+    let mr;
+    try {
+      mr = mime ? new MediaRecorder(_recStream, { mimeType: mime }) : new MediaRecorder(_recStream);
+    } catch (_e) {
+      try { mr = new MediaRecorder(_recStream); } catch (_e2) { return; }
+    }
+    const useMime = mr.mimeType || mime || 'audio/webm';
+    _recMediaRec = mr;
+    _recChunks = [];
+    _recDiscardOnStop = false;
+    listening = true;
+    paint();
+
+    let speechDetected = false;
+    const startedAt = Date.now();
+    let speechStartAt = 0;
+    let lastLoudAt = 0;
+    let floorSum = 0;
+    let floorCnt = 0;
+    let noiseFloor = 0.014;
+    const buf = new Uint8Array(_recAnalyser.frequencyBinCount);
+
+    mr.ondataavailable = function (ev) {
+      if (ev.data && ev.data.size > 0) _recChunks.push(ev.data);
+    };
+
+    mr.onstop = function () {
+      clearTimeout(_recRotateTimer);
+      _recRotateTimer = null;
+      if (_recRaf) { cancelAnimationFrame(_recRaf); _recRaf = 0; }
+      const discard = _recDiscardOnStop || !liveMode || isMuted || window._aiSpeaking;
+      const chunks = _recChunks.slice();
+      _recChunks = [];
+      if (_recMediaRec === mr) _recMediaRec = null;
+      listening = false;
+      paint();
+
+      if (discard || !speechDetected || !chunks.length) {
+        if (liveMode && !isMuted && !micBlocked && !window._aiSpeaking && liveStatus === 'listening') {
+          setTimeout(_ensureRecorderSegment, 120);
+        }
+        return;
+      }
+      const blob = new Blob(chunks, { type: useMime });
+      if (listenOnly) {
+        const cap = $('ai-live-caption');
+        const you = cap && cap.querySelector('.you');
+        if (you) you.textContent = 'Only listening — I will not answer…';
+        if (liveMode && !isMuted && !micBlocked) setTimeout(_ensureRecorderSegment, 220);
+        return;
+      }
+      sendVoiceAudioTurn(blob, useMime);
+    };
+
+    try {
+      mr.start(250);
+    } catch (_err) {
+      _recMediaRec = null;
+      listening = false;
+      paint();
+      return;
+    }
+
+    function monitor() {
+      if (_recMediaRec !== mr || mr.state !== 'recording') return;
+      if (!liveMode || isMuted || window._aiSpeaking || liveStatus !== 'listening') {
+        _recDiscardOnStop = true;
+        try { mr.stop(); } catch (_e) {}
+        return;
+      }
+      _recAnalyser.getByteTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) {
+        const v = (buf[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / buf.length);
+      if (orb) orb.target = Math.min(rms * 3.8, 1);
+
+      const now = Date.now();
+      if (!speechDetected && now - startedAt < 320) {
+        floorSum += rms;
+        floorCnt++;
+        noiseFloor = Math.min(0.035, Math.max(0.008, (floorSum / floorCnt) * 1.4));
+      }
+      const thresh = Math.max(0.022, noiseFloor * 2.1);
+
+      if (rms > thresh) {
+        if (!speechDetected) {
+          speechDetected = true;
+          speechStartAt = now;
+          const cap = $('ai-live-caption');
+          const you = cap && cap.querySelector('.you');
+          if (you && liveStatus === 'listening') you.textContent = '🎤 Hearing you…';
+        }
+        lastLoudAt = now;
+      }
+
+      if (speechDetected) {
+        const silentFor = now - lastLoudAt;
+        const spokeFor = now - speechStartAt;
+        if ((silentFor > 1150 && spokeFor > 350) || (now - speechStartAt > 14000)) {
+          try { mr.stop(); } catch (_e) {}
+          return;
+        }
+      } else if (now - startedAt > 5500) {
+        _recDiscardOnStop = true;
+        try { mr.stop(); } catch (_e) {}
+        return;
+      }
+      _recRaf = requestAnimationFrame(monitor);
+    }
+    _recRaf = requestAnimationFrame(monitor);
+  }
+
+  async function _startRecorderCapture() {
+    if (_recStarting || !liveMode || isMuted) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      _markMicBlocked('⚠️ Browser blocked mic access — you can still type in Live Mode below and hear the AI speak.');
+      return;
+    }
+    _recStarting = true;
+    try {
+      if (!_recStream || _recStream.getAudioTracks().every(function (t) { return t.readyState !== 'live'; })) {
+        _recStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
+      }
+      if (!liveMode || isMuted) {
+        _stopRecorderLoop(true);
+        _recStarting = false;
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) {
+        _stopRecorderLoop(true);
+        _markMicBlocked('⚠️ Browser blocked mic access — you can still type in Live Mode below and hear the AI speak.');
+        _recStarting = false;
+        return;
+      }
+      if (!_orbAc) _orbAc = new AC();
+      if (_orbAc.state === 'suspended') {
+        try { await _orbAc.resume(); } catch (_e) {}
+      }
+      if (_recSource) {
+        try { _recSource.disconnect(); } catch (_e) {}
+      }
+      _recAnalyser = _orbAc.createAnalyser();
+      _recAnalyser.fftSize = 256;
+      _recSource = _orbAc.createMediaStreamSource(_recStream);
+      _recSource.connect(_recAnalyser);
+
+      captureMode = 'rec';
+      micBlocked = false;
+      setLiveState('listening');
+      _ensureRecorderSegment();
+    } catch (_err) {
+      _stopRecorderLoop(true);
+      _markMicBlocked('⚠️ Browser blocked mic access — allow microphone in browser settings and tap the mic button to retry, or type below.');
+    } finally {
+      _recStarting = false;
+    }
+  }
+
+  function startLiveCapture() {
+    if (!liveMode || isMuted || micBlocked || window._aiSpeaking || liveStatus === 'thinking') return;
+    if (SR && !_srDisabled && captureMode === 'sr') {
+      if (listening) return;
+      try {
+        recog.lang = speechLang || localStorage.getItem('ai_lang') || 'en-US';
+        recog.start();
+        return;
+      } catch (_e) {
+        /* already running or blocked — try recorder fallback if not listening */
+      }
+    }
+    if (_recStream && _recAnalyser) {
+      captureMode = 'rec';
+      _ensureRecorderSegment();
+    } else {
+      _startRecorderCapture();
+    }
+  }
+
+  function safeStart() {
+    startLiveCapture();
+  }
+
+  if (SR) {
+    recog = new SR();
+    recog.continuous = true;
+    recog.interimResults = true;
+    recog.lang = speechLang;
+
+    recog.onstart = function () {
+      captureMode = 'sr';
+      listening = true;
+      micBlocked = false;
+      paint();
+      if (liveMode && !window._aiSpeaking && liveStatus !== 'thinking') setLiveState('listening');
+      if (!liveMode) setStatus('listening', '🔴 Listening… speak now');
+    };
+
+    recog.onresult = function (e) {
+      if (window._aiSpeaking) return;
+      if (orb) orb.target = 0.85;
+      let interim = '', final = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) final += e.results[i][0].transcript;
+        else interim += e.results[i][0].transcript;
+      }
+      if (final) finalText += final;
+      if (interim) interimText += interim;
+
+      const current = (finalText + ' ' + interimText).replace(/\s+/g, ' ').trim();
+      if (!current || isEcho(current)) return;
+
+      if (!liveMode && $('ai-input')) $('ai-input').value = current;
+      if (liveMode) {
+        const you = $('ai-live-caption').querySelector('.you');
+        if (you && liveStatus === 'listening') {
+          you.textContent = 'You: ' + current;
+        }
+      }
+      scheduleSend();
+    };
+
+    recog.onend = function () {
+      listening = false;
+      paint();
+      if (captureMode === 'sr' && liveMode && !isMuted && !micBlocked && !window._aiSpeaking && liveStatus !== 'thinking') {
+        setTimeout(safeStart, 280);
+      } else if (!liveMode) {
+        setStatus('', '');
+      }
+    };
+
+    recog.onerror = function (e) {
+      listening = false;
+      paint();
+      const errCode = (e && e.error) || '';
+      if (errCode === 'no-speech' || errCode === 'aborted') {
+        if (captureMode === 'sr' && liveMode && !isMuted && !micBlocked && !window._aiSpeaking && liveStatus !== 'thinking') {
+          setTimeout(safeStart, 350);
+        }
+        return;
+      }
+      if (errCode === 'not-allowed' || errCode === 'service-not-allowed' || errCode === 'audio-capture' || errCode === 'network') {
+        // Fallback smoothly to getUserMedia + MediaRecorder + Gemini server voice turn
+        _srDisabled = true;
+        captureMode = 'rec';
+        clearTimeout(silenceTimer);
+        if (liveMode && !isMuted) {
+          _startRecorderCapture();
+        } else if (!liveMode) {
+          _markMicBlocked('⚠️ Browser blocked mic access — open Live Mode or allow microphone in browser settings.');
+        }
+        return;
+      }
+      if (liveMode && !isMuted && !micBlocked && !window._aiSpeaking) setTimeout(safeStart, 700);
+    };
+  }
+
+  /* ── one-shot voice (from the small panel) ───────────── */
+  window.toggleVoice = function () {
+    unlockAudio();
+    if (!SR || _srDisabled) {
+      $('ai-panel').classList.add('open');
+      if (!liveMode) toggleLive();
+      return;
+    }
+    if (listening) { try { recog.stop(); } catch (e) {} return; }
+    $('ai-panel').classList.add('open');
+    try { recog.start(); } catch (e) {}
+  };
+
+  /* ── startLiveVoice — one click on the mic starts live conversation ─ */
+  window.startLiveVoice = function () {
+    unlockAudio();
+    $('ai-panel').classList.add('open');
+    toggleLive();
+  };
+
+  function _stopActiveSpeechRecog() {
+    try {
+      if (typeof recog !== 'undefined' && recog) {
+        recog.stop();
+      }
+    } catch (_e) {}
+    try {
+      if (typeof _stopRecorderLoop === 'function') {
+        _stopRecorderLoop(true);
+      }
+    } catch (_e) {}
+  }
+  window._stopActiveSpeechRecog = _stopActiveSpeechRecog;
+
+  /* =====================================================
+     LIVE MODE — full overlay inside AI panel
+     ===================================================== */
+  window.toggleLive = function () {
+    unlockAudio();
+    const ov = $('ai-live-overlay');
+    const vbtn = $('ai-voice-btn');
+    if (liveMode) {
+      liveMode = false;
+      listenOnly = false;
+      clearTimeout(silenceTimer);
+      stopSpeaking();
+      _stopActiveSpeechRecog();
+      _stopRecorderLoop(true);
+      ov.classList.remove('on');
+      const lb = $('ai-live-btn');
+      if (lb) lb.classList.remove('active');
+      if (vbtn) {
+        vbtn.classList.remove('listening');
+        vbtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+        vbtn.title = '🎙 Click to start the live voice';
+      }
+      setStatus('', '');
+      return;
+    }
+    liveMode = true;
+    isMuted = false;
+    micBlocked = false;
+    captureMode = (SR && !_srDisabled) ? 'sr' : 'rec';
+    finalText = ''; interimText = '';
+    const rep = $('ai-live-reply');
+    if (rep) rep.textContent = '';
+    $('ai-panel').classList.add('open');
+    const lb = $('ai-live-btn');
+    if (lb) lb.classList.add('active');
+    if (vbtn) {
+      vbtn.classList.add('listening');
+      vbtn.innerHTML = '<i class="fa-solid fa-stop"></i>';
+      vbtn.title = '🛑 Stop the live voice';
+    }
+    const sel = $('ai-live-voice-select');
+    if (sel) sel.value = window._aiVoicePreset || 'Aoede';
+    paintMuteBtn();
+    startOrb();
+    stopSpeaking();
+    setLiveState('listening');
+    startLiveCapture();
+  };
+
+  window.toggleMuteLive = function () {
+    unlockAudio();
+    if (micBlocked) {
+      isMuted = false;
+      micBlocked = false;
+      if (SR && !_srDisabled) captureMode = 'sr';
+      else captureMode = 'rec';
+      setLiveState('listening');
+      paintMuteBtn();
+      startLiveCapture();
+      return;
+    }
+    isMuted = !isMuted;
+    paintMuteBtn();
+    if (isMuted) {
+      clearTimeout(silenceTimer);
+      _stopActiveSpeechRecog();
+      _stopRecorderLoop(true);
+      stopSpeaking();
+      setLiveState('muted');
+    } else {
+      setLiveState('listening');
+      startLiveCapture();
+    }
+  };
+
+  window.toggleListenOnly = function () {
+    listenOnly = !listenOnly;
+    const ear = $('ai-live-ear-btn');
+    if (ear) ear.style.background = listenOnly ? 'var(--ai-color)' : '';
+    setLiveState(isMuted ? 'muted' : (micBlocked ? 'manual' : 'listening'));
+    appendMsg(listenOnly
+      ? '👂 Only listening — I will not say anything. Press again and I will answer.'
+      : '👂 Off — I will answer again from now on.', 'bot');
+  };
+
+  /* =====================================================
+     SWEET NATURAL VOICE OUTPUT (Gemini Neural TTS + Ranked Web Speech)
+     ===================================================== */
+  function cleanSpeechText(text) {
+    return String(text || '')
+      .replace(/[*#`_>~\[\]]/g, '')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  function pickSweetBrowserVoice(langPrefix) {
+    if (!window.speechSynthesis) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+    const pref = String(langPrefix || 'en').toLowerCase();
+    let best = null;
+    let bestScore = -999;
+    voices.forEach(function (v) {
+      const vl = String(v.lang || '').toLowerCase();
+      const vn = String(v.name || '').toLowerCase();
+      let score = 0;
+      if (vl.indexOf(pref) === 0) score += 100;
+      else if (vl.indexOf('en') === 0) score += 10;
+      if (/natural|neural|wavenet|online/.test(vn)) score += 45;
+      if (/google/.test(vn)) score += 25;
+      if (/microsoft/.test(vn)) score += 20;
+      if (/nabanita|tanisha|aria|jenny|samantha|ava|zoe|emma|sara|serena|sonia|female/.test(vn)) score += 30;
+      if (/espeak|festival/.test(vn)) score -= 50;
+      if (score > bestScore) { bestScore = score; best = v; }
+    });
+    return bestScore >= 100 ? best : (best || voices[0]);
+  }
+
+  function splitSpeechChunks(text, maxLen) {
+    const out = [];
+    const sents = text.split(/(?<=[.!?।?!\n])\s+/);
+    let buf = '';
+    sents.forEach(function (s) {
+      if ((buf + ' ' + s).trim().length <= maxLen) {
+        buf = (buf + ' ' + s).trim();
+      } else {
+        if (buf) out.push(buf);
+        if (s.length <= maxLen) buf = s;
+        else {
+          for (let i = 0; i < s.length; i += maxLen) out.push(s.slice(i, i + maxLen));
+          buf = '';
+        }
+      }
+    });
+    if (buf) out.push(buf);
+    return out.length ? out : [text];
+  }
+
+  function finishSpeaking(seq) {
+    if (seq !== _ttsSeq) return;
+    clearTimeout(_ttsWatchdog);
+    window._aiSpeaking = false;
+    const b = $('ai-bubble');
+    if (b) b.classList.remove('speaking');
+    setStatus('', '');
+    if (liveMode) {
+      setLiveState(isMuted ? 'muted' : (micBlocked ? 'manual' : 'listening'));
+      if (!isMuted && !micBlocked) {
+        setTimeout(safeStart, 240);
+        setTimeout(function () {
+          if (liveMode && !isMuted && !micBlocked && !listening && !window._aiSpeaking && liveStatus === 'listening') {
+            safeStart();
+          }
+        }, 900);
+      }
+    }
+  }
+
+  function speakBrowserChunks(cleanText, seq) {
+    if (!window.speechSynthesis || seq !== _ttsSeq) { finishSpeaking(seq); return; }
+    window.speechSynthesis.cancel();
+    const activeLang = speechLang || localStorage.getItem('ai_lang') || 'en-US';
+    const langPrefix = String(activeLang).split('-')[0].toLowerCase();
+    const chosenVoice = pickSweetBrowserVoice(langPrefix);
+    const chunks = splitSpeechChunks(cleanText, 175);
+    let idx = 0;
+
+    function nextChunk() {
+      if (seq !== _ttsSeq) return;
+      if (idx >= chunks.length) { finishSpeaking(seq); return; }
+      const u = new SpeechSynthesisUtterance(chunks[idx++]);
+      u.lang = activeLang;
+      u.rate = window._aiSpeechRate || 0.98;
+      u.pitch = 1.07;
+      if (chosenVoice) u.voice = chosenVoice;
+      clearTimeout(_ttsWatchdog);
+      _ttsWatchdog = setTimeout(function () { nextChunk(); }, Math.max(8000, u.text.length * 140));
+      u.onend = function () { clearTimeout(_ttsWatchdog); nextChunk(); };
+      u.onerror = function () { clearTimeout(_ttsWatchdog); nextChunk(); };
+      try {
+        window.speechSynthesis.speak(u);
+        setTimeout(function () {
+          if (seq === _ttsSeq && window.speechSynthesis && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
+            clearTimeout(_ttsWatchdog);
+            finishSpeaking(seq);
+          }
+        }, 550);
+      } catch (_e) {
+        finishSpeaking(seq);
+      }
+    }
+
+    window._aiSpeaking = true;
+    const b = $('ai-bubble');
+    if (b) b.classList.add('speaking');
+    if (liveMode) setLiveState('speaking');
+    else setStatus('speaking', '🔊 Speaking…');
+    nextChunk();
+  }
+
+  async function speakText(text, forceSpeak) {
+    if (!text) return;
+    if (!window._aiVoiceOut && !liveMode && !forceSpeak) return;
+    const cleanText = cleanSpeechText(text);
+    if (!cleanText) return;
+
+    const replyEl = $('ai-live-reply');
+    if (replyEl) replyEl.textContent = cleanText.length > 220 ? cleanText.slice(0, 220) + '…' : cleanText;
+
+    // Pause capture while preparing/playing voice to avoid echo
+    _pauseCaptureForSpeech();
+
+    stopSpeaking();
+    const mySeq = _ttsSeq;
+    window._aiSpeaking = true;
+    const b = $('ai-bubble');
+    if (b) b.classList.add('speaking');
+    if (liveMode) setLiveState('speaking');
+    else setStatus('speaking', '🔊 Preparing sweet voice…');
+
+    try {
+      _ttsAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const res = await window.apiFetch('/admin/api/ai-tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: cleanText.slice(0, 900),
+          voice: window._aiVoicePreset || 'Aoede',
+        }),
+        signal: _ttsAbort ? _ttsAbort.signal : undefined,
+      });
+      if (mySeq !== _ttsSeq) return;
+      const ct = (res.headers && res.headers.get('content-type')) || '';
+      if (res.ok && ct.indexOf('audio/') === 0) {
+        const blob = await res.blob();
+        if (mySeq !== _ttsSeq) return;
+        const url = URL.createObjectURL(blob);
+        if (!_ttsAudio) _ttsAudio = new Audio();
+        _ttsAudio.muted = false;
+        _ttsAudio.src = url;
+        _ttsAudio.playbackRate = window._aiSpeechRate || 1.0;
+        if (!liveMode) setStatus('speaking', '🔊 Speaking…');
+        clearTimeout(_ttsWatchdog);
+        _ttsWatchdog = setTimeout(function () {
+          try { URL.revokeObjectURL(url); } catch (_e) {}
+          finishSpeaking(mySeq);
+        }, 48000);
+        _ttsAudio.onended = function () {
+          try { URL.revokeObjectURL(url); } catch (_e) {}
+          finishSpeaking(mySeq);
+        };
+        _ttsAudio.onerror = function () {
+          try { URL.revokeObjectURL(url); } catch (_e) {}
+          speakBrowserChunks(cleanText, mySeq);
+        };
+        try {
+          await _ttsAudio.play();
+          return;
+        } catch (_playErr) {
+          try { URL.revokeObjectURL(url); } catch (_e) {}
+        }
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+
+    if (mySeq !== _ttsSeq) return;
+    speakBrowserChunks(cleanText, mySeq);
+  }
+  window._speakText = speakText;
+
+  /* ── voice output toggle ── */
+  function paintAiVoiceOut() {
+    const b = $('ai-voice-out-btn');
+    if (!b) return;
+    const on = !!window._aiVoiceOut;
+    b.classList.toggle('on', on);
+    b.title = on
+      ? 'Voice output is on — click to turn it off'
+      : 'Voice output is off — click to turn it on';
+    b.innerHTML = '<i class="fa-solid ' + (on ? 'fa-volume-high' : 'fa-volume-xmark') + '"></i>';
+  }
+  window.toggleAiVoiceOut = function () {
+    unlockAudio();
+    window._aiVoiceOut = !window._aiVoiceOut;
+    localStorage.setItem('ai_voice_out', window._aiVoiceOut ? '1' : '0');
+    if (!window._aiVoiceOut) stopSpeaking();
+    paintAiVoiceOut();
+  };
+  window._paintAiVoiceOut = paintAiVoiceOut;
+
+  /* =====================================================
+     ORB — particle sphere (gold, breathing with your voice)
+     ===================================================== */
+  let orb = null;
+  function startOrb() {
+    const cv = $('ai-live-canvas');
+    if (!cv || orb) return;
+    const ctx = cv.getContext('2d');
+    const parts = [];
+    const N = 520;
+    for (let i = 0; i < N; i++) {
+      const u = Math.random() * 2 - 1;
+      const th = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(1 - u * u);
+      parts.push({
+        x: r * Math.cos(th), y: u, z: r * Math.sin(th),
+        s: 0.6 + Math.random() * 1.9, p: Math.random() * Math.PI * 2,
+      });
+    }
+    const state = { level: 0, target: 0, t: 0, raf: 0 };
+
+    (function frame() {
+      if (!liveMode) { orb = null; return; }
+      /* the orb draws inside the chat panel, not the whole window —
+         the buffer MUST match the element's real CSS size, otherwise the
+         sphere gets vertically squashed when the panel is short. */
+      const panel = $('ai-panel');
+      const pr = panel ? panel.getBoundingClientRect() : null;
+      const cr = cv.getBoundingClientRect();
+      const w = cv.width = Math.max(1, Math.round(cr.width || (pr ? pr.width : 360)));
+      const h = cv.height = Math.max(1, Math.round(cr.height || (pr ? pr.height : 540)));
+      const cx = w / 2, cy = h / 2 - 6;
+      const base = Math.min(w, h) * 0.21;
+      state.t += 0.006;
+
+      /* target amplitude responds to speaking pulses, thinking, or live voice level */
+      const want = liveStatus === 'speaking'
+        ? (0.45 + 0.35 * Math.abs(Math.sin(state.t * 14)))
+        : liveStatus === 'thinking'
+          ? 0.32
+          : (state.target || 0);
+      state.level += (want - state.level) * 0.14;
+      state.target *= 0.92;
+
+      const pulse = liveStatus === 'thinking' ? 0.55 + Math.sin(state.t * 9) * 0.18
+        : liveStatus === 'speaking' ? 1 + Math.sin(state.t * 5) * 0.10
+          : 0.72 + Math.sin(state.t * 2) * 0.10;
+
+      ctx.clearRect(0, 0, w, h);
+      const R = base * pulse * (1 + state.level * 0.22);
+      const spin = state.t * 0.55;
+
+      parts.sort(function (a, b) { return a.z - b.z; });
+      for (const p of parts) {
+        const rx = p.x * Math.cos(spin) - p.z * Math.sin(spin);
+        const rz = p.x * Math.sin(spin) + p.z * Math.cos(spin);
+        const py = p.y * 0.92;
+        const persp = 0.55 + (rz + 1) / 2 * 0.45;
+        const px = cx + rx * R * persp;
+        const pY = cy + py * R * persp;
+        const alpha = 0.10 + ((rz + 1) / 2) * 0.85;
+        const tw = 0.6 + 0.4 * Math.sin(state.t * 3 + p.p);
+        const size = p.s * persp * (1 + state.level * 0.5);
+        const gold = liveStatus === 'speaking' ? '255,236,180'
+          : liveStatus === 'thinking' ? '190,160,255' : '255,190,60';
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(' + gold + ',' + (alpha * tw).toFixed(3) + ')';
+        ctx.arc(px, pY, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      state.raf = requestAnimationFrame(frame);
+    })();
+    orb = state;
+  }
+
+  /* ── boot ───────────────────────────────────────────── */
+  loadModels();
+  paintAiVoiceOut();
+
+  if (window.speechSynthesis) {
+    window.speechSynthesis.onvoiceschanged = function () {};
+  }
+})();
+</script>
+
+<script>
+// ================================================================
+//  ⚡ REAL-TIME LIVE UPDATE SYSTEM
+//  Runs on every admin page. Keeps sidebar badges, the browser
+//  tab title and page-specific data fresh without any manual refresh.
+//
+//  Intervals (smart — speeds up when pending work exists):
+//    Sidebar badges  :  8s normal  →  4s when anything pending
+//    Page auto-reload:  depends on which page is open (see below)
+//    Tab hidden      :  always pauses, resumes instantly on focus
+// ================================================================
+(function LiveUpdater() {
+  'use strict';
+
+  // ---- helpers ----
+  function _path() { return window.location.pathname.replace(/^\/t\/[^\/]+/, ''); }
+  function _badge(id, n) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (n > 0) { el.textContent = n > 99 ? '99+' : n; el.style.display = ''; }
+    else        { el.style.display = 'none'; }
+  }
+  function _title(pending) {
+    const base = document.title.replace(/^\(\d+\)\s*/, '');
+    document.title = pending > 0 ? `(${pending}) ${base}` : base;
+  }
+
+  // ---- sidebar + tab title ----
+  let _prevPending = 0;
+  async function _refreshBadges() {
+    try {
+      const r = await window.apiFetch('/admin/api/stats', {cache: 'no-store'});
+      if (!r.ok) return;
+      const json = await r.json();
+      if (!json.ok) return;
+      const d = json.data || {};
+      const po = d.pending_orders  || 0;
+      const pd = d.pending_deposits || 0;
+      _badge('sb-orders-badge',  po);
+      _badge('sb-deposits-badge', pd);
+      const total = po + pd;
+      _title(total);
+      // Speed up the page-specific poller when there is pending work
+      _prevPending = total;
+    } catch (_) {}
+  }
+
+  // ---- page-specific live reload ----
+  // Each registered page gets a `loader` function (already defined on the page)
+  // and an interval in ms. When there is pending work the interval halves.
+  const PAGE_LOADERS = [
+    { match: '/admin/deposits',  fn: () => typeof loadDeposits  === 'function' && loadDeposits(),  ms: 8000  },
+    { match: '/admin/orders',    fn: () => typeof loadOrders    === 'function' && loadOrders(typeof currentStatus !== 'undefined' ? currentStatus : ''), ms: 8000 },
+    { match: '/admin/dashboard', fn: () => typeof loadSummary   === 'function' && loadSummary(),   ms: 3000  },
+    { match: '/admin/users',     fn: () => typeof loadUsers     === 'function' && loadUsers(),     ms: 20000 },
+    { match: '/admin/broadcast', fn: () => typeof loadBroadcasts=== 'function' && loadBroadcasts(),ms: 15000 },
+  ];
+
+  let _pageTimer = null;
+
+  function _startPagePoller() {
+    const entry = PAGE_LOADERS.find(p => _path().startsWith(p.match));
+    if (!entry) return;
+
+    function _tick() {
+      if (document.visibilityState === 'hidden') { _pageTimer = setTimeout(_tick, 2000); return; }
+      try { entry.fn(); } catch(_) {}
+      // Halve the interval when there is pending work (faster updates)
+      const interval = _prevPending > 0 ? Math.max(entry.ms / 2, 1500) : entry.ms;
+      _pageTimer = setTimeout(_tick, interval);
+    }
+
+    // First call after a short delay (let the page load first)
+    _pageTimer = setTimeout(_tick, 2500);
+  }
+
+  // ---- badge poller (runs on every page) ----
+  let _badgeTimer = null;
+  function _badgeTick() {
+    if (document.visibilityState === 'hidden') { _badgeTimer = setTimeout(_badgeTick, 5000); return; }
+    _refreshBadges().finally(() => {
+      const interval = _prevPending > 0 ? 4000 : 8000;
+      _badgeTimer = setTimeout(_badgeTick, interval);
+    });
+  }
+
+  // ---- visibility change: resume immediately when tab is focused ----
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') {
+      // Snap refresh immediately on focus
+      _refreshBadges();
+      const entry = PAGE_LOADERS.find(p => _path().startsWith(p.match));
+      if (entry) { try { entry.fn(); } catch(_) {} }
+    }
+  });
+
+  // ---- boot ----
+  window.onReady(() => {
+    _refreshBadges();  // first call right away
+    _badgeTimer = setTimeout(_badgeTick, 8000);
+    _startPagePoller();
+  });
+
+  // ---- expose for manual trigger (e.g. after an approve action) ----
+  window.liveRefresh = function() {
+    _refreshBadges();
+    const entry = PAGE_LOADERS.find(p => _path().startsWith(p.match));
+    if (entry) { try { entry.fn(); } catch(_) {} }
+  };
+}());
+</script>
+
+<script>
+// Sidebar ↔ Settings sub-menu toggle. The sub-menu only exists on the
+// settings page; clicking the Settings link navigates to /admin/settings.
+// Once there, clicking it again collapses/expands the sub-menu without
+// reloading. The inline onclick was removed so this single handler can
+// control both directions of the click.
+(function () {
+  'use strict';
+  var _setLink = document.getElementById('settings-nav-link');
+  var _sub = document.getElementById('settings-sub');
+
+  if (_sub) {
+    // Already on the settings page — toggle the sub-menu in place.
+    _setLink.addEventListener('click', function (e) {
+      e.preventDefault();
+      var nowHidden = _sub.style.display === 'none';
+      _sub.style.display = nowHidden ? '' : 'none';
+    });
+  } else if (_setLink) {
+    // Anywhere else: normal navigation to the settings page.
+    _setLink.addEventListener('click', function (e) {
+      e.preventDefault();
+      location.href = (window.__PANEL_PREFIX || '') + '/admin/settings';
+    });
+  }
+}());
+</script>
+
+{% block extra_js %}{% endblock %}
+
+<!-- ── PAGE SEARCH ──────────────────────────────────────────────── -->
+<script>
+(function () {
+  var PAGES = [
+{% block search_pages %}
+      {g: 'Admin Panel',  n: 'Dashboard',          u: '{{ panel_prefix() }}/admin/dashboard',    i: 'fa-gauge-high'},
+      {g: 'Admin Panel',  n: 'Categories',         u: '{{ panel_prefix() }}/admin/categories',   i: 'fa-folder-tree'},
+      {g: 'Admin Panel',  n: 'Products',           u: '{{ panel_prefix() }}/admin/products',     i: 'fa-box'},
+      {g: 'Admin Panel',  n: 'Users',              u: '{{ panel_prefix() }}/admin/users',        i: 'fa-users'},
+      {g: 'Admin Panel',  n: 'Orders',             u: '{{ panel_prefix() }}/admin/orders',       i: 'fa-receipt'},
+      {g: 'Admin Panel',  n: 'Deposits',           u: '{{ panel_prefix() }}/admin/deposits',     i: 'fa-money-bill-wave'},
+      {g: 'Admin Panel',  n: 'Broadcast',          u: '{{ panel_prefix() }}/admin/broadcast',    i: 'fa-bullhorn'},
+      {g: 'Admin Panel',  n: 'Promo Codes',        u: '{{ panel_prefix() }}/admin/promo',        i: 'fa-ticket'},
+      {g: 'Admin Panel',  n: 'Support',            u: '{{ panel_prefix() }}/admin/support',      i: 'fa-headset'},
+      {g: 'Admin Panel',  n: 'Bot Server',         u: '{{ panel_prefix() }}/admin/bot',          i: 'fa-robot'},
+      {% if active_tenant() and active_tenant().get('allow_terminal') %}
+      {g: 'Admin Panel',  n: 'Terminal',           u: '{{ panel_prefix() }}/admin/terminal',     i: 'fa-terminal'},
+      {% endif %}
+      {g: 'Admin Panel',  n: 'Settings',           u: '{{ panel_prefix() }}/admin/settings',     i: 'fa-gear'}
+{% endblock %}
+  ];
+
+  // ── the box itself: filter as you type, jump on click/Enter ──────
+  var input = document.getElementById('pgSearch');
+  var box = document.getElementById('pgSearchResults');
+  if (input && box) {
+    var active = -1, shown = [];
+
+    function close() {
+      box.style.display = 'none';
+      box.innerHTML = '';
+      active = -1;
+      shown = [];
+    }
+
+    function render(q) {
+      q = (q || '').trim().toLowerCase();
+      shown = PAGES.filter(function (p) {
+        if (!q) return true;
+        return (p.n + ' ' + p.g + ' ' + p.u).toLowerCase().indexOf(q) !== -1;
+      }).slice(0, 12);
+      if (!shown.length) {
+        box.innerHTML = '<div style="padding:10px 12px;color:var(--text-muted);font-size:0.82rem;">No page found</div>';
+        box.style.display = 'block';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < shown.length; i++) {
+        var p = shown[i];
+        html += '<div class="pgs-item" data-i="' + i + '" data-u="' + p.u + '"' +
+                ' style="display:flex;align-items:center;gap:9px;padding:9px 12px;cursor:pointer;' +
+                'font-size:0.84rem;color:var(--text);">' +
+                '<i class="fa-solid ' + p.i + '" style="color:var(--primary);width:16px;text-align:center;"></i>' +
+                '<span>' + p.n + '</span>' +
+                '<span style="margin-left:auto;color:var(--text-muted);font-size:0.72rem;">' + p.g + '</span>' +
+                '</div>';
+      }
+      box.innerHTML = html;
+      box.style.display = 'block';
+      active = -1;
+      mark();
+    }
+
+    function mark() {
+      var items = box.querySelectorAll('.pgs-item');
+      for (var i = 0; i < items.length; i++) {
+        items[i].style.background = (i === active) ? 'var(--primary-soft)' : '';
+      }
+    }
+
+    function go(i) {
+      if (shown[i]) location.href = shown[i].u;
+    }
+
+    input.addEventListener('input', function () { render(input.value); });
+    input.addEventListener('focus', function () { render(input.value); });
+
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (shown.length) { active = (active + 1) % shown.length; mark(); } }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); if (shown.length) { active = (active - 1 + shown.length) % shown.length; mark(); } }
+      else if (e.key === 'Enter') { e.preventDefault(); go(active >= 0 ? active : 0); }
+      else if (e.key === 'Escape') { close(); input.blur(); }
+    });
+
+    box.addEventListener('mousedown', function (e) {
+      var el = e.target.closest ? e.target.closest('.pgs-item') : null;
+      if (el) { e.preventDefault(); go(parseInt(el.getAttribute('data-i'), 10) || 0); }
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!box.contains(e.target) && e.target !== input) close();
+    });
+  }
+}());
+</script>
+<script src="{{ url_for('static', filename='i18n.js') }}?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "welcome": true,
+  "requirements": true,
+  "file_permissions": true,
+  "database_info": true,
+  "database_import": true,
+  "site_info": true,
+  "installed": true
+}

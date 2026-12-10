@@ -1,0 +1,143 @@
+{
+  "settings": {
+    "welcome": "আসসালামু আলাইকুম {name} ! 👋\n\nআমাদের শপে আপনাকে স্বাগতম! নিচ থেকে যে কোনো অপশন সিলেক্ট করুন:",
+    "min_deposit": 10.0,
+    "dollar_rate": 127.0,
+    "history_channel": "",
+    "order_channel": "",
+    "deposit_channel": "",
+    "admin_username": "",
+    "currency": "USDT",
+    "maintenance": false,
+    "maintenance_text": "🛠️ বটটি এখন মেইনটেন্যান্সে আছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+    "backup_enabled": true,
+    "backup_chat": "",
+    "backup_interval_hours": 24,
+    "backup_keep": 7,
+    "backup_last": 0,
+    "late_claim_minutes": 1440,
+    "payment_methods_config": {
+      "bkash": {
+        "label": "💗 bKash",
+        "name": "bKash",
+        "emoji": "💗",
+        "icon": "6237975191784266396",
+        "currency": "BDT",
+        "kind": "number",
+        "account_type": "Personal (Send Money)",
+        "account": "01XXXXXXXXX",
+        "note": "💡 Send the money to this bKash personal number (Send Money), then give the TrxID and the screenshot.",
+        "on": true
+      },
+      "nagad": {
+        "label": "🧡 Nagad",
+        "name": "Nagad",
+        "emoji": "🧡",
+        "icon": "6235336389647407554",
+        "currency": "BDT",
+        "kind": "number",
+        "account_type": "Personal (Send Money)",
+        "account": "01XXXXXXXXX",
+        "note": "💡 Send the money to this Nagad personal number (Send Money), then give the TrxID and the screenshot.",
+        "on": true
+      },
+      "rocket": {
+        "label": "🚀 Rocket",
+        "name": "Rocket",
+        "emoji": "🚀",
+        "icon": "6152466352880754888",
+        "currency": "BDT",
+        "kind": "number",
+        "account_type": "Personal (Send Money)",
+        "account": "01XXXXXXXXX",
+        "note": "💡 Send the money to this Rocket personal number (Send Money), then give the TrxID and the screenshot.",
+        "on": true
+      },
+      "usdt": {
+        "label": "🟡 Binance Pay",
+        "name": "Binance Pay",
+        "emoji": "🟡",
+        "icon": "6152433968827344079",
+        "currency": "USD",
+        "kind": "wallet",
+        "account_type": "Binance Pay ID",
+        "account": "123456789",
+        "network": "TRC20 / BEP20",
+        "trx_label": "Binance Pay Order ID",
+        "trx_digits": [
+          18,
+          20
+        ],
+        "note": "💡 Send the USDT to this Binance Pay ID — it works 24/7. Then give the Order ID.",
+        "on": true
+      }
+    },
+    "force_join_channels": [],
+    "icons": {},
+    "fake_mode": false,
+    "fake_total": 1000,
+    "business_enabled": true,
+    "business_min_qty": 1000,
+    "business_discount": 10.0,
+    "business_packs": [
+      1000,
+      2000,
+      3000,
+      10000
+    ],
+    "trusted_mail_api_url": "",
+    "trusted_mail_api_key": "",
+    "trusted_mail_domain": "",
+    "web_store_url": "https://ais-dev-4gelbxmgmnveifp7z4su6e-43453002613.asia-east1.run.app/t/tn_fa1a77453ce0/store/",
+    "ai_agent": {
+      "provider": "gemini",
+      "api_key": "",
+      "model": "gemini-2.0-flash",
+      "system_prompt": "",
+      "base_url": "",
+      "enabled": false,
+      "active_model": ""
+    },
+    "ai_models": [],
+    "shop_name": "hy"
+  },
+  "categories": [
+    {
+      "id": "vpn",
+      "name": "ALL VPN",
+      "emoji": "🔑",
+      "on": true
+    },
+    {
+      "id": "mail",
+      "name": "Trusted Mail",
+      "emoji": "✉️",
+      "on": true
+    },
+    {
+      "id": "proxy",
+      "name": "Proxy",
+      "emoji": "🧿",
+      "on": true
+    }
+  ],
+  "users": {},
+  "products": [],
+  "deposits": [],
+  "jobs": [],
+  "broadcasts": [],
+  "dead_users": [],
+  "backups": [],
+  "orders": [],
+  "admins": [
+    7672601379
+  ],
+  "helpers": [],
+  "approvals": [],
+  "proxies": [],
+  "counters": {
+    "product": 0,
+    "user": 0
+  },
+  "promo_codes": []
+}

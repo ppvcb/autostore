@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block title %}Super Admin — Auto Store SaaS{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* Hostinger-clean SaaS surface override for Super Admin workspace */
+  :root {
+    --page-bg: #f4f5f7;
+    --line: #e2e8f0;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --primary: #673de6;
+    --primary-light: #673de6;
+    --primary-soft: #f0ebff;
+    --sidebar-bg: #14112e;
+    --sidebar-bg2: #0d0a21;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, .04);
+    --shadow-md: 0 4px 14px rgba(15, 23, 42, .07);
+    --radius: 14px;
+  }
+  html, body {
+    background: #f4f5f7;
+  }
+  .card.saas-card {
+    border: 1px solid #e2e8f0 !important;
+    border-left: 1px solid #e2e8f0 !important;
+    border-radius: 14px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04) !important;
+  }
+  .card.saas-card:hover {
+    border-color: #cbd5e1 !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, .06) !important;
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .mono-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+{% endblock %}
+
+{% block search_pages %}
+      {g: 'Super Admin', n: 'Overview',          u: '/super/dashboard',    i: 'fa-crown'},
+      {g: 'Super Admin', n: 'Plans & Packages',  u: '/super/plans',        i: 'fa-box-open'},
+      {g: 'Super Admin', n: 'Clients & Bots',    u: '/super/client-bots',  i: 'fa-robot'},
+      {g: 'Super Admin', n: 'Revenue & Billing', u: '/super/revenue',      i: 'fa-chart-pie'},
+      {g: 'Super Admin', n: 'Broadcast',         u: '/super/broadcast',    i: 'fa-bullhorn'},
+      {g: 'Super Admin', n: 'VPS Hosting',       u: '/super/nodes',        i: 'fa-server'},
+      {g: 'Super Admin', n: 'Server Alerts',     u: '/super/alerts',       i: 'fa-triangle-exclamation'},
+      {g: 'Super Admin', n: 'Terminal',          u: '/super/terminal',     i: 'fa-terminal'},
+      {g: 'Super Admin', n: 'AI Plugin',         u: '/super/ai',           i: 'fa-wand-magic-sparkles'},
+      {g: 'Super Admin', n: 'Security Shield',   u: '/super/shield',       i: 'fa-shield-halved'},
+      {g: 'Super Admin', n: 'Support Inbox',     u: '/super/support',      i: 'fa-headset'},
+      {g: 'Super Admin', n: 'Settings',          u: '/super/owner',        i: 'fa-gear'}
+{% endblock %}
+
+{% block sidebar_nav %}
+    <div class="nav-section">Super Admin</div>
+    <a href="/super/dashboard" class="{% if request.path == '/super/dashboard' %}active{% endif %}">
+      <i class="fa-solid fa-crown"></i> Overview
+    </a>
+
+    <div class="nav-section">SaaS Business</div>
+    <a href="/super/plans" class="{% if request.path == '/super/plans' %}active{% endif %}">
+      <i class="fa-solid fa-box-open"></i> Plans &amp; Packages
+    </a>
+    <a href="/super/client-bots" class="{% if request.path == '/super/client-bots' %}active{% endif %}">
+      <i class="fa-solid fa-robot"></i> Clients &amp; Bots
+    </a>
+    <a href="/super/revenue" class="{% if request.path == '/super/revenue' %}active{% endif %}">
+      <i class="fa-solid fa-chart-pie"></i> Revenue &amp; Billing
+    </a>
+    <a href="/super/broadcast" class="{% if request.path == '/super/broadcast' %}active{% endif %}">
+      <i class="fa-solid fa-bullhorn"></i> Broadcast
+    </a>
+
+    <div class="nav-section">Infrastructure</div>
+    <a href="/super/nodes" class="{% if request.path in ('/super/nodes', '/super/vps-hosting') %}active{% endif %}">
+      <i class="fa-solid fa-server"></i> VPS Hosting
+    </a>
+    <a href="/super/alerts" class="{% if request.path == '/super/alerts' %}active{% endif %}">
+      <i class="fa-solid fa-triangle-exclamation"></i> Server Alerts
+      <span class="badge ms-auto sidebar-pending" id="sb-alerts-badge" style="display:none;background:#dc2626;color:#fff;"></span>
+    </a>
+    <a href="/super/terminal" class="{% if request.path == '/super/terminal' %}active{% endif %}">
+      <i class="fa-solid fa-terminal"></i> Terminal
+    </a>
+
+    <div class="nav-section">Tools &amp; System</div>
+    <a href="/super/ai" class="{% if request.path == '/super/ai' %}active{% endif %}">
+      <i class="fa-solid fa-wand-magic-sparkles"></i> AI Plugin
+    </a>
+    <a href="/super/shield" class="{% if request.path == '/super/shield' %}active{% endif %}">
+      <i class="fa-solid fa-shield-halved"></i> Security Shield
+    </a>
+    <a href="/super/support" class="{% if request.path == '/super/support' %}active{% endif %}">
+      <i class="fa-solid fa-headset"></i> Support Inbox
+      <span class="badge ms-auto sidebar-pending" id="sb-support-badge" style="display:none;background:#673de6;color:#fff;"></span>
+    </a>
+    <a href="/super/owner" class="{% if request.path == '/super/owner' or request.path.startswith('/super/install') %}active{% endif %}">
+      <i class="fa-solid fa-gear"></i> Settings
+    </a>
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<!-- Global In-App Workspace Viewer Modal (avoids Google 403 applet-auth-bridge in new tabs) -->
+<div class="modal fade" id="saasWorkspaceModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-fullscreen-lg-down" style="max-width:95vw;margin:1rem auto;">
+    <div class="modal-content" style="border-radius:14px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 20px 60px rgba(15,23,42,.28);">
+      <div class="modal-header py-2 px-3 d-flex align-items-center gap-2 flex-wrap" style="background:#0f172a;color:#fff;border-bottom:1px solid #1e293b;">
+        <div class="d-flex align-items-center gap-2 me-auto min-w-0">
+          <span style="width:8px;height:8px;border-radius:50%;background:#22c55e;flex-shrink:0;"></span>
+          <span class="fw-semibold text-truncate" id="ws-modal-title" style="font-size:0.88rem;">Workspace Preview</span>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <code class="mono-code px-2 py-1 rounded-2 d-none d-md-inline-block text-truncate" id="ws-modal-share-url"
+                style="background:#1e293b;color:#cbd5e1;font-size:0.72rem;max-width:320px;"></code>
+          <button type="button" class="btn btn-sm btn-outline-light py-1 px-2" id="ws-copy-btn" onclick="copyWorkspaceShareUrl(this)" style="font-size:0.75rem;">
+            <i class="fa-regular fa-copy me-1"></i>Copy Link
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-light py-1 px-2" onclick="reloadWorkspaceFrame()" style="font-size:0.75rem;">
+            <i class="fa-solid fa-rotate-right"></i>
+          </button>
+          <a id="ws-ext-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary py-1 px-2"
+             style="background:#673de6;border:none;font-size:0.75rem;" title="Open external share URL">
+            <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>External
+          </a>
+          <button type="button" class="btn-close btn-close-white ms-1" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+      </div>
+      <div class="modal-body p-0" style="height:82vh;background:#f8fafc;position:relative;">
+        <iframe id="ws-preview-frame" src="about:blank" title="Client Workspace Preview"
+                style="width:100%;height:100%;border:0;display:block;background:#fff;"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+window.onReady(function () {
+  var sub = document.querySelector('#sidebar .brand-sub');
+  if (sub) sub.textContent = 'Super Admin';
+  var wsEl = document.getElementById('saasWorkspaceModal');
+  if (wsEl) {
+    wsEl.addEventListener('hidden.bs.modal', function () {
+      var fr = document.getElementById('ws-preview-frame');
+      if (fr) fr.src = 'about:blank';
+    });
+  }
+});
+
+window._wsCurrentShareUrl = '';
+window.openWorkspacePreview = function (internalUrl, title, shareUrl) {
+  var modalEl = document.getElementById('saasWorkspaceModal');
+  var frame = document.getElementById('ws-preview-frame');
+  var titleEl = document.getElementById('ws-modal-title');
+  var shareEl = document.getElementById('ws-modal-share-url');
+  var extEl = document.getElementById('ws-ext-link');
+  var fullShare = shareUrl || (window.location.origin + internalUrl);
+  window._wsCurrentShareUrl = fullShare;
+  if (titleEl) titleEl.textContent = title || 'Client Workspace';
+  if (shareEl) shareEl.textContent = fullShare;
+  if (extEl) extEl.href = fullShare;
+  if (frame) frame.src = internalUrl;
+  if (modalEl && window.bootstrap) {
+    window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  }
+};
+
+window.reloadWorkspaceFrame = function () {
+  var frame = document.getElementById('ws-preview-frame');
+  if (!frame || !frame.src || frame.src === 'about:blank') return;
+  try { frame.contentWindow.location.reload(); } catch (_e) { frame.src = frame.src; }
+};
+
+window.copyWorkspaceShareUrl = async function (btn) {
+  var txt = window._wsCurrentShareUrl || '';
+  if (!txt) return;
+  try {
+    await navigator.clipboard.writeText(txt);
+    if (btn) {
+      var orig = btn.innerHTML;
+      btn.innerHTML = '<i class="fa-solid fa-check text-success me-1"></i>Copied';
+      setTimeout(function () { btn.innerHTML = orig; }, 1400);
+    }
+  } catch (_e) {}
+};
+
+(function () {
+  var _origLoad = window._aiLoadModels;
+  window._aiLoadModels = async function () {
+    try {
+      const r = await window.apiFetch('/admin/api/plugins/ai-agent');
+      const j = await r.json();
+      if (!j.ok) return;
+      const st = j.data || {};
+      const chip = document.getElementById('ai-model-chip');
+      if (chip) {
+        chip.onclick = function (ev) { window.toggleAiModelMenu(ev); };
+        chip.style.cursor = '';
+        chip.title = 'Choose a model';
+      }
+      await _origLoad();
+      if (window.liveModels) {
+        window.liveModels.models = st.models || [];
+        window.liveModels.active = st.active_id || '';
+        window.liveModels.legacyModel = (st.default && st.default.model) || '';
+        window.liveModels.enabled = !!st.enabled;
+      }
+      if (window.paintModelChip) window.paintModelChip();
+    } catch (e) { /* keep quiet */ }
+  };
+})();
+
+(async function checkSupportBadge() {
+  try {
+    const r = await window.apiFetch('/admin/api/support');
+    const j = await r.json();
+    if (!j.ok) return;
+    const unread = (j.threads || []).reduce((s, t) => s + (t.unread || 0), 0);
+    const b = document.getElementById('sb-support-badge');
+    if (b) {
+      b.textContent = unread || '';
+      b.style.display = unread ? '' : 'none';
+    }
+  } catch (e) {}
+})();
+
+(async function checkAlertsBadge() {
+  try {
+    const r = await window.apiFetch('/admin/api/super/alerts');
+    const j = await r.json();
+    if (!j.ok) return;
+    const cnt = Number((j.stats && j.stats.active_total) || 0);
+    const b = document.getElementById('sb-alerts-badge');
+    if (b) {
+      b.textContent = cnt || '';
+      b.style.display = cnt ? '' : 'none';
+    }
+  } catch (e) {}
+})();
+</script>
+{% endblock %}

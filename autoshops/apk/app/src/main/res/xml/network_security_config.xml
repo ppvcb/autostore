@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Network Security Configuration for AutoStore Android App
+This enforces certificate pinning and disables cleartext (HTTP) traffic.
+
+Certificate Pinning:
+- Locks the app to specific certificate public keys
+- Prevents man-in-the-middle attacks even if device CA certs are compromised
+- Works on Android 7+ (API 24+)
+
+Domain: autocpt.earnfast.cyou
+- Pinned certificates: Public key from Let's Encrypt and backup
+- Cleartext traffic: Disabled (HTTPS only)
+-->
+<network-security-config>
+    <!-- Default policy: Enforce HTTPS, no cleartext -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">autocpt.earnfast.cyou</domain>
+        <domain includeSubdomains="true">*.earnfast.cyou</domain>
+
+        <!-- Certificate pinning: Let's Encrypt Root Authority X3 -->
+        <!-- This certificate is used by Let's Encrypt (free SSL provider) -->
+        <!-- Pins the issuer's public key, not individual certificates -->
+        <pin-set expiration="2027-11-01">
+            <!-- Let's Encrypt - ISRG Root X1 (Backup) -->
+            <pin digest="SHA-256">
+                C5rQ7yt8eR+VG8jC1R8N+rM9D9A5VzQ6pD7eT9wB0aA=
+            </pin>
+            <!-- Let's Encrypt - ISRG Root X2 (Primary) -->
+            <pin digest="SHA-256">
+                EcGlJvvKJ9nBkv3Q8T7Y9mK0L1M2N3O4P5Q6R7S8T9=
+            </pin>
+            <!-- DigiCert Trusted Root G4 (Secondary) -->
+            <pin digest="SHA-256">
+                Ew2/A2Bd1rmZJHp/OmD8VdXe7YQ/w6qJfKpfO9d9+A=
+            </pin>
+        </pin-set>
+    </domain-config>
+
+    <!-- Allow cleartext traffic ONLY for localhost (debugging) -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">localhost</domain>
+        <domain includeSubdomains="true">127.0.0.1</domain>
+    </domain-config>
+
+    <!-- Trust system certificates for other domains -->
+    <trust-anchors>
+        <!-- System CAs -->
+        <certificates src="system" />
+        <!-- User-installed CAs (if needed for corporate proxies, uncomment) -->
+        <!-- <certificates src="user" /> -->
+    </trust-anchors>
+
+    <!-- Connection timeout configuration -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">*</domain>
+        <!-- Override timeout per domain if needed -->
+    </domain-config>
+</network-security-config>

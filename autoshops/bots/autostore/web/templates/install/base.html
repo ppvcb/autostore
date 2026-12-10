@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{% block title %}{% endblock %} &mdash; Auto Store Installer</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css-all.min.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='install/css/install.css') }}" />
+</head>
+
+<body>
+    <!-- Steps Page -->
+    <div class="steps-page">
+        <aside class="steps-sidebar">
+            <div class="steps-sidebar-header">
+
+            </div>
+            <div class="steps-sidebar-body">
+                <div
+                    class="steps-sidebar-item {{ 'checked' if current_step >= 1 else '' }} {{ 'active' if current_step == 0 else '' }}">
+                    <div class="steps-sidebar-item-icon">
+                        <div class="steps-sidebar-item-number">1</div>
+                        <div class="steps-sidebar-item-checked"><i class="fa fa-check"></i></div>
+                    </div>
+                    <h6 class="steps-sidebar-item-title">Welcome</h6>
+                </div>
+                <div
+                    class="steps-sidebar-item {{ 'checked' if current_step >= 2 else '' }} {{ 'active' if current_step == 1 else '' }}">
+                    <div class="steps-sidebar-item-icon">
+                        <div class="steps-sidebar-item-number">2</div>
+                        <div class="steps-sidebar-item-checked"><i class="fa fa-check"></i></div>
+                    </div>
+                    <h6 class="steps-sidebar-item-title">Requirements</h6>
+                </div>
+                <div
+                    class="steps-sidebar-item {{ 'checked' if current_step >= 3 else '' }}{{ 'active' if current_step == 2 else '' }}">
+                    <div class="steps-sidebar-item-icon">
+                        <div class="steps-sidebar-item-number">3</div>
+                        <div class="steps-sidebar-item-checked"><i class="fa fa-check"></i></div>
+                    </div>
+                    <h6 class="steps-sidebar-item-title">File Permissions</h6>
+                </div>
+
+                <div
+                    class="steps-sidebar-item {{ 'checked current' if current_step >= 4 else '' }}{{ 'active' if current_step == 3 else '' }}">
+                    <div class="steps-sidebar-item-icon">
+                        <div class="steps-sidebar-item-number">4</div>
+                        <div class="steps-sidebar-item-checked"><i class="fa fa-check"></i></div>
+                    </div>
+                    <h6 class="steps-sidebar-item-title">Database Information</h6>
+                </div>
+                <div
+                    class="steps-sidebar-item {{ 'checked' if current_step >= 5 else '' }}{{ 'active' if current_step == 4 else '' }}">
+                    <div class="steps-sidebar-item-icon">
+                        <div class="steps-sidebar-item-number">5</div>
+                        <div class="steps-sidebar-item-checked"><i class="fa fa-check"></i></div>
+                    </div>
+                    <h6 class="steps-sidebar-item-title">Database Import</h6>
+                </div>
+                <div
+                    class="steps-sidebar-item {{ 'checked' if current_step >= 6 else '' }}{{ 'active' if current_step == 5 else '' }}">
+                    <div class="steps-sidebar-item-icon">
+                        <div class="steps-sidebar-item-number">6</div>
+                        <div class="steps-sidebar-item-checked"><i class="fa fa-check"></i></div>
+                    </div>
+                    <h6 class="steps-sidebar-item-title">Site Information</h6>
+                </div>
+            </div>
+            <div class="steps-sidebar-footer mt-auto d-none d-lg-block">
+                <a href="{{ url_for('install.welcome') }}" class="d-block">
+                    <i class="fa-regular fa-life-ring me-1"></i>
+                    <span>Get help</span>
+                </a>
+            </div>
+        </aside>
+        {% block content %}{% endblock %}
+    </div>
+
+    <!-- /Steps Page -->
+    <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+    {% block scripts %}{% endblock %}
+
+</body>
+
+</html>

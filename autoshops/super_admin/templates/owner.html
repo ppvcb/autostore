@@ -1,0 +1,645 @@
+{% extends "super_base.html" %}
+{% block title %}Platform Settings — Super Admin{% endblock %}
+{% block page_title %}Settings{% endblock %}
+
+{% block extra_css %}
+{{ super() }}
+<style>
+  .set-tabs {
+    display: inline-flex; flex-wrap: wrap; gap: 4px;
+    background: #e2e8f0; padding: 4px; border-radius: 10px;
+    margin-bottom: 16px;
+  }
+  .set-tab {
+    border: 0; background: transparent; color: #475569;
+    font-size: 0.8rem; font-weight: 600; padding: 7px 14px;
+    border-radius: 8px; cursor: pointer; white-space: nowrap;
+  }
+  .set-tab.active { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+  .set-pane { display: none; }
+  .set-pane.active { display: block; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h5 class="mb-0 fw-bold">Platform &amp; SaaS Settings</h5>
+    <p class="text-muted small mb-0">
+      Configure your public domain, branding, security tokens, strict quota lock, SaaS billing channels, database &amp; backups.
+    </p>
+  </div>
+  <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('Log out of Super Admin?'))location.href='/admin/logout'">
+    <i class="fa-solid fa-right-from-bracket me-1"></i>Logout
+  </button>
+</div>
+
+<div id="own-alert" class="alert py-2 mb-3" style="display:none;font-size:0.85rem;"></div>
+
+<div class="set-tabs" id="own-tabs">
+  <button type="button" class="set-tab active" onclick="switchOwnTab('platform', this)"><i class="fa-solid fa-globe me-1"></i>Platform &amp; Domain</button>
+  <button type="button" class="set-tab" onclick="switchOwnTab('creds', this)"><i class="fa-solid fa-key me-1"></i>Bot &amp; Security</button>
+  <button type="button" class="set-tab" onclick="switchOwnTab('quota', this)"><i class="fa-solid fa-shield-halved me-1"></i>Quota Lock</button>
+  <button type="button" class="set-tab" onclick="switchOwnTab('billing', this)"><i class="fa-solid fa-credit-card me-1"></i>SaaS Billing</button>
+  <button type="button" class="set-tab" onclick="switchOwnTab('database', this)"><i class="fa-solid fa-database me-1"></i>Database &amp; Backups</button>
+  <button type="button" class="set-tab" onclick="switchOwnTab('audit', this)"><i class="fa-solid fa-user-shield me-1"></i>Security &amp; Audit</button>
+</div>
+
+<!-- 1. Platform & Domain -->
+<div class="set-pane active" id="pane-platform">
+  <div class="card saas-card">
+    <div class="card-body py-3 px-4">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-globe me-2" style="color:#673de6;"></i>Public Domain &amp; SaaS Branding</h6>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Platform Name</label>
+          <input type="text" class="form-control" id="pf-name" placeholder="AutoStore SaaS">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Public Base Domain / URL</label>
+          <input type="text" class="form-control mono-code" id="pf-public-url" placeholder="https://panel.yourdomain.com">
+          <div class="form-text" style="font-size:0.73rem;">
+            Used for Share Links sent to clients. Active share base: <code class="mono-code" id="pf-effective-url">—</code>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Support Telegram @Username</label>
+          <div class="input-group">
+            <span class="input-group-text">@</span>
+            <input type="text" class="form-control" id="pf-support-tg" placeholder="support_admin">
+          </div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Support Email</label>
+          <input type="email" class="form-control" id="pf-support-email" placeholder="support@yourdomain.com">
+        </div>
+        <div class="col-12">
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" id="pf-maint" role="switch">
+            <label class="form-check-label fw-semibold" for="pf-maint">Platform Maintenance Banner</label>
+          </div>
+          <input type="text" class="form-control" id="pf-maint-msg" placeholder="Optional notice shown to shop owners during scheduled maintenance">
+        </div>
+      </div>
+      <div class="mt-3">
+        <button class="btn btn-primary" onclick="savePlatformSettings()" style="background:#673de6;border:none;">
+          <i class="fa-solid fa-save me-1"></i>Save Platform Settings
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 2. Bot & Security Credentials -->
+<div class="set-pane" id="pane-creds">
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="card saas-card h-100">
+        <div class="card-body py-3 px-4">
+          <h6 class="fw-bold mb-3"><i class="fa-solid fa-robot me-2" style="color:#059669;"></i>Root Bot Credentials</h6>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Bot Token</label>
+            <div class="input-group">
+              <input type="password" class="form-control mono-code" id="own-bot-token" placeholder="Leave blank to keep current">
+              <button class="btn btn-outline-secondary" type="button" onclick="togglePw('own-bot-token')"><i class="fa-regular fa-eye"></i></button>
+            </div>
+            <div id="own-bot-status" class="form-text text-muted mt-1"></div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Root Bot / Shop Name</label>
+            <input type="text" class="form-control" id="own-bot-name" placeholder="Auto Store">
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-7">
+              <label class="form-label fw-semibold">Owner Telegram ID</label>
+              <input type="number" class="form-control" id="own-admin-id" placeholder="0">
+            </div>
+            <div class="col-md-5">
+              <label class="form-label fw-semibold">Owner @Username</label>
+              <div class="input-group">
+                <span class="input-group-text">@</span>
+                <input type="text" class="form-control" id="own-admin-username" placeholder="username">
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-success" onclick="saveBotCreds()" style="border:none;">
+            <i class="fa-solid fa-save me-1"></i>Save Bot Settings
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card saas-card h-100">
+        <div class="card-body py-3 px-4">
+          <h6 class="fw-bold mb-3"><i class="fa-solid fa-key me-2" style="color:#673de6;"></i>Panel Access &amp; Novis Agent Key</h6>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Root Admin Token</label>
+            <div class="input-group">
+              <input type="password" class="form-control" id="own-admin-pass" placeholder="Leave blank to keep current">
+              <button class="btn btn-outline-secondary" type="button" onclick="togglePw('own-admin-pass')"><i class="fa-regular fa-eye"></i></button>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Super Admin Token</label>
+            <div class="input-group">
+              <input type="password" class="form-control" id="own-super-token" placeholder="Leave blank to keep current">
+              <button class="btn btn-outline-secondary" type="button" onclick="togglePw('own-super-token')"><i class="fa-regular fa-eye"></i></button>
+              <button class="btn btn-outline-secondary" type="button" onclick="genToken('own-super-token','super-')" title="Generate super token"><i class="fa-solid fa-dice"></i></button>
+            </div>
+            <div class="form-text" id="own-super-state"></div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Novis / External Agent API Key</label>
+            <div class="input-group">
+              <input type="password" class="form-control mono-code" id="own-agent-key" placeholder="Leave blank to keep current">
+              <button class="btn btn-outline-secondary" type="button" onclick="togglePw('own-agent-key')"><i class="fa-regular fa-eye"></i></button>
+              <button class="btn btn-outline-secondary" type="button" onclick="genToken('own-agent-key','nvk_')" title="Generate API key"><i class="fa-solid fa-dice"></i></button>
+            </div>
+            <div class="form-text" id="own-agent-state"></div>
+          </div>
+          <button class="btn btn-primary" onclick="saveTokens()" style="background:#673de6;border:none;">
+            <i class="fa-solid fa-lock me-1"></i>Save Security Keys
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 3. Strict Quota Lock -->
+<div class="set-pane" id="pane-quota">
+  <div class="card saas-card">
+    <div class="card-body py-3 px-4">
+      <h6 class="fw-bold mb-2"><i class="fa-solid fa-shield-halved me-2" style="color:#dc2626;"></i>Strict Per-Client Quota Enforcement</h6>
+      <p class="text-muted small mb-3">
+        Guarantees every client workspace strictly stays within its package allocation (CPU %, RAM MB, Storage MB, and Expiry).
+      </p>
+      <div class="d-flex flex-column gap-3 mb-3">
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" id="q-strict-tenants" role="switch">
+          <label class="form-check-label fw-semibold" for="q-strict-tenants">
+            Strict Per-Client CPU &amp; RAM Cap (auto-stop offending client bots immediately)
+          </label>
+        </div>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" id="q-storage-lock" role="switch">
+          <label class="form-check-label fw-semibold" for="q-storage-lock">
+            Strict Storage Lock (block writes &amp; stop bot if client disk usage exceeds package Storage MB)
+          </label>
+        </div>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" id="own-autostop" role="switch">
+          <label class="form-check-label fw-semibold" for="own-autostop">
+            Auto-stop Root Bot when host global quota is exceeded
+          </label>
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button class="btn btn-primary" onclick="ownSaveQuota()" style="background:#673de6;border:none;">
+          <i class="fa-solid fa-save me-1"></i>Save Quota Policy
+        </button>
+        <button class="btn btn-outline-danger" onclick="runEnforceQuotasNow()">
+          <i class="fa-solid fa-bolt me-1"></i>Enforce Quotas Now
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 4. SaaS Billing & Payment Methods -->
+<div class="set-pane" id="pane-billing">
+  <div class="card saas-card">
+    <div class="card-body py-3 px-4">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-credit-card me-2" style="color:#059669;"></i>SaaS Subscription Billing &amp; Payment Info</h6>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Default Currency</label>
+          <select class="form-select" id="bl-currency">
+            <option value="USD">USD ($)</option>
+            <option value="USDT">USDT</option>
+            <option value="BDT">BDT (৳)</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">USD to BDT Exchange Rate</label>
+          <input type="number" class="form-control" id="bl-bdt-rate" value="122" step="0.5">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Expiry Grace Period (days)</label>
+          <input type="number" class="form-control" id="bl-grace-days" value="3" min="0" max="60">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">bKash Personal / Merchant</label>
+          <input type="text" class="form-control mono-code" id="bl-bkash" placeholder="01XXXXXXXXX">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Nagad Number</label>
+          <input type="text" class="form-control mono-code" id="bl-nagad" placeholder="01XXXXXXXXX">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Binance Pay ID</label>
+          <input type="text" class="form-control mono-code" id="bl-binance" placeholder="e.g. 123456789">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">USDT (TRC20) Address</label>
+          <input type="text" class="form-control mono-code" id="bl-trc20" placeholder="T...">
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold">Invoice / Receipt Footer Note</label>
+          <input type="text" class="form-control" id="bl-footer" placeholder="Thank you for choosing AutoStore Cloud.">
+        </div>
+      </div>
+      <div class="mt-3">
+        <button class="btn btn-primary" onclick="saveBillingSettings()" style="background:#673de6;border:none;">
+          <i class="fa-solid fa-save me-1"></i>Save Billing Settings
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 5. Database & Backups -->
+<div class="set-pane" id="pane-database">
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card saas-card h-100">
+        <div class="card-body py-3 px-4">
+          <h6 class="fw-bold mb-3"><i class="fa-solid fa-database me-2" style="color:#4361ee;"></i>MySQL Sync Connection</h6>
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label class="form-label fw-semibold">Host</label>
+              <input type="text" class="form-control" id="own-db-host" placeholder="localhost">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Port</label>
+              <input type="number" class="form-control" id="own-db-port" value="3306">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">Database Name</label>
+              <input type="text" class="form-control" id="own-db-name" placeholder="myshop_db">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Username</label>
+              <input type="text" class="form-control" id="own-db-user" placeholder="myshop_user">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Password</label>
+              <div class="input-group">
+                <input type="password" class="form-control" id="own-db-pass" placeholder="••••••••">
+                <button class="btn btn-outline-secondary" type="button" onclick="togglePw('own-db-pass')"><i class="fa-regular fa-eye"></i></button>
+              </div>
+            </div>
+          </div>
+          <div class="mt-3 d-flex gap-2 flex-wrap">
+            <button class="btn btn-outline-primary" onclick="testDatabase()">
+              <i class="fa-solid fa-vial me-1"></i>Test Connection
+            </button>
+            <button class="btn btn-primary" onclick="saveDatabase()" style="background:#4361ee;border:none;">
+              <i class="fa-solid fa-plug me-1"></i>Save Database Settings
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card saas-card h-100">
+        <div class="card-body py-3 px-4 d-flex flex-column">
+          <h6 class="fw-bold mb-2"><i class="fa-solid fa-cloud-arrow-down me-2" style="color:#059669;"></i>Platform Snapshot Backup</h6>
+          <p class="text-muted small">
+            Download a portable JSON backup of all subscription packages, client configurations, subscriptions, support threads, and platform settings (node credentials excluded).
+          </p>
+          <div class="mt-auto">
+            <button class="btn btn-success w-100" onclick="downloadPlatformBackup()">
+              <i class="fa-solid fa-download me-1"></i>Download Platform Backup (.json)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 6. Security & Audit -->
+<div class="set-pane" id="pane-audit">
+  <div class="card saas-card mb-3">
+    <div class="card-body py-3 px-4">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+          <h6 class="fw-bold mb-1"><i class="fa-solid fa-user-shield me-2" style="color:#673de6;"></i>Platform Security Hardening</h6>
+          <p class="text-muted small mb-0">Live protection status &amp; administrative audit trail.</p>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadAuditLog()">
+          <i class="fa-solid fa-rotate-right"></i>Refresh Log
+        </button>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Brute-Force Throttle (8 attempts / 5m)</span>
+        <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>CSRF &amp; HttpOnly Session Lock</span>
+        <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Security Headers (nosniff / Referrer)</span>
+        <span class="badge bg-primary"><i class="fa-solid fa-lock me-1"></i>Workspace &amp; Terminal Sandbox</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size:0.82rem;">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Event</th>
+              <th>Actor</th>
+              <th>Target</th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody id="own-audit-body">
+            <tr><td colspan="5" class="text-center text-muted py-3">Loading audit events…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<script>
+function showAlert(msg, type){
+  const el = document.getElementById('own-alert');
+  el.className = 'alert alert-' + (type || 'danger') + ' py-2 mb-3';
+  el.textContent = msg; el.style.display = 'block';
+  setTimeout(function(){ el.style.display = 'none'; }, 7000);
+}
+function togglePw(id){
+  const inp = document.getElementById(id);
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+function genToken(id, prefix){
+  const arr = new Uint8Array(18);
+  crypto.getRandomValues(arr);
+  const el = document.getElementById(id);
+  el.value = (prefix || '') + Array.from(arr).map(b=>b.toString(16).padStart(2,'0')).join('');
+  el.type = 'text';
+}
+function switchOwnTab(name, btn){
+  document.querySelectorAll('#own-tabs .set-tab').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  document.querySelectorAll('.set-pane').forEach(p=>p.classList.remove('active'));
+  const pane = document.getElementById('pane-' + name);
+  if(pane) pane.classList.add('active');
+  if(name === 'audit') loadAuditLog();
+}
+
+function escAudit(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+async function loadAuditLog(){
+  const tb = document.getElementById('own-audit-body');
+  if(!tb) return;
+  try{
+    const r = await window.apiFetch('/admin/api/super/audit');
+    const j = await r.json();
+    const rows = (j && j.data) || [];
+    if(!rows.length){
+      tb.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">No administrative or security events recorded yet.</td></tr>';
+      return;
+    }
+    tb.innerHTML = rows.map(function(ev){
+      const d = ev.at ? new Date(ev.at * 1000).toLocaleString() : '—';
+      const act = String(ev.action || '');
+      const cls = act.indexOf('fail') !== -1 || act.indexOf('delete') !== -1 ? 'bg-danger' : (act.indexOf('login') !== -1 ? 'bg-info' : 'bg-secondary');
+      return '<tr>'
+        + '<td class="tabular text-muted" style="white-space:nowrap;">' + escAudit(d) + '</td>'
+        + '<td><span class="badge ' + cls + '">' + escAudit(act) + '</span></td>'
+        + '<td class="mono-code">' + escAudit(ev.actor || 'system') + '</td>'
+        + '<td class="mono-code">' + escAudit(ev.target || '—') + '</td>'
+        + '<td>' + escAudit(ev.detail || '—') + '</td>'
+        + '</tr>';
+    }).join('');
+  }catch(e){
+    tb.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">Could not load audit log: ' + escAudit(e) + '</td></tr>';
+  }
+}
+
+async function loadAll(){
+  try{
+    const [rOwn, rPf] = await Promise.all([
+      window.apiFetch('/admin/api/owner/settings'),
+      window.apiFetch('/admin/api/super/platform-settings'),
+    ]);
+    const j = await rOwn.json();
+    if(j.ok){
+      document.getElementById('own-bot-name').value       = j.bot_name || '';
+      document.getElementById('own-admin-id').value       = j.admin_id || 0;
+      document.getElementById('own-admin-username').value = j.admin_username || '';
+      document.getElementById('own-db-host').value        = j.mysql_host || 'localhost';
+      document.getElementById('own-db-port').value        = j.mysql_port || 3306;
+      document.getElementById('own-db-name').value        = j.mysql_db || '';
+      document.getElementById('own-db-user').value        = j.mysql_user || '';
+      document.getElementById('own-bot-status').textContent =
+        j.has_bot_token ? 'Bot token is configured.' : 'No bot token set yet.';
+      document.getElementById('own-super-state').textContent =
+        j.has_super_tok ? 'Dedicated Super Admin token is active.' : 'Fallback to root admin token active.';
+    }
+    const pf = await rPf.json();
+    if(pf.ok){
+      document.getElementById('pf-name').value          = pf.platform_name || '';
+      document.getElementById('pf-public-url').value    = pf.public_base_url || '';
+      document.getElementById('pf-effective-url').textContent = pf.effective_base_url || window.location.origin;
+      document.getElementById('pf-support-tg').value    = pf.support_tg || '';
+      document.getElementById('pf-support-email').value = pf.support_email || '';
+      document.getElementById('pf-maint').checked       = !!pf.maintenance_mode;
+      document.getElementById('pf-maint-msg').value     = pf.maintenance_msg || '';
+      document.getElementById('own-agent-state').textContent =
+        pf.has_agent_key ? 'Agent API key is configured.' : 'No Agent API key set yet.';
+
+      const b = pf.billing || {};
+      document.getElementById('bl-currency').value   = b.currency || 'USD';
+      document.getElementById('bl-bdt-rate').value   = b.bdt_rate || 122;
+      document.getElementById('bl-grace-days').value = b.grace_days != null ? b.grace_days : 3;
+      document.getElementById('bl-bkash').value      = b.bkash || '';
+      document.getElementById('bl-nagad').value      = b.nagad || '';
+      document.getElementById('bl-binance').value    = b.binance_id || '';
+      document.getElementById('bl-trc20').value      = b.usdt_trc20 || '';
+      document.getElementById('bl-footer').value     = b.invoice_footer || '';
+
+      const q = pf.quota || {};
+      document.getElementById('q-strict-tenants').checked = q.strict_tenants !== false;
+      document.getElementById('q-storage-lock').checked   = q.storage_lock !== false;
+      document.getElementById('own-autostop').checked     = !!q.auto_stop;
+    }
+  }catch(_e){}
+}
+
+async function savePlatformSettings(){
+  const body = {
+    platform_name:    document.getElementById('pf-name').value.trim(),
+    public_base_url:  document.getElementById('pf-public-url').value.trim(),
+    support_tg:       document.getElementById('pf-support-tg').value.trim(),
+    support_email:    document.getElementById('pf-support-email').value.trim(),
+    maintenance_mode: document.getElementById('pf-maint').checked,
+    maintenance_msg:  document.getElementById('pf-maint-msg').value.trim(),
+  };
+  try{
+    const r = await window.apiFetch('/admin/api/super/platform-settings', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const j = await r.json();
+    if(!j.ok){ showAlert(j.error || 'Save failed'); return; }
+    document.getElementById('pf-effective-url').textContent = j.effective_base_url || window.location.origin;
+    showAlert('Platform & Domain settings saved.', 'success');
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+async function saveBillingSettings(){
+  const body = {
+    billing: {
+      currency:       document.getElementById('bl-currency').value,
+      bdt_rate:       parseFloat(document.getElementById('bl-bdt-rate').value) || 122,
+      grace_days:     parseInt(document.getElementById('bl-grace-days').value, 10) || 3,
+      bkash:          document.getElementById('bl-bkash').value.trim(),
+      nagad:          document.getElementById('bl-nagad').value.trim(),
+      binance_id:     document.getElementById('bl-binance').value.trim(),
+      usdt_trc20:     document.getElementById('bl-trc20').value.trim(),
+      invoice_footer: document.getElementById('bl-footer').value.trim(),
+    }
+  };
+  try{
+    const r = await window.apiFetch('/admin/api/super/platform-settings', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const j = await r.json();
+    if(!j.ok){ showAlert(j.error || 'Save failed'); return; }
+    showAlert('SaaS billing settings saved.', 'success');
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+async function saveBotCreds(){
+  const body = {};
+  const tok = document.getElementById('own-bot-token').value.trim();
+  if(tok) body.bot_token = tok;
+  const bn = document.getElementById('own-bot-name').value.trim();
+  if(bn) body.bot_name = bn;
+  const aid = document.getElementById('own-admin-id').value;
+  if(aid) body.admin_id = parseInt(aid, 10) || 0;
+  body.admin_username = document.getElementById('own-admin-username').value.trim();
+  try{
+    const r = await window.apiFetch('/admin/api/owner/settings', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const j = await r.json();
+    if(!j.ok){ showAlert(j.error || 'Failed'); return; }
+    showAlert('Bot credentials saved.', 'success');
+    document.getElementById('own-bot-token').value = '';
+    await loadAll();
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+async function saveTokens(){
+  const pw = document.getElementById('own-admin-pass').value.trim();
+  const st = document.getElementById('own-super-token').value.trim();
+  const ak = document.getElementById('own-agent-key').value.trim();
+  if(!pw && !st && !ak){ showAlert('Enter a new token or key to save.', 'warning'); return; }
+  try{
+    if(pw || st){
+      const b1 = {};
+      if(pw) b1.admin_password = pw;
+      if(st) b1.super_token = st;
+      const r1 = await window.apiFetch('/admin/api/owner/settings', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(b1)
+      });
+      const j1 = await r1.json();
+      if(!j1.ok){ showAlert(j1.error || 'Save failed'); return; }
+    }
+    if(ak){
+      const r2 = await window.apiFetch('/admin/api/super/platform-settings', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({agent_api_key: ak})
+      });
+      const j2 = await r2.json();
+      if(!j2.ok){ showAlert(j2.error || 'Agent key save failed'); return; }
+    }
+    document.getElementById('own-admin-pass').value = '';
+    document.getElementById('own-super-token').value = '';
+    document.getElementById('own-agent-key').value = '';
+    showAlert('Security credentials updated.', 'success');
+    await loadAll();
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+async function ownSaveQuota(){
+  const body = {
+    strict_tenants: document.getElementById('q-strict-tenants').checked,
+    storage_lock:   document.getElementById('q-storage-lock').checked,
+    auto_stop:      document.getElementById('own-autostop').checked,
+  };
+  try{
+    const r = await window.apiFetch('/admin/api/quota/enforce', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const j = await r.json();
+    if(!j.ok){ showAlert(j.error || 'Failed'); return; }
+    showAlert('Strict quota enforcement policy saved.', 'success');
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+async function runEnforceQuotasNow(){
+  try{
+    const r = await window.apiFetch('/admin/api/quota/enforce-now', {method:'POST'});
+    const j = await r.json();
+    if(!j.ok){ showAlert(j.error || 'Failed'); return; }
+    const n = (j.stopped || []).length;
+    showAlert(n ? ('Stopped ' + n + ' over-quota client bot(s).') : 'Checked all clients: none over quota.', n ? 'warning' : 'success');
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+async function testDatabase(){
+  const body = {
+    mysql_host: document.getElementById('own-db-host').value.trim() || 'localhost',
+    mysql_port: document.getElementById('own-db-port').value || 3306,
+    mysql_db:   document.getElementById('own-db-name').value.trim(),
+    mysql_user: document.getElementById('own-db-user').value.trim(),
+    mysql_pass: document.getElementById('own-db-pass').value,
+  };
+  try{
+    const r = await window.apiFetch('/admin/api/super/db-test', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const j = await r.json();
+    if(!j.ok){ showAlert('Connection failed: ' + (j.error || 'Unknown error')); return; }
+    showAlert('MySQL connected cleanly (version: ' + (j.version || 'ok') + ').', 'success');
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+async function saveDatabase(){
+  const body = {
+    mysql_host: document.getElementById('own-db-host').value.trim() || 'localhost',
+    mysql_port: document.getElementById('own-db-port').value || 3306,
+    mysql_db:   document.getElementById('own-db-name').value.trim(),
+    mysql_user: document.getElementById('own-db-user').value.trim(),
+    mysql_pass: document.getElementById('own-db-pass').value,
+  };
+  try{
+    const r = await window.apiFetch('/admin/api/owner/settings', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const j = await r.json();
+    if(!j.ok){ showAlert(j.error || 'Failed'); return; }
+    document.getElementById('own-db-pass').value = '';
+    showAlert('Database settings saved.', 'success');
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+async function downloadPlatformBackup(){
+  try{
+    const r = await window.apiFetch('/admin/api/super/backup', {responseType:'blob'});
+    if(!r.ok){ showAlert('Backup failed: HTTP ' + r.status); return; }
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'autostore_platform_backup.json'; a.click();
+    URL.revokeObjectURL(url);
+  }catch(e){ showAlert('Backup error: ' + e); }
+}
+
+window.onReady(loadAll);
+</script>
+{% endblock %}

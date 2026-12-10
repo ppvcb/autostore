@@ -1,0 +1,343 @@
+{% extends "super_base.html" %}
+{% block title %}Revenue & Billing — Auto Store SaaS{% endblock %}
+{% block page_title %}Revenue &amp; Billing Ledger{% endblock %}
+
+{% block extra_css %}
+{{ super() }}
+<style>
+  .filter-pill {
+    border: 1px solid #e2e8f0; background: #fff; color: #475569;
+    border-radius: 8px; padding: 5px 12px; font-size: 0.78rem; font-weight: 600;
+    cursor: pointer; transition: all .15s;
+  }
+  .filter-pill:hover { border-color: #673de6; color: #673de6; }
+  .filter-pill.active { background: #673de6; border-color: #673de6; color: #fff; }
+  .st-badge {
+    font-size: 0.7rem; font-weight: 600; padding: 3px 8px; border-radius: 6px;
+    display: inline-block;
+  }
+  .st-active    { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+  .st-expiring  { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+  .st-expired   { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+  .st-suspended { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h5 class="mb-0 fw-bold">SaaS Revenue &amp; Subscription Ledger</h5>
+    <p class="text-muted small mb-0">
+      Track recurring package MRR, upcoming client renewals, store GMV across workspaces, and one-click extensions.
+    </p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <button class="btn btn-sm btn-outline-secondary" onclick="loadRevenue()">
+      <i class="fa-solid fa-rotate-right me-1"></i>Refresh
+    </button>
+    <button class="btn btn-sm btn-primary" onclick="exportLedgerCsv()" style="background:#673de6;border:none;">
+      <i class="fa-solid fa-file-csv me-1"></i>Export CSV
+    </button>
+  </div>
+</div>
+
+<div id="rev-alert" class="alert py-2 mb-3" style="display:none;font-size:0.84rem;"></div>
+
+<!-- Row 1: Revenue KPIs -->
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:42px;height:42px;background:#f0ebff;">
+          <i class="fa-solid fa-sack-dollar" style="color:#673de6;font-size:1.1rem;"></i>
+        </div>
+        <div>
+          <div class="text-muted" style="font-size:0.74rem;">Subscription MRR</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="rv-mrr">—</div>
+          <div class="text-muted" style="font-size:0.7rem;" id="rv-active-sub">active subscriptions</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:42px;height:42px;background:#fffbeb;">
+          <i class="fa-solid fa-hourglass-half" style="color:#d97706;font-size:1.1rem;"></i>
+        </div>
+        <div>
+          <div class="text-muted" style="font-size:0.74rem;">Expiring (7 Days)</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="rv-exp-val">—</div>
+          <div class="text-muted" style="font-size:0.7rem;" id="rv-exp-sub">upcoming renewals</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:42px;height:42px;background:#ecfdf5;">
+          <i class="fa-solid fa-cart-shopping" style="color:#059669;font-size:1.1rem;"></i>
+        </div>
+        <div>
+          <div class="text-muted" style="font-size:0.74rem;">Client Store GMV</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="rv-gmv">—</div>
+          <div class="text-muted" style="font-size:0.7rem;">combined shop sales</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:42px;height:42px;background:#fef2f2;">
+          <i class="fa-solid fa-triangle-exclamation" style="color:#dc2626;font-size:1.1rem;"></i>
+        </div>
+        <div>
+          <div class="text-muted" style="font-size:0.74rem;">Expired / Suspended</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="rv-inactive">—</div>
+          <div class="text-muted" style="font-size:0.7rem;" id="rv-inactive-sub">total workspaces</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 2: Package Breakdown -->
+<div class="card saas-card mb-3">
+  <div class="card-body p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="fw-bold mb-0"><i class="fa-solid fa-layer-group text-primary me-2"></i>Revenue Breakdown by Plan</h6>
+      <a href="/super/plans" class="btn btn-xs btn-outline-secondary" style="font-size:0.76rem;">Manage Plans</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0" style="font-size:0.83rem;">
+        <thead class="table-light">
+          <tr>
+            <th>Package Name</th>
+            <th>Unit Price</th>
+            <th>Clients</th>
+            <th>Active MRR</th>
+            <th style="width:28%;">MRR Share</th>
+          </tr>
+        </thead>
+        <tbody id="rv-plan-tbody">
+          <tr><td colspan="5" class="text-center text-muted py-3">Loading plan revenue…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Row 3: Client Billing Ledger -->
+<div class="card saas-card">
+  <div class="card-body p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button class="filter-pill active" data-filter="all" onclick="setRevFilter('all', this)">All</button>
+        <button class="filter-pill" data-filter="active" onclick="setRevFilter('active', this)">Active</button>
+        <button class="filter-pill" data-filter="expiring" onclick="setRevFilter('expiring', this)">Expiring &le;7d</button>
+        <button class="filter-pill" data-filter="inactive" onclick="setRevFilter('inactive', this)">Expired / Suspended</button>
+      </div>
+      <div style="min-width:220px;">
+        <input type="search" class="form-control form-control-sm" id="rv-search" placeholder="Search client or plan…" oninput="renderLedger()">
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0" style="font-size:0.82rem;">
+        <thead class="table-light">
+          <tr>
+            <th>Client Workspace</th>
+            <th>Plan &amp; Tier</th>
+            <th>Price / Cycle</th>
+            <th>Days Left</th>
+            <th>Store Sales</th>
+            <th>Status</th>
+            <th class="text-end">Billing Action</th>
+          </tr>
+        </thead>
+        <tbody id="rv-ledger-tbody">
+          <tr><td colspan="7" class="text-center text-muted py-4">Loading billing ledger…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<script>
+var _revData = null;
+var _revFilter = 'all';
+
+function showRevAlert(msg, kind) {
+  var el = document.getElementById('rev-alert');
+  if (!el) return;
+  el.className = 'alert py-2 mb-3 alert-' + (kind || 'info');
+  el.textContent = msg;
+  el.style.display = '';
+  clearTimeout(window._rvAlertTimer);
+  window._rvAlertTimer = setTimeout(function () { el.style.display = 'none'; }, 4200);
+}
+
+function fmtMoney(v) {
+  return '$' + Number(v || 0).toFixed(2);
+}
+
+function setRevFilter(f, btn) {
+  _revFilter = f;
+  document.querySelectorAll('.filter-pill').forEach(function (el) { el.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  renderLedger();
+}
+
+function rowCategory(r) {
+  if (r.sub_status === 'suspended' || r.expired) return 'inactive';
+  if (r.days_left !== null && r.days_left !== undefined && r.days_left <= 7) return 'expiring';
+  return 'active';
+}
+
+function renderPlanBreakdown(plans, totalMrr) {
+  var tb = document.getElementById('rv-plan-tbody');
+  if (!plans || !plans.length) {
+    tb.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">No active client plans yet.</td></tr>';
+    return;
+  }
+  tb.innerHTML = plans.map(function (p) {
+    var share = totalMrr > 0 ? Math.round((Number(p.mrr || 0) / totalMrr) * 100) : 0;
+    return '<tr>'
+      + '<td class="fw-semibold">' + escHtml(p.plan || 'Custom') + '</td>'
+      + '<td class="tabular">' + fmtMoney(p.price) + '</td>'
+      + '<td class="tabular">' + Number(p.clients || 0) + '</td>'
+      + '<td class="tabular fw-bold text-primary">' + fmtMoney(p.mrr) + '</td>'
+      + '<td><div class="d-flex align-items-center gap-2">'
+      + '<div class="progress flex-grow-1" style="height:7px;background:#f1f5f9;">'
+      + '<div class="progress-bar" style="width:' + share + '%;background:#673de6;"></div>'
+      + '</div><span class="tabular text-muted" style="font-size:0.74rem;min-width:34px;">' + share + '%</span></div></td>'
+      + '</tr>';
+  }).join('');
+}
+
+function renderLedger() {
+  var tb = document.getElementById('rv-ledger-tbody');
+  var rows = (_revData && _revData.ledger) ? _revData.ledger.slice() : [];
+  var q = (document.getElementById('rv-search').value || '').trim().toLowerCase();
+
+  rows = rows.filter(function (r) {
+    var cat = rowCategory(r);
+    if (_revFilter === 'active' && cat === 'inactive') return false;
+    if (_revFilter === 'expiring' && cat !== 'expiring') return false;
+    if (_revFilter === 'inactive' && cat !== 'inactive') return false;
+    if (q) {
+      var hay = ((r.name || '') + ' ' + (r.admin_name || '') + ' ' + (r.plan_name || '')).toLowerCase();
+      if (hay.indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No billing records match the selected filter.</td></tr>';
+    return;
+  }
+
+  tb.innerHTML = rows.map(function (r) {
+    var cat = rowCategory(r);
+    var statusBadge = '';
+    if (r.sub_status === 'suspended') statusBadge = '<span class="st-badge st-suspended">SUSPENDED</span>';
+    else if (r.expired) statusBadge = '<span class="st-badge st-expired">EXPIRED</span>';
+    else if (cat === 'expiring') statusBadge = '<span class="st-badge st-expiring">EXPIRING SOON</span>';
+    else statusBadge = '<span class="st-badge st-active">ACTIVE</span>';
+
+    var daysText = (r.days_left === null || r.days_left === undefined)
+      ? '<span class="text-muted">Unlimited</span>'
+      : (r.days_left < 0
+        ? '<span class="text-danger fw-semibold">' + Math.abs(r.days_left) + 'd overdue</span>'
+        : '<span class="tabular fw-semibold">' + r.days_left + 'd left</span>');
+
+    return '<tr>'
+      + '<td><div class="fw-semibold">' + escHtml(r.name) + '</div>'
+      + '<div class="text-muted" style="font-size:0.72rem;">' + escHtml(r.admin_name || r.id) + '</div></td>'
+      + '<td><div>' + escHtml(r.plan_name || 'Custom') + '</div>'
+      + '<span class="badge bg-light text-secondary border" style="font-size:0.66rem;">' + escHtml((r.kind || 'web').toUpperCase()) + '</span></td>'
+      + '<td class="tabular fw-semibold">' + fmtMoney(r.price) + '</td>'
+      + '<td>' + daysText + '</td>'
+      + '<td class="tabular">' + Number(r.store_sales || 0).toFixed(2)
+      + '<div class="text-muted" style="font-size:0.7rem;">' + Number(r.orders || 0) + ' orders · ' + Number(r.users || 0) + ' users</div></td>'
+      + '<td>' + statusBadge + '</td>'
+      + '<td class="text-end text-nowrap">'
+      + '<button class="btn btn-xs btn-outline-primary py-1 px-2" style="font-size:0.74rem;" onclick="renewClient(\'' + escJs(r.id) + '\', \'' + escJs(r.name) + '\')">'
+      + '<i class="fa-solid fa-calendar-plus me-1"></i>+30d Renew</button>'
+      + '</td>'
+      + '</tr>';
+  }).join('');
+}
+
+async function loadRevenue() {
+  try {
+    var r = await window.apiFetch('/admin/api/super/revenue');
+    var j = await r.json();
+    if (!j.ok) { showRevAlert(j.error || 'Failed to load revenue telemetry', 'danger'); return; }
+    _revData = j;
+    var s = j.summary || {};
+    document.getElementById('rv-mrr').textContent = fmtMoney(s.mrr);
+    document.getElementById('rv-active-sub').textContent = Number(s.active_count || 0) + ' active subscription(s)';
+    document.getElementById('rv-exp-val').textContent = fmtMoney(s.expiring_value);
+    document.getElementById('rv-exp-sub').textContent = Number(s.expiring_count || 0) + ' expiring within 7d';
+    document.getElementById('rv-gmv').textContent = Number(s.total_store_sales || 0).toFixed(2);
+    document.getElementById('rv-inactive').textContent = Number(s.expired_count || 0) + Number(s.suspended_count || 0);
+    document.getElementById('rv-inactive-sub').textContent = Number(s.total_clients || 0) + ' total workspaces';
+
+    renderPlanBreakdown(j.by_plan || [], Number(s.mrr || 0));
+    renderLedger();
+  } catch (e) {
+    showRevAlert('Network error loading revenue ledger', 'danger');
+  }
+}
+
+async function renewClient(tid, name) {
+  try {
+    var r = await window.apiFetch('/admin/api/tenants/' + encodeURIComponent(tid) + '/renew', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ days: 30 })
+    });
+    var j = await r.json();
+    if (!j.ok) { showRevAlert(j.error || 'Renewal failed', 'danger'); return; }
+    showRevAlert('Renewed "' + name + '" for +30 days.', 'success');
+    loadRevenue();
+  } catch (e) {
+    showRevAlert('Renewal request failed', 'danger');
+  }
+}
+
+function exportLedgerCsv() {
+  var rows = (_revData && _revData.ledger) ? _revData.ledger : [];
+  if (!rows.length) { showRevAlert('No rows to export.', 'warning'); return; }
+  var hdr = ['ID','Client','Admin','Plan','Kind','Price','Status','DaysLeft','StoreSales','Orders','Users'];
+  var lines = [hdr.join(',')];
+  rows.forEach(function (r) {
+    var vals = [
+      r.id, r.name, r.admin_name, r.plan_name, r.kind,
+      r.price, (r.expired ? 'expired' : r.sub_status),
+      (r.days_left === null || r.days_left === undefined ? 'unlimited' : r.days_left),
+      r.store_sales, r.orders, r.users
+    ].map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; });
+    lines.push(vals.join(','));
+  });
+  var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'autostore_revenue_ledger.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+window.onReady(loadRevenue);
+</script>
+{% endblock %}

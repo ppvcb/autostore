@@ -1,0 +1,280 @@
+{% extends "super_base.html" %}
+{% block title %}Broadcast — Admin{% endblock %}
+{% block page_title %}Broadcast{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h5 class="mb-0">📢 Broadcast</h5>
+    <p class="text-muted small mb-0">
+      Send a message to all clients' bots (their users), admins only, or specific channels.
+    </p>
+  </div>
+</div>
+
+<div id="bc-alert" class="alert py-2 mb-3" style="display:none;font-size:0.85rem;"></div>
+
+<div class="row g-3">
+  <!-- ── Compose ── -->
+  <div class="col-lg-7">
+    <div class="card saas-card">
+      <div class="card-body py-3 px-4">
+        <h6 class="mb-3"><i class="fa-solid fa-pen-to-square me-2" style="color:#7c3aed;"></i>Compose Message</h6>
+
+        <!-- Target -->
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Send To</label>
+          <div class="d-flex flex-wrap gap-2">
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="bc-target" id="bc-t-all" value="all_users" checked>
+              <label class="form-check-label" for="bc-t-all">All users (all bots)</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="bc-target" id="bc-t-admins" value="admins">
+              <label class="form-check-label" for="bc-t-admins">Admins only</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="bc-target" id="bc-t-bot" value="single_bot">
+              <label class="form-check-label" for="bc-t-bot">Specific bot</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bot selector (shown when single_bot selected) -->
+        <div class="mb-3" id="bc-bot-pick" style="display:none;">
+          <label class="form-label fw-semibold">Select Client Bot</label>
+          <select class="form-select" id="bc-bot-select">
+            <option value="">Loading…</option>
+          </select>
+        </div>
+
+        <!-- Message -->
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Message <span class="text-danger">*</span></label>
+          <textarea class="form-control" id="bc-text" rows="5"
+                    placeholder="Type your message here… Markdown supported: *bold*, _italic_, `code`"></textarea>
+          <div class="form-text">Supports Telegram MarkdownV2 formatting.</div>
+        </div>
+
+        <!-- Parse mode + pin options -->
+        <div class="row g-2 mb-3">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Format</label>
+            <select class="form-select form-select-sm" id="bc-parse">
+              <option value="Markdown">Markdown</option>
+              <option value="HTML">HTML</option>
+              <option value="">Plain text</option>
+            </select>
+          </div>
+          <div class="col-md-8 d-flex align-items-end gap-3 pb-1">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="bc-pin">
+              <label class="form-check-label" for="bc-pin">Pin message</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="bc-notify" checked>
+              <label class="form-check-label" for="bc-notify">Send notification</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+          <button class="btn btn-primary" id="bc-send-btn" onclick="sendBroadcast()"
+                  style="background:linear-gradient(135deg,#7c3aed,#5b21b6);border:none;">
+            <i class="fa-solid fa-paper-plane me-1"></i>Send Broadcast
+          </button>
+          <span id="bc-progress" class="text-muted small" style="display:none;">
+            <i class="fa-solid fa-spinner fa-spin me-1"></i>Sending…
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Stats / Preview ── -->
+  <div class="col-lg-5">
+    <div class="card saas-card mb-3">
+      <div class="card-body py-3 px-4">
+        <h6 class="mb-2"><i class="fa-solid fa-chart-pie me-1" style="color:#4361ee;"></i>Audience</h6>
+        <div id="bc-audience">
+          <div class="text-muted small">Loading audience stats…</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card saas-card">
+      <div class="card-body py-3 px-4">
+        <h6 class="mb-2"><i class="fa-solid fa-clock-rotate-left me-1" style="color:#06d6a0;"></i>Recent Broadcasts</h6>
+        <div id="bc-history">
+          <div class="text-muted small">No recent broadcasts.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Result Modal -->
+<div class="modal fade" id="bcResultModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">📢 Broadcast Result</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="bc-result-body">—</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<script>
+let BC_BOTS = [];
+let BC_HISTORY = JSON.parse(localStorage.getItem('bc_history')||'[]');
+
+function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function showAlert(msg,type='danger'){
+  const el=document.getElementById('bc-alert');
+  el.className='alert alert-'+type+' py-2 mb-3';
+  el.innerHTML=msg; el.style.display='block';
+  setTimeout(()=>el.style.display='none',7000);
+}
+
+/* Target radio change */
+document.querySelectorAll('input[name="bc-target"]').forEach(r=>{
+  r.addEventListener('change',function(){
+    document.getElementById('bc-bot-pick').style.display=
+      this.value==='single_bot'?'':'none';
+    updateAudience();
+  });
+});
+
+async function loadBots(){
+  try{
+    const r=await window.apiFetch('/admin/api/tenants');
+    const j=await r.json();
+    BC_BOTS=j.data||[];
+    const sel=document.getElementById('bc-bot-select');
+    sel.innerHTML='<option value="">— choose a bot —</option>'
+      +BC_BOTS.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)
+        +' ('+esc(b.admin_name||b.admin_telegram_id||'—')+')'
+        +(b.running?' ● LIVE':' ○ Stopped')+'</option>').join('');
+    sel.addEventListener('change', updateAudience);
+    updateAudience();
+  }catch(e){}
+}
+
+function updateAudience(){
+  const target=document.querySelector('input[name="bc-target"]:checked').value;
+  const box=document.getElementById('bc-audience');
+  if(target==='all_users'){
+    const total=BC_BOTS.reduce((s,b)=>s+Number((b.stats||{}).users||0),0);
+    const live=BC_BOTS.filter(b=>b.running).length;
+    box.innerHTML='<div class="d-flex flex-wrap gap-2">'
+      +'<span class="badge" style="background:#ede9fe;color:#5b21b6;font-size:0.78rem;">👥 '+total.toLocaleString()+' users</span>'
+      +'<span class="badge" style="background:#d9f7eb;color:#0b6e4a;font-size:0.78rem;">🟢 '+live+'/'+BC_BOTS.length+' bots live</span>'
+      +'</div><div class="text-muted mt-1" style="font-size:0.72rem;">Message goes to every user in every live bot.</div>';
+  } else if(target==='admins'){
+    const cnt=BC_BOTS.filter(b=>b.admin_telegram_id).length;
+    box.innerHTML='<div class="d-flex flex-wrap gap-2">'
+      +'<span class="badge" style="background:#fef0d4;color:#8a5204;font-size:0.78rem;">👤 '+cnt+' admins</span>'
+      +'</div><div class="text-muted mt-1" style="font-size:0.72rem;">Message goes to each bot\'s admin Telegram account.</div>';
+  } else {
+    const id=document.getElementById('bc-bot-select').value;
+    const bot=BC_BOTS.find(b=>b.id===id);
+    if(!bot){box.innerHTML='<div class="text-muted small">Select a bot above.</div>';return;}
+    const users=Number((bot.stats||{}).users||0);
+    box.innerHTML='<div class="d-flex flex-wrap gap-2">'
+      +'<span class="badge" style="background:#ede9fe;color:#5b21b6;font-size:0.78rem;">👥 '+users.toLocaleString()+' users</span>'
+      +'<span class="badge" style="'+(bot.running?'background:#d9f7eb;color:#0b6e4a':'background:#eeedf7;color:#524e6a')+';font-size:0.78rem;">'+(bot.running?'🟢 Live':'⚫ Stopped')+'</span>'
+      +'</div>';
+  }
+}
+
+function renderHistory(){
+  const box=document.getElementById('bc-history');
+  if(!BC_HISTORY.length){box.innerHTML='<div class="text-muted small">No recent broadcasts.</div>';return;}
+  box.innerHTML=BC_HISTORY.slice(0,5).map(h=>'<div class="border-bottom py-2" style="font-size:0.78rem;">'
+    +'<div class="fw-semibold text-truncate">'+esc(h.text.slice(0,60))+(h.text.length>60?'…':'')+'</div>'
+    +'<div class="text-muted">'+esc(h.target)+' · '+new Date(h.ts).toLocaleString()+'</div>'
+    +'</div>').join('');
+}
+
+async function sendBroadcast(){
+  const text=(document.getElementById('bc-text').value||'').trim();
+  if(!text){showAlert('Message is required.','warning');return;}
+  const target=document.querySelector('input[name="bc-target"]:checked').value;
+  const botId=document.getElementById('bc-bot-select').value;
+  if(target==='single_bot'&&!botId){showAlert('Select a bot.','warning');return;}
+
+  const btn=document.getElementById('bc-send-btn');
+  btn.disabled=true;
+  document.getElementById('bc-progress').style.display='';
+
+  /* Build recipient list */
+  let results=[];
+  const parse=document.getElementById('bc-parse').value;
+  const pin=document.getElementById('bc-pin').checked;
+  const notify=document.getElementById('bc-notify').checked;
+
+  try{
+    if(target==='all_users'||target==='single_bot'){
+      const bots=target==='single_bot'?BC_BOTS.filter(b=>b.id===botId):BC_BOTS.filter(b=>b.running);
+      for(const bot of bots){
+        const r=await window.apiFetch('/admin/api/tenants/'+bot.id+'/broadcast',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({text,parse_mode:parse,pin,notify_recipients:notify}),
+        });
+        const j=await r.json();
+        results.push({name:bot.name,ok:j.ok,sent:j.sent||0,error:j.error||''});
+      }
+    } else {
+      /* admins only */
+      for(const bot of BC_BOTS.filter(b=>b.admin_telegram_id)){
+        const r=await window.apiFetch('/admin/api/tenants/'+bot.id+'/broadcast-admin',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({text,parse_mode:parse}),
+        });
+        const j=await r.json();
+        results.push({name:bot.name,ok:j.ok,sent:j.sent||0,error:j.error||''});
+      }
+    }
+  }catch(e){
+    showAlert('Network error: '+e,'danger');
+    btn.disabled=false;
+    document.getElementById('bc-progress').style.display='none';
+    return;
+  }
+
+  btn.disabled=false;
+  document.getElementById('bc-progress').style.display='none';
+
+  /* Save to local history */
+  BC_HISTORY.unshift({text,target:target==='single_bot'?(BC_BOTS.find(b=>b.id===botId)||{}).name||'Bot':target,ts:Date.now()});
+  BC_HISTORY=BC_HISTORY.slice(0,20);
+  localStorage.setItem('bc_history',JSON.stringify(BC_HISTORY));
+  renderHistory();
+
+  const ok=results.filter(r=>r.ok).length;
+  const fail=results.filter(r=>!r.ok).length;
+  const total=results.reduce((s,r)=>s+r.sent,0);
+  document.getElementById('bc-result-body').innerHTML=
+    '<div class="mb-2"><b>Sent to '+ok+' bot(s), '+total.toLocaleString()+' messages delivered.</b>'+(fail?' <span class="text-danger">'+fail+' failed.</span>':'')+'</div>'
+    +'<ul class="mb-0" style="font-size:0.82rem;">'
+    +results.map(r=>'<li>'+esc(r.name)+': '+(r.ok?'<span class="text-success">✓ '+r.sent+' sent</span>':'<span class="text-danger">✗ '+esc(r.error)+'</span>')+'</li>').join('')
+    +'</ul>';
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('bcResultModal')).show();
+}
+
+window.onReady(function () {
+  loadBots();
+  renderHistory();
+});
+</script>
+{% endblock %}

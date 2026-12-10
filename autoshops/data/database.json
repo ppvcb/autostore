@@ -1,0 +1,258 @@
+{
+  "settings": {
+    "welcome": "আসসালামু আলাইকুম {name} ! 👋\n\nআমাদের শপে আপনাকে স্বাগতম! নিচ থেকে যে কোনো অপশন সিলেক্ট করুন:",
+    "min_deposit": 0.16,
+    "dollar_rate": 125.0,
+    "history_channel": "@BTM_Digital_Store",
+    "order_channel": "",
+    "deposit_channel": "",
+    "currency": "USDT",
+    "maintenance": false,
+    "maintenance_text": "🛠️ বটটি এখন মেইনটেন্যান্সে আছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+    "referral_commission": 5.0,
+    "backup_enabled": true,
+    "backup_chat": "",
+    "backup_interval_hours": 24,
+    "backup_keep": 7,
+    "backup_last": 0,
+    "late_claim_minutes": 1440,
+    "payment_methods_config": {
+      "bkash": {
+        "account": "01332339641",
+        "account_type": "Personal (Send Money)",
+        "currency": "BDT",
+        "emoji": "💗",
+        "icon": "6237975191784266396",
+        "kind": "number",
+        "label": "💗 bKash",
+        "logo": "",
+        "name": "bKash",
+        "note": "💡 Send the money to this bKash personal number (Send Money), then give the TrxID and the screenshot.",
+        "on": true
+      },
+      "nagad": {
+        "account": "01XXXXXXXXX",
+        "account_type": "Personal (Send Money)",
+        "currency": "BDT",
+        "emoji": "🧡",
+        "icon": "6235336389647407554",
+        "kind": "number",
+        "label": "🧡 Nagad",
+        "logo": "",
+        "name": "Nagad",
+        "note": "💡 Send the money to this Nagad personal number (Send Money), then give the TrxID and the screenshot.",
+        "on": false
+      },
+      "rocket": {
+        "account": "01XXXXXXXXX",
+        "account_type": "Personal (Send Money)",
+        "currency": "BDT",
+        "emoji": "🚀",
+        "icon": "6152466352880754888",
+        "kind": "number",
+        "label": "🚀 Rocket",
+        "logo": "",
+        "name": "Rocket",
+        "note": "💡 Send the money to this Rocket personal number (Send Money), then give the TrxID and the screenshot.",
+        "on": false
+      },
+      "usdt": {
+        "account": "812368747",
+        "account_type": "Binance Pay ID",
+        "currency": "USD",
+        "emoji": "🟡",
+        "emoji_plain": "💛",
+        "icon": "6152433968827344079",
+        "kind": "wallet",
+        "label": "🟡 Binance Pay",
+        "logo": "",
+        "name": "Binance Pay",
+        "network": "TRC20 / BEP20",
+        "note": "💡 Send the USDT to this Binance Pay ID — it works 24/7. Then give the Order ID.",
+        "on": true,
+        "trx_digits": [
+          18,
+          20
+        ],
+        "trx_label": "Binance Pay Order ID"
+      }
+    },
+    "force_join_channels": [],
+    "icons": {},
+    "fake_mode": false,
+    "fake_total": 1000,
+    "business_enabled": false,
+    "business_min_qty": 1000,
+    "business_discount": 10.0,
+    "business_packs": [
+      1000,
+      2000,
+      3000,
+      10000
+    ],
+    "trusted_mail_api_url": "",
+    "trusted_mail_api_key": "",
+    "trusted_mail_domain": "",
+    "ai_agent": {
+      "provider": "gemini",
+      "api_key": "",
+      "model": "gemini-4-hydrogen",
+      "system_prompt": "",
+      "base_url": "",
+      "enabled": false,
+      "active_model": ""
+    },
+    "ai_models": [],
+    "button_face_mode": "premium",
+    "sms_webhook_url": "",
+    "sms_webhook_secret": "",
+    "bot_username": "Call153_bot",
+    "admin_username": "",
+    "bot_token": "8564217297:AAHVwFWpfbWLr69keF-OA6n6gqM0x5zCiC4",
+    "admin_id": 8877845282,
+    "store_url": "https://earnfast.cyou/store",
+    "fake_txid_reject_minutes": 5.0,
+    "agent_api_key": "kiro-t4",
+    "button_emojis": {},
+    "button_icons": {},
+    "button_labels": {},
+    "button_logos": {},
+    "web_store_url": "",
+    "message_faces": {},
+    "quota": {},
+    "super_admin_token": "Mamunislam4363@"
+  },
+  "categories": [
+    {
+      "id": "vpn",
+      "name": "ALL VPN",
+      "emoji": "🔑",
+      "on": false
+    },
+    {
+      "id": "mail",
+      "name": "Trusted Mail",
+      "emoji": "✉️",
+      "on": false,
+      "sub_categories": []
+    },
+    {
+      "id": "proxy",
+      "name": "Proxy",
+      "emoji": "🧿",
+      "on": true,
+      "sub_categories": []
+    }
+  ],
+  "users": {
+    "8877845282": {
+      "id": 8877845282,
+      "name": "Online Income Admins",
+      "username": "OnlineIncomeAdmins",
+      "balance": 182.5,
+      "total_orders": 2,
+      "total_spent": 0.5,
+      "joined": 1794073478.6684625,
+      "blocked": false,
+      "ref_by": null,
+      "ref_code": "F8A9652E",
+      "ref_earnings": 0.0,
+      "ref_count": 0,
+      "active_days": [
+        "2026-11-10"
+      ],
+      "last_active": 1794310929.7901728,
+      "fraud_count": 0,
+      "deposit_unblocked_at": 1794299612.7663248
+    },
+    "7672601379": {
+      "id": 7672601379,
+      "name": "Riad Al Mamun",
+      "username": "RiadAlMamun_Supporter",
+      "balance": 49.75,
+      "total_orders": 4,
+      "total_spent": 45.25,
+      "joined": 1794332226.0143661,
+      "blocked": false,
+      "ref_by": null,
+      "ref_code": "BFE2328C",
+      "ref_earnings": 0.0,
+      "ref_count": 0,
+      "active_days": [
+        "2026-11-12"
+      ],
+      "last_active": 1794491713.1694417
+    }
+  },
+  "products": [
+    {
+      "id": 1,
+      "cat": "proxy",
+      "sub_cat": "",
+      "name": "Proxy",
+      "desc": "",
+      "price": 0.25,
+      "cost_price": 0.0,
+      "item_format": "email_pass",
+      "stock": 0,
+      "sold": 3,
+      "emoji": "🧿",
+      "items": [],
+      "content": "",
+      "kind": "proxy",
+      "data_amount": 100.0,
+      "data_unit": "MB",
+      "delivery_mode": "auto",
+      "on": true,
+      "image": "",
+      "fake_on": false,
+      "fake_stock": 0,
+      "created": 1794299254.2000556
+    }
+  ],
+  "deposits": [],
+  "orders": [
+    {
+      "id": "ord_9lxnftx30ofw",
+      "invoice": "INV99775632270345",
+      "user_id": 7672601379,
+      "product_id": 1,
+      "cat": "proxy",
+      "cat_name": "Proxy",
+      "name": "Proxy",
+      "emoji": "🧿",
+      "kind": "proxy",
+      "qty": 1,
+      "unit": 0.25,
+      "total": 0.25,
+      "status": "delivered",
+      "time": 1794469006.0724738,
+      "handled_by": 0,
+      "delivered": [
+        "gate.ipfoxy.io:58688:customer-l0vNJUzOUF-cc-US-sessid-1794073350_10001:aXY2RqimVtvMHfz"
+      ],
+      "handled_at": 1794469006.8632336,
+      "adm_cards": [
+        {
+          "chat": 7672601379,
+          "id": 164
+        }
+      ]
+    }
+  ],
+  "broadcasts": [],
+  "dead_users": [],
+  "backups": [],
+  "jobs": [],
+  "approvals": [],
+  "proxies": [],
+  "admins": [
+    7672601379
+  ],
+  "helpers": [],
+  "counters": {
+    "product": 4,
+    "user": 0
+  },
+  "promo_codes": []
+}

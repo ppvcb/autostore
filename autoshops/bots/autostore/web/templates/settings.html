@@ -1,0 +1,3047 @@
+{% extends "base.html" %}
+{% block title %}Settings — Auto Store Admin{% endblock %}
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+  <!-- Horizontal tabs REMOVED — Settings now lives in the sidebar sub-menu below -->
+  <div id="settings-tabs-placeholder" style="display:none;"></div>
+
+<style>
+  /* The button as the customer/admin will really see it. Rendered from
+     the same decision the bot makes, so what the owner looks at here is
+     what Telegram will draw there. */
+  .btn-preview {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 100%;
+    padding: 8px 16px;
+    border-radius: 10px;
+    background: #e9ecef;
+    color: #3d4650;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    border: 1px solid rgba(0,0,0,.05);
+    word-break: break-word;
+  }
+  .btn-preview.bp-premium {
+    background: linear-gradient(135deg, #2b3a55 0%, #1f2a3c 100%);
+    color: #fff;
+    border-color: rgba(255,255,255,.12);
+    box-shadow: 0 2px 8px rgba(31,42,60,.28);
+  }
+  .btn-preview .bp-ico {
+    font-size: 20px;
+    line-height: 1;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,.35));
+  }
+  .btn-preview .bp-txt { white-space: pre-wrap; }
+  .btn-preview.bp-empty { opacity: .55; font-style: italic; font-weight: 500; }
+  #bt-emoji { font-family: "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif; }
+  .bt-emoji-in {
+    font-family: "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif !important;
+    font-size: 17px !important;
+    line-height: 1.5 !important;
+  }
+  /* A switch next to its label: Bootstrap floats the input and pulls it
+     back with a negative margin, so the two overlap unless the padding
+     is there. The label gets the room, so the two never sit on top of
+     each other. */
+  .form-check.form-switch { padding-left: 2.5em; }
+  .form-check.form-switch .form-check-input { margin-left: -2.5em; }
+  .form-check.form-switch .form-check-label { cursor: pointer; }
+
+  /* ---- Payment Methods: one tight row, no cavernous gaps ---- */
+  .pm-grid {
+    display: grid;
+    grid-template-columns: 190px 1fr 1fr;
+    gap: 8px;
+    align-items: end;
+  }
+  @media (max-width: 640px) { .pm-grid { grid-template-columns: 1fr; } }
+  /* Four money cells: currency / minimum / dollar rate / live preview. */
+  .pm-grid-4 {
+    display: grid;
+    grid-template-columns: 150px 1fr 1fr 1.2fr;
+    gap: 8px;
+    align-items: start;
+  }
+  @media (max-width: 640px) { .pm-grid-4 { grid-template-columns: 1fr; } }
+  .pm-cell-acc { padding-top: 22px; }
+  .pm-face {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 34px; height: 34px; font-size: 22px; line-height: 1;
+    border-radius: 8px; overflow: hidden;
+  }
+  .pm-face img { width: 34px; height: 34px; object-fit: contain; border-radius: 8px; }
+  .pm-picker {
+    position: absolute; z-index: 1050; display: none;
+    background: #fff; border: 1px solid rgba(0,0,0,.15); border-radius: 10px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 6px;
+    width: 340px; max-width: calc(100vw - 24px);
+  }
+  .pc-head { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+  .pc-head .form-select { font-size: .78rem; }
+  .pc-hint { font-size: 10.5px; color: #6c757d; line-height: 1.35; margin-bottom: 4px; }
+  .pc-grid {
+    display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px;
+    max-height: 250px; overflow-y: auto; padding: 2px;
+  }
+  .pc-grid button {
+    border: 0; background: transparent; font-size: 20px;
+    padding: 4px 2px; border-radius: 6px; cursor: pointer; line-height: 1;
+  }
+  .pc-grid button:hover { background: #eef2f7; }
+  .pc-empty { font-size: .75rem; color: #6c757d; padding: 10px 4px; text-align: center; }
+  .code-box {
+    position: absolute; z-index: 1060; display: none;
+    background: #fff; border: 1px solid rgba(0,0,0,.15); border-radius: 10px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 12px; max-width: 330px;
+  }
+  .code-box .cb-title { font-size: .85rem; font-weight: 700; }
+  .code-box .cb-hint { font-size: .74rem; }
+</style>
+
+<!-- General Tab -->
+<div id="tab-general" class="tab-pane-custom">
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <h6 class="mb-3">General Settings</h6>
+      <div class="mb-3">
+        <label class="form-label">Welcome Text</label>
+        <textarea class="form-control" id="g-welcome" rows="3"></textarea>
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Telegram Mini App URL (Web Store)</label>
+        <div class="input-group">
+          <input type="text" class="form-control" id="g-store-url" placeholder="https://yourdomain.com/store"
+                 oninput="validateStoreUrl(this.value)">
+          <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('g-store-url').value);showToast('Copied!','success')"><i class="fa-solid fa-copy"></i></button>
+        </div>
+        <div class="form-text">
+          Your Mini App URL (e.g. <code>https://yourdomain.com/store</code>). The bot opens it with the /store command and the Mini App button goes straight there.
+        </div>
+        <div id="store-url-warn" class="alert alert-warning py-1 px-2 mt-1 small d-none">
+          ⚠️ <b>Telegram Mini App requires HTTPS.</b> With an <code>http://</code> URL the Mini App will not open — it stays a plain link.
+          After deploying to production, use the <code>https://yourdomain.com/store</code> format.
+        </div>
+      </div>
+      <div class="form-check mb-3">
+        <input type="checkbox" class="form-check-input" id="g-maintenance">
+        <label class="form-check-label" for="g-maintenance">Maintenance Mode</label>
+      </div>
+
+      <!-- Business (reseller) — merged in from its own tab: it was only
+           four fields, never worth a page of its own. -->
+      <div class="card mb-3" style="border-left:4px solid #10b981 !important;background:#f8f9fb;">
+        <div class="card-body py-3">
+          <div class="fw-semibold mb-2" style="color:#10b981;">💼 Business (Reseller)</div>
+          <div class="form-text mt-0 mb-2">Wholesale pricing + quick packs for resellers</div>
+          <div class="mb-3">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="biz-enabled">
+              <label class="form-check-label" for="biz-enabled">Business section ON</label>
+            </div>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Min Qty</label>
+              <input type="number" class="form-control" id="biz-min" min="1" placeholder="1000">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Discount (%)</label>
+              <input type="number" class="form-control" id="biz-disc" min="0" max="100" step="0.5" placeholder="10">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Packs</label>
+              <input type="text" class="form-control" id="biz-packs" placeholder="1000, 2000, 5000">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary mb-4" onclick="saveGeneral()"><i class="fa-solid fa-save me-1"></i>Save General</button>
+
+      <hr>
+      <!-- Bot Credentials — editable -->
+      <h6 class="mb-3 mt-2" style="color:#3a0ca3;">
+        <i class="fa-solid fa-robot me-1"></i>Bot Credentials
+      </h6>
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Bot Token</label>
+          <input type="text" class="form-control" id="g-bot-token"
+                 placeholder="1234567890:AAF…"
+                 autocomplete="off" style="font-family:monospace;font-size:0.85rem;">
+          <div class="form-text">Current: <span id="g-bot-token-status" class="text-muted">—</span></div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Admin Telegram ID</label>
+          <input type="text" class="form-control" id="g-admin-id"
+                 placeholder="1234567890"
+                 autocomplete="off" style="font-family:monospace;font-size:0.85rem;">
+          <div class="form-text">
+            Current: <span id="g-admin-id-current" class="text-muted">—</span>
+            <span id="g-admin-id-hint" class="text-warning ms-1" style="display:none;">
+              <i class="fa-solid fa-circle-info"></i> Not set — first /start user becomes admin
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <button class="btn btn-success" onclick="saveBotCredentials()">
+          <i class="fa-solid fa-key me-1"></i>Save &amp; Restart Bot
+        </button>
+        <span id="g-cred-status" class="small text-muted"></span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Payment Methods Tab -->
+<div id="tab-payment" class="tab-pane-custom d-none">
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <h6 class="mb-3">Payment Methods</h6>
+
+      <!-- Money setup lives with the methods that take it: what currency
+           counts, the least amount a customer may deposit, and how the
+           local wallets convert into it. -->
+      <div class="card mb-3 pm-card">
+        <div class="card-body py-2 px-3">
+          <div class="fw-semibold mb-2">Minimum Deposit &amp; Dollar Rate</div>
+          <div class="pm-grid-4">
+            <div class="pm-cell">
+              <label class="form-label small mb-1">Currency</label>
+              <input type="text" class="form-control form-control-sm" id="pm-currency" placeholder="USDT"
+                     oninput="pmMinPreview()">
+            </div>
+            <div class="pm-cell">
+              <label class="form-label small mb-1">Minimum Amount</label>
+              <input type="number" class="form-control form-control-sm" id="pm-min-deposit" step="0.01" min="0"
+                     oninput="pmMinPreview()">
+            </div>
+            <div class="pm-cell">
+              <label class="form-label small mb-1">Dollar Rate (1 USD = ? TK)</label>
+              <input type="number" class="form-control form-control-sm" id="pm-dollar-rate" step="0.01" min="0.01"
+                     placeholder="127" oninput="pmMinPreview()">
+            </div>
+            <div class="pm-cell pm-cell-acc">
+              <label class="form-label small mb-1">Shown to customer</label>
+              <div class="form-control form-control-sm text-muted bg-light"
+                   id="pm-min-preview" style="cursor:default;white-space:pre-wrap">—</div>
+            </div>
+          </div>
+          <div class="form-text" style="font-size:11px;margin-top:6px;">
+            bKash / Nagad / Rocket take TK and are converted by this rate
+            (127 TK paid → $1 credited). Binance Pay is 1:1.
+          </div>
+        </div>
+      </div>
+
+      <div id="payment-methods-list">Loading...</div>
+      <button class="btn btn-primary mt-3" onclick="savePaymentMethods()"><i class="fa-solid fa-save me-1"></i>Save Payment Methods</button>
+    </div>
+  </div>
+</div>
+
+<!-- Support Tab -->
+<div id="tab-support" class="tab-pane-custom d-none">
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <h6 class="mb-3">Support Settings</h6>
+      <div class="mb-3">
+        <label class="form-label">Admin Username (Telegram)</label>
+        <div class="input-group">
+          <span class="input-group-text">@</span>
+          <input type="text" class="form-control" id="s-admin-username" placeholder="yourname">
+        </div>
+        <div class="form-text">When a customer presses the Support button, a chat opens with this username.</div>
+      </div>
+
+      <button class="btn btn-primary mt-1" onclick="saveSupport()">
+        <i class="fa-solid fa-save me-1"></i>Save Support
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Force Join Tab -->
+<div id="tab-forcejoin" class="tab-pane-custom d-none">
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1">
+        <h6 class="mb-0">📢 Force Join Channels</h6>
+        <div class="d-flex align-items-center gap-2">
+          <span class="text-muted small" id="fj-count"></span>
+          <button class="btn btn-sm btn-outline-danger" onclick="clearForceJoin()">
+            <i class="fa-solid fa-trash-can me-1"></i>Clear All
+          </button>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small mb-1">Channel / Group username or link</label>
+        <input type="text" class="form-control" id="fj-username"
+               placeholder="@MyShopChannel  or  https://t.me/MyShopChannel">
+      </div>
+
+      <div class="row g-2 mb-3">
+        <div class="col-md-6">
+          <label class="form-label small mb-1">Type</label>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-primary" id="fj-kind-channel"
+                    onclick="setFjKind('channel')">
+              <i class="fa-solid fa-mega me-1"></i>📢 Channel
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="fj-kind-group"
+                    onclick="setFjKind('group')">
+              <i class="fa-solid fa-users me-1"></i>👥 Group
+            </button>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small mb-1">Button name (optional)</label>
+          <input type="text" class="form-control" id="fj-label" placeholder="Join our channel">
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="badge bg-danger"><i class="fa-solid fa-lock me-1"></i>🔒 Force Join — customer MUST join</span>
+        <button type="button" class="btn btn-sm btn-primary ms-auto" onclick="addForceJoin()">
+          <i class="fa-solid fa-plus me-1"></i>Add Channel
+        </button>
+      </div>
+
+      <div id="fj-list"><p class="text-muted small mb-0">Loading...</p></div>
+
+      <hr class="my-3">
+      <div class="card border-0 shadow-sm" style="border-left:4px solid #10b981 !important;">
+        <div class="card-body">
+          <h6 class="mb-1">📜 Product History Channel</h6>
+          <p class="text-muted small mb-3">
+            Every product purchase receipt is posted to this channel.
+            You must add the bot as an <strong>admin</strong> of the channel.
+          </p>
+          <div class="mb-3">
+            <label class="form-label small mb-1">Channel username or ID</label>
+            <input type="text" class="form-control" id="fj-history-channel"
+                   placeholder="@YourHistoryChannel or -100...">
+            <div class="form-text">Add the bot as an admin of the channel, then press Save.</div>
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="saveHistoryChannel()">
+            <i class="fa-solid fa-save me-1"></i>Save
+          </button>
+          <span class="small ms-2" id="fj-history-result"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Support Tab -->
+<div id="tab-admins" class="tab-pane-custom d-none">
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <h6 class="mb-1">👥 Admin Support</h6>
+      <div class="row g-2 align-items-end mb-3">
+        <div class="col-md-5">
+          <label class="form-label small mb-1">Telegram ID</label>
+          <input type="text" class="form-control" id="ad-id" placeholder="e.g. 1234567890">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Role</label>
+          <select class="form-select" id="ad-role">
+            <option value="helper">🛡️ Helper — limited access</option>
+            <option value="admin">👑 Admin — full panel</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <button class="btn btn-primary w-100" onclick="addAdmin()">
+            <i class="fa-solid fa-user-plus me-1"></i>Add
+          </button>
+        </div>
+      </div>
+      <div id="ad-list"><p class="text-muted small mb-0">Loading...</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- Database Management Tab -->
+<div id="tab-database" class="tab-pane-custom d-none">
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+        <h6 class="mb-0">🗄️ Database Management</h6>
+        <span id="db-connection-badge" class="badge rounded-pill" style="font-size:0.72rem;display:none;"></span>
+      </div>
+      <div id="db-info" class="mb-3"></div>
+      <div class="row g-2 mb-3">
+        <div class="col-md-6">
+          <button class="btn btn-outline-primary w-100" onclick="dbExport()">
+            <i class="fa-solid fa-file-export me-1"></i>Export Database (.json)
+          </button>
+        </div>
+        <div class="col-md-6">
+          <div class="input-group">
+            <input type="file" class="form-control form-control-sm" id="db-file" accept=".json">
+            <button class="btn btn-outline-warning" onclick="dbImport()">
+              <i class="fa-solid fa-file-import me-1"></i>Import (.json)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {% if not active_tenant() and is_super_admin() %}
+      <hr>
+      <div class="card border-0 shadow-sm mb-3" style="border-left:4px solid #0d6efd !important;">
+        <div class="card-body">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <div>
+              <h6 class="mb-0">🗄️ MySQL Database (Mirror)</h6>
+            </div>
+          </div>
+
+          <!-- ONE status dot — updated by JS on page load -->
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <span id="mysql-dot" style="
+              display:inline-block;width:16px;height:16px;border-radius:50%;
+              background:#6c757d;flex-shrink:0;transition:background .3s;
+            "></span>
+            <span id="mysql-dot-label" class="fw-semibold text-muted small">Checking...</span>
+          </div>
+          <!-- sub-info line (db name, host, last sync) -->
+          <div id="mysql-status-live-sub" class="small text-muted mb-3" style="display:none;"></div>
+
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            <button class="btn btn-sm btn-primary" onclick="mysqlTest()">
+              <i class="fa-solid fa-bolt me-1"></i>Test Connection
+            </button>
+            <span class="small text-muted" id="mysql-status-text"></span>
+          </div>
+          <div id="mysql-result" class="mt-2" style="display:none;"></div>
+        </div>
+      </div>
+      {% endif %}
+
+      <hr>
+      <h6 class="mb-2">☁️ Auto Backup <span class="badge bg-success ms-1" style="font-size:0.65rem;">A→Z Full</span></h6>
+      <p class="text-muted small mb-2">
+        Every backup keeps: <strong>database</strong> (users, orders, products, settings),
+        <strong>secrets</strong> (bot token, admin token), <strong>config.py</strong> — a full recovery is possible.
+      </p>
+      <div class="row g-2 align-items-end mb-2">
+        <div class="col-md-5">
+          <input type="text" class="form-control form-control-sm" id="bk-chat" placeholder="Backup chat: @yourchannel or -100…">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-1">Every (hours)</label>
+          <input type="number" class="form-control form-control-sm" id="bk-interval" min="1" max="168">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Keep</label>
+          <input type="number" class="form-control form-control-sm" id="bk-keep" min="1" max="30">
+        </div>
+        <div class="col-md-2">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="bk-enabled">
+            <label class="form-check-label" for="bk-enabled">On</label>
+          </div>
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button class="btn btn-sm btn-primary" onclick="saveBackup()">
+          <i class="fa-solid fa-floppy-disk me-1"></i>Save
+        </button>
+        <button class="btn btn-sm btn-success" onclick="runBackupNow()">
+          <i class="fa-solid fa-cloud-arrow-up me-1"></i>Back Up Now (A→Z)
+        </button>
+      </div>
+
+      <hr>
+      <h6 class="mb-2">⚠️ Dangerous Actions</h6>
+      <div class="d-flex gap-2 flex-wrap">
+        <button class="btn btn-sm btn-outline-danger" onclick="dbClearOrders()">
+          <i class="fa-solid fa-trash me-1"></i>Clear Old Orders
+        </button>
+        <button class="btn btn-sm btn-outline-danger" onclick="dbClearUsers()">
+          <i class="fa-solid fa-user-slash me-1"></i>Clear All Users
+        </button>
+        <button class="btn btn-sm btn-danger" onclick="dbFactoryReset()">
+          <i class="fa-solid fa-bomb me-1"></i>Factory Reset
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Buttons Tab -->
+<div id="tab-buttons" class="tab-pane-custom d-none">
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+        <div>
+          <h6 class="mb-1"><i class="fa-solid fa-sliders me-2"></i>Button Editor</h6>
+          <p class="text-muted small mb-0">
+            Change any button's emoji and name. The picture the customer
+            sees follows the emoji you pick.
+          </p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <button class="btn btn-outline-success" onclick="nextEmojiAll(this)"
+                  title="Give every button — and every emoji in the bot's messages — a fresh Premium picture. The four brand logos stay as they are.">
+            <i class="fa-solid fa-shuffle me-1"></i>Next Emoji
+          </button>
+          <button class="btn btn-outline-danger" onclick="resetButtons()"
+                  title="Bring every button and every message emoji back to the shipped default">
+            <i class="fa-solid fa-rotate-left me-1"></i>Reset All
+          </button>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+        <input type="search" class="form-control form-control-sm" id="bt-filter"
+               placeholder="Search buttons (name or emoji)" style="max-width:280px" oninput="renderButtons()">
+        <span class="text-muted small" id="bt-count"></span>
+      </div>
+      <div class="alert alert-danger d-none mb-3" id="bt-premium-alarm"
+           style="font-size:.8rem;"></div>
+      <div class="card mb-3 border-0 shadow-sm" style="background:#f8f9fb;">
+        <div class="card-body py-3 px-3">
+          <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+            <span class="text-muted small fw-semibold me-1">Icon style</span>
+            <span class="badge rounded-pill" style="background:#6f42c1;">✨ Premium-only</span>
+            <span class="text-muted small">
+              — every button carries Telegram's animated Premium picture.
+            </span>
+          </div>
+          <div class="form-text mb-0" style="font-size:11.5px;line-height:1.45">
+            <i class="fa-solid fa-triangle-exclamation me-1" style="color:#fd7e14"></i>
+            Telegram draws a Premium icon on a button only when <b>this bot's owner has a
+            Telegram Premium subscription</b> (or the bot owns a Fragment username).
+            Without it every button silently falls back to a plain emoji.
+          </div>
+        </div>
+      </div>
+<div class="card mb-3 border-0 shadow-sm" style="border-left:4px solid #4361ee !important;">
+  <div class="card-body py-3 px-3">
+    <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+      <span class="fw-semibold">🎯 Emoji → Code Finder</span>
+      <span class="badge bg-light text-secondary border" style="font-size:10px">Optional</span>
+    </div>
+    <div class="text-muted small mb-3">
+      Paste an emoji and this finds its Telegram Premium ID — then use that
+      ID in the 🏷 box of any button.
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+      <input type="text" id="e2c-input" class="form-control form-control-sm"
+             placeholder="paste emoji…" aria-label="Emoji to look up"
+             style="max-width:130px;font-size:1.4rem;text-align:center;line-height:1.6;"
+             oninput="findEmojiCode(this.value)">
+      <div id="e2c-result" class="small text-muted flex-grow-1"
+           style="min-width:180px;">—</div>
+      <button class="btn btn-sm btn-outline-primary" onclick="copyE2cCode()" id="e2c-copy" style="display:none;">
+        <i class="fa-solid fa-copy me-1"></i>Copy ID
+      </button>
+    </div>
+  </div>
+</div>
+      <div id="buttons-list"><p class="text-muted mb-0">Loading...</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- Auto Payment Tab -->
+<div id="tab-sms" class="tab-pane-custom d-none">
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm" style="border-left:4px solid #E2136E !important;">
+        <div class="card-body">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <div>
+              <h5 class="mb-0" style="color:#E2136E;">Auto Payment</h5>
+              <small class="text-muted">Pick how YOU want deposits to be confirmed</small>
+            </div>
+          </div>
+
+          <!-- Method selector: every wallet that can confirm a payment
+               ON ITS OWN. Each one has its own setup guide and its own
+               credentials card, so the admin never has to guess which
+               paragraph applies to him. -->
+          <div class="d-flex flex-wrap gap-2 mb-3" id="ap-methods">
+            <button class="btn btn-sm btn-primary" data-m="sms"
+                    onclick="apSetMethod('sms', this)">📱 SMS App</button>
+            <button class="btn btn-sm btn-outline-primary" data-m="pgw"
+                    onclick="apSetMethod('pgw', this)">💳 bKash PGW</button>
+            <button class="btn btn-sm btn-outline-primary" data-m="nagad"
+                    onclick="apSetMethod('nagad', this)">🧡 Nagad PGW</button>
+            <button class="btn btn-sm btn-outline-primary" data-m="rocket"
+                    onclick="apSetMethod('rocket', this)">🚀 Rocket</button>
+            <button class="btn btn-sm btn-outline-primary" data-m="binance"
+                    onclick="apSetMethod('binance', this)">🟡 Binance Pay</button>
+          </div>
+          <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+            <label class="form-label fw-semibold mb-0" style="min-width:210px">
+              Public Callback URL
+              <span class="badge bg-success" style="font-size:10px">One for all</span>
+            </label>
+            <input type="text" class="form-control form-control-sm font-monospace"
+                   id="gw-callback-base" style="max-width:460px"
+                   placeholder="https://your-tunnel.trycloudflare.com">
+            <span class="small text-muted" id="gw-callback-note"></span>
+          </div>
+          <div class="form-text mb-3" style="font-size:11.5px;line-height:1.45">
+            <i class="fa-solid fa-circle-info me-1 text-primary"></i>
+            This is the public HTTPS address the payment providers call back
+            when the customer pays. Put your Cloudflare tunnel or your cPanel
+            address here — every gateway below uses it, so you only set it
+            once. The bot itself does not have to stay online: the callback
+            is what confirms the payment.
+          </div>
+          <div class="alert border-0 mb-3" id="ap-guide"
+               style="background:#eef4ff;font-size:.82rem;line-height:1.55"></div>
+
+          <div class="ap-sms-only">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Your Payment SMS URL <span class="badge bg-success" style="font-size:10px">Auto-generated</span></label>
+            <input type="text" class="form-control font-monospace" id="sms-webhook-url"
+              readonly style="background:#f8f9fa;cursor:text;">
+            <div class="form-text">
+              <i class="fa-solid fa-circle-check text-success me-1"></i>
+              Open <strong>Settings → Projects → New Project</strong> in the phone app and paste this URL into the <strong>Webhook URL</strong> field — the app then sends every message here.
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <label class="form-label fw-semibold mb-0">Auto Payment API Key (HMAC-SHA256)</label>
+              <span class="badge bg-secondary" id="sms-secret-badge">checking&hellip;</span>
+            </div>
+            <div class="input-group mb-2">
+              <input type="text" class="form-control font-monospace" id="sms-secret"
+                autocomplete="off" spellcheck="false"
+                placeholder="Press Generate, or type your own">
+              <button class="btn btn-outline-warning" type="button" onclick="generateSmsSecret()"
+                title="Create a new random secret">
+                <i class="fa-solid fa-rotate me-1"></i>Generate
+              </button>
+              <button class="btn btn-outline-secondary" type="button" onclick="copySmsSecret()"
+                title="Copy">
+                <i class="fa-solid fa-copy"></i>
+              </button>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mb-2">
+              <button class="btn btn-sm btn-primary" type="button" onclick="saveSmsSecret()">
+                <i class="fa-solid fa-floppy-disk me-1"></i>Save Secret
+              </button>
+              <button class="btn btn-sm btn-outline-danger" type="button" onclick="clearSmsSecret()">
+                <i class="fa-solid fa-ban me-1"></i>Turn Off
+              </button>
+            </div>
+            <div class="form-text" id="sms-secret-note"></div>
+          </div>
+
+          <div class="alert alert-danger border-0 mb-4 d-none" id="sms-secret-warn"
+               style="background:#fef2f2">
+            <div class="small mb-0">
+              <i class="fa-solid fa-lock me-1"></i>Put this <strong>same secret</strong> in the phone app as
+              <strong>Reader Key</strong> — change it in both places, or every SMS will fail with <code>403</code>.
+              The app runs a <strong>live test</strong> when you press Add: ✅ means URL + key both match.
+            </div>
+          </div>
+          </div><!-- /.ap-sms-only -->
+
+          <!-- 💳 bKash PGW — the official merchant gateway. It lives HERE
+               (inside Auto Payment) and not on a tab of its own: it is
+               simply one of the ways a deposit can be confirmed. -->
+          <div class="ap-pgw-only" style="display:none">
+            <hr class="my-3">
+            <h6 class="mb-3">🏛️ bKash PGW — Official Merchant Gateway</h6>
+            <p class="small text-muted">
+              The customer pays inside the bKash app, the money goes straight
+              to your merchant account and the balance is credited by the
+              gateway itself — no phone and no SMS app needed.
+            </p>
+
+            <div class="mb-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="pgw-enabled">
+                <label class="form-check-label" for="pgw-enabled">Enable PGW</label>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="pgw-sandbox" checked>
+                <label class="form-check-label" for="pgw-sandbox">Sandbox mode (testing)</label>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">PGW Callback URL</label>
+              <input type="text" class="form-control font-monospace" id="pgw-callback-url"
+                placeholder="https://your-tunnel.trycloudflare.com/bkash/callback">
+              <div class="form-text">
+                The address bKash calls back when the customer pays. It must
+                be reachable from the internet — use your tunnel.
+              </div>
+            </div>
+
+            <hr>
+            <h6 class="mb-3">Credentials</h6>
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">App Key</label>
+                <input type="text" class="form-control font-monospace" id="pgw-app-key"
+                  placeholder="xxxxxxxxxxxxxxxxxxxxxx">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">App Secret</label>
+                <input type="password" class="form-control font-monospace" id="pgw-app-secret"
+                  placeholder="xxxxxxxxxxxxxxxxxxxxxx">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Username</label>
+                <input type="text" class="form-control" id="pgw-username"
+                  placeholder="username">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Password</label>
+                <input type="password" class="form-control" id="pgw-password"
+                  placeholder="password">
+              </div>
+            </div>
+
+            <div class="d-flex gap-2 mt-4">
+              <button class="btn btn-primary" onclick="savePgw()">
+                <i class="fa-solid fa-save me-1"></i>Save Credentials
+              </button>
+              <button class="btn btn-outline-secondary" onclick="testPgw()">
+                <i class="fa-solid fa-bolt me-1"></i>Test Connection
+              </button>
+            </div>
+            <div id="pgw-test-result" class="mt-3" style="display:none"></div>
+          </div><!-- /.ap-pgw-only -->
+
+          <!-- 🧡 Nagad PGW — official merchant gateway -->
+          <div class="ap-gw-only" data-gw="nagad" style="display:none">
+            <hr class="my-3">
+            <h6 class="mb-2">🧡 Nagad PGW — Official Merchant Gateway</h6>
+            <p class="small text-muted">
+              The customer pays inside the Nagad app, the money goes
+              straight to your merchant account and the balance is credited
+              automatically.
+            </p>
+            <div class="mb-3">
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" id="nagad-enabled">
+                <label class="form-check-label" for="nagad-enabled">Enable Nagad PGW</label>
+              </div>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="nagad-sandbox" checked>
+                <label class="form-check-label" for="nagad-sandbox">Sandbox mode (testing)</label>
+              </div>
+            </div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Merchant ID</label>
+                <input type="text" class="form-control font-monospace" id="nagad-merchant-id"
+                  placeholder="your merchant id">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Merchant Private Key</label>
+                <textarea class="form-control font-monospace" id="nagad-private-key" rows="3"
+                  placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">PGW Public Key</label>
+                <textarea class="form-control font-monospace" id="nagad-public-key" rows="3"
+                  placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
+              </div>
+            </div>
+            <div class="d-flex gap-2 mt-3">
+              <button class="btn btn-primary" onclick="saveGateway('nagad')">
+                <i class="fa-solid fa-save me-1"></i>Save Credentials
+              </button>
+              <button class="btn btn-outline-secondary" onclick="testGateway('nagad')">
+                <i class="fa-solid fa-bolt me-1"></i>Test Connection
+              </button>
+              <span class="small text-muted align-self-center" id="nagad-status"></span>
+            </div>
+          </div>
+
+          <!-- 🚀 Rocket — through an acquirer/aggregator -->
+          <div class="ap-gw-only" data-gw="rocket" style="display:none">
+            <hr class="my-3">
+            <h6 class="mb-2">🚀 Rocket — DBBL via Acquirer</h6>
+            <p class="small text-muted">
+              DBBL does not publish a public merchant API for individual
+              merchants — Rocket is sold through DBBL's Internet Payment
+              Gateway and through licensed acquirers. Enter your
+              acquirer's details here and Rocket confirms payments
+              automatically, exactly like bKash and Nagad.
+            </p>
+            <div class="mb-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="rocket-enabled">
+                <label class="form-check-label" for="rocket-enabled">Enable Rocket</label>
+              </div>
+            </div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Acquirer Base URL</label>
+                <input type="text" class="form-control font-monospace" id="rocket-base-url"
+                  placeholder="https://api.your-acquirer.com">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Merchant ID</label>
+                <input type="text" class="form-control font-monospace" id="rocket-merchant-id"
+                  placeholder="your merchant id">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Secret Key</label>
+                <input type="password" class="form-control font-monospace" id="rocket-secret-key"
+                  placeholder="your shared secret">
+              </div>
+            </div>
+            <div class="d-flex gap-2 mt-3">
+              <button class="btn btn-primary" onclick="saveGateway('rocket')">
+                <i class="fa-solid fa-save me-1"></i>Save Credentials
+              </button>
+              <button class="btn btn-outline-secondary" onclick="testGateway('rocket')">
+                <i class="fa-solid fa-bolt me-1"></i>Test Connection
+              </button>
+              <span class="small text-muted align-self-center" id="rocket-status"></span>
+            </div>
+          </div>
+
+          <!-- 🟡 Binance Pay — merchant API, crypto credited 1:1 -->
+          <div class="ap-gw-only" data-gw="binance" style="display:none">
+            <hr class="my-3">
+            <h6 class="mb-2">🟡 Binance Pay — Merchant API</h6>
+            <p class="small text-muted">
+              The customer pays in 100+ coins and the money lands in your
+              own coin (USDT/USDC). The balance is credited 1:1 — no
+              dollar rate, because crypto is already in dollars.
+            </p>
+            <div class="mb-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="binance-enabled">
+                <label class="form-check-label" for="binance-enabled">Enable Binance Pay</label>
+              </div>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="binance-sandbox" checked>
+                <label class="form-check-label" for="binance-sandbox">Sandbox mode (testing)</label>
+              </div>
+            </div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">API Key</label>
+                <input type="text" class="form-control font-monospace" id="binance-api-key"
+                  placeholder="your API key">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Secret Key</label>
+                <input type="password" class="form-control font-monospace" id="binance-secret-key"
+                  placeholder="your secret key">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Merchant ID</label>
+                <input type="text" class="form-control font-monospace" id="binance-merchant-id"
+                  placeholder="your merchant id">
+              </div>
+            </div>
+            <div class="d-flex gap-2 mt-3">
+              <button class="btn btn-primary" onclick="saveGateway('binance')">
+                <i class="fa-solid fa-save me-1"></i>Save Credentials
+              </button>
+              <button class="btn btn-outline-secondary" onclick="testGateway('binance')">
+                <i class="fa-solid fa-bolt me-1"></i>Test Connection
+              </button>
+              <span class="small text-muted align-self-center" id="binance-status"></span>
+            </div>
+          </div>
+
+          <hr class="my-3">
+          <div class="small text-muted">
+            <i class="fa-solid fa-circle-info me-1 text-primary"></i>
+            <b>No gateway configured yet?</b> A wallet without a working
+            gateway still works — the customer sends a screenshot (or the
+            Binance TXID) and you approve it by hand from
+            <b>Pending Deposits</b>. Turn the wallet on in
+            <b>Payment Methods</b>.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5 ap-sms-only">
+      <div class="card border-0 shadow-sm mt-3">
+        <div class="card-body">
+          <h6 class="mb-2">🧪 SMS Parse Test</h6>
+          <textarea class="form-control font-monospace mb-2" id="sms-test-input" rows="3"
+            placeholder="Paste a bKash SMS here to test..."></textarea>
+          <button class="btn btn-outline-primary btn-sm w-100" onclick="testSmsParse()">
+            <i class="fa-solid fa-flask me-1"></i>Parse
+          </button>
+          <div id="sms-test-result" class="mt-2" style="display:none"></div>
+          <div class="small text-muted mt-3">
+            <i class="fa-solid fa-circle-info me-1 text-primary"></i>
+            bKash SMS example:<br>
+            <code class="bg-light p-1 rounded d-block mt-1" style="font-size:11px">
+              "TK 500.00 received from 01712345678. Ref <strong>8HJ45TXK12</strong>. Balance TK 1,234.56"
+            </code>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+
+<!-- AI Plugin Tab — Super Admin only. The pane itself is gated as well
+     as the sidebar link, so an ordinary admin cannot reach it by URL. -->
+{% if is_super_admin() %}
+<div id="tab-ai" class="tab-pane-custom d-none">
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <h6 class="mb-3">AI Plugin</h6>
+      <div id="ai-status-badge" class="mb-3"></div>
+      <p class="text-muted">Configure the AI Agent plugin from the Plugins page.</p>
+      <a href="{{ panel_prefix() }}/admin/plugins/ai-agent" class="btn btn-primary">
+        <i class="fa-solid fa-robot me-1"></i>Configure AI Agent
+      </a>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let settingsData = {};
+let pmcData = {};
+
+// ---- Auto Payment: which method is this admin actually using? -------
+// Each method has its OWN setup guide, so nobody reads a paragraph that
+// does not apply to him.
+//
+// ONLY methods that can confirm a deposit on their own are listed here:
+//   • SMS App  — the phone app forwards the bKash SMS, the server
+//                matches the TrxID and approves by itself.
+//   • bKash PGW — the official merchant gateway; the money goes straight
+//                to the merchant account and the balance is credited by
+//                the gateway.
+// Nagad / Rocket / Binance Pay have no public auto-pay API, so they are
+// NOT here — they are set up in Payment Methods and approved by hand
+// from Pending Deposits.
+//
+// All the panel's own wording is in English so it reads the same for
+// everyone.
+const AP_GUIDES = {
+  sms:
+    '<b>📱 SMS App (SMS Forwarder) — automatic for bKash.</b><br>'
+    + 'Install the SMS Forwarder app on your phone and paste the '
+    + '<b>Webhook URL</b> and the <b>Reader Key</b> from below. After '
+    + 'that, whenever a bKash <code>TK … received</code> message '
+    + 'arrives, the server matches the TrxID and <b>approves</b> the '
+    + 'deposit by itself — you do nothing.<br>'
+    + '<span class="text-muted">⚠️ This path needs the phone app. If you '
+    + 'would rather have no phone involved at all, use a merchant '
+    + 'gateway (bKash / Nagad / Rocket / Binance Pay) instead.</span>',
+  pgw:
+    '<b>💳 bKash PGW — the official merchant gateway, fully automatic.</b><br>'
+    + 'The customer pays inside the bKash app, the money goes straight '
+    + 'to your <b>merchant account</b> and the balance is credited '
+    + 'automatically.<br>'
+    + '<b>Setup:</b> fill in the <b>bKash PGW</b> box below → Save → Test '
+    + 'Connection. Get the credentials from developer.bkash.com.<br>'
+    + '<span class="text-muted">No phone and no SMS app needed.</span>',
+  nagad:
+    '<b>🧡 Nagad PGW — the official merchant gateway, fully automatic.</b><br>'
+    + 'The customer pays inside the Nagad app, the money goes straight '
+    + 'to your <b>merchant account</b> and the balance is credited '
+    + 'automatically.<br>'
+    + '<b>Setup:</b> apply at nagad.com.bd → Merchant Portal → Integration '
+    + 'Details → download the <b>Merchant Private Key</b> and the '
+    + '<b>PGW Public Key</b>, paste them into the <b>Nagad PGW</b> box '
+    + 'below → Save → Test Connection.<br>'
+    + '<span class="text-muted">Production access needs your trade '
+    + 'licence, TIN and bank account, and your server address must be '
+    + 'whitelisted.</span>',
+  rocket:
+    '<b>🚀 Rocket — automatic through the DBBL acquirer.</b><br>'
+    + 'DBBL does not publish a public merchant API for individual '
+    + 'merchants — Rocket is sold through the DBBL Internet Payment '
+    + 'Gateway and through licensed acquirers (the same companies that '
+    + 'offer bKash and Nagad in one contract).<br>'
+    + '<b>Setup:</b> get the base URL, merchant id and shared secret from '
+    + 'your acquirer, paste them into the <b>Rocket</b> box below → Save → '
+    + 'Test Connection. The payment then confirms itself, exactly like '
+    + 'bKash and Nagad.<br>'
+    + '<span class="text-muted">No phone app needed.</span>',
+  binance:
+    '<b>🟡 Binance Pay — the merchant API, automatic in crypto.</b><br>'
+    + 'The customer pays in 100+ coins and the money lands in your own '
+    + 'coin (USDT/USDC). The balance is credited <b>1:1</b> — crypto is '
+    + 'already in dollars, so no conversion rate is applied.<br>'
+    + '<b>Setup:</b> apply at merchant.binance.com → <b>API</b> → paste '
+    + 'the <b>API Key</b>, <b>Secret Key</b> and <b>Merchant ID</b> into '
+    + 'the <b>Binance Pay</b> box below → Save → Test Connection.<br>'
+    + '<span class="text-muted">No phone app needed.</span>',
+};
+let _apMethod = 'sms';
+function apSetMethod(m, el) {
+  _apMethod = AP_GUIDES[m] ? m : 'sms';
+  document.querySelectorAll('#ap-methods button').forEach(b => {
+    const on = b.dataset.m === _apMethod;
+    b.className = 'btn btn-sm ' + (on ? 'btn-primary' : 'btn-outline-primary');
+  });
+  const guide = document.getElementById('ap-guide');
+  if (guide) guide.innerHTML = AP_GUIDES[_apMethod];
+  // The SMS-forwarder block belongs to the SMS method only, and the PGW
+  // credentials to the PGW method only — showing both at once would
+  // confuse every admin.
+  document.querySelectorAll('.ap-sms-only').forEach(d => {
+    d.style.display = (_apMethod === 'sms') ? '' : 'none';
+  });
+  document.querySelectorAll('.ap-pgw-only').forEach(d => {
+    d.style.display = (_apMethod === 'pgw') ? '' : 'none';
+  });
+  // Every other gateway has its own card (nagad / rocket / binance).
+  document.querySelectorAll('.ap-gw-only').forEach(d => {
+    d.style.display = (d.dataset.gw === _apMethod) ? '' : 'none';
+  });
+}
+
+function switchTab(el, name) {
+  document.querySelectorAll('#settingsTabs .nav-link').forEach(a => a.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.tab-pane-custom').forEach(d => d.classList.add('d-none'));
+  document.getElementById('tab-' + name).classList.remove('d-none');
+  window.location.hash = name;
+  // The Telegram panel can change the list too — refresh it on open.
+  if (name === 'forcejoin') loadForceJoin();
+  if (name === 'admins') loadAdmins();
+  if (name === 'database') loadDbInfo();
+  if (name === 'buttons') loadButtons();
+  if (name === 'owner') loadOwnerState();
+  return false;
+}
+
+// ---- Owner tab: Super Admin token + quota enforcement -------------
+function generateSuperToken() {
+  const arr = new Uint8Array(24);
+  (window.crypto || window.msCrypto).getRandomValues(arr);
+  const hex = Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+  document.getElementById('ow-super-token').value = 'super-' + hex;
+}
+
+async function saveSuperToken() {
+  const tok = (document.getElementById('ow-super-token').value || '').trim();
+  const state = document.getElementById('ow-super-state');
+  try {
+    const r = await window.apiFetch('/admin/api/super-token', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({token: tok}),
+    });
+    const j = await r.json();
+    if (!j.ok) { state.textContent = j.error || 'Failed'; state.className = 'form-text text-danger'; return; }
+    state.textContent = j.note || 'Saved';
+    state.className = 'form-text text-success';
+    showToast('Super Admin token saved', 'success');
+  } catch (e) {
+    state.textContent = 'Network error: ' + e;
+    state.className = 'form-text text-danger';
+  }
+}
+
+async function saveAutoStop() {
+  const on = document.getElementById('ow-autostop').checked;
+  try {
+    const r = await window.apiFetch('/admin/api/quota/enforce', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({auto_stop: on}),
+    });
+    const j = await r.json();
+    if (!j.ok) { showToast(j.error || 'Failed', 'error'); return; }
+    showToast(on ? 'Auto-stop is ON' : 'Auto-stop is OFF (warn only)', 'success');
+  } catch (e) {
+    showToast('Network error: ' + e, 'error');
+  }
+}
+
+async function loadOwnerState() {
+  try {
+    const r = await window.apiFetch('/admin/api/quota/enforce');
+    const j = await r.json();
+    const cb = document.getElementById('ow-autostop');
+    if (cb) cb.checked = !!j.auto_stop;
+  } catch (e) { /* ignore */ }
+}
+
+// async is REQUIRED: the "await" below made this a SyntaxError, and a
+// SyntaxError kills the WHOLE script block — so the settings page, the
+// Button Editor and the Simple/Premium toggle were all dead in the
+// browser without a single visible sign.
+async function loadSettings() {
+  const res = await window.apiFetch('/admin/api/settings');
+  const json = await res.json();
+  if (!json.ok) return;
+  settingsData = json.data;
+  document.getElementById('g-welcome').value = settingsData.welcome || '';
+  const storeUrlEl = document.getElementById('g-store-url');
+  if (storeUrlEl) {
+    const autoStoreUrl = window.location.origin.replace(':8091','').replace(':5000','') + (window.__PANEL_PREFIX || '') + '/store/';
+    storeUrlEl.value = settingsData.store_url || autoStoreUrl;
+    validateStoreUrl(storeUrlEl.value);
+  }
+  // History Channel is edited ONLY in the Force Join tab now.
+  const _fjhc = document.getElementById('fj-history-channel');
+  if (_fjhc) _fjhc.value = settingsData.history_channel || '';
+  document.getElementById('pm-min-deposit').value = settingsData.min_deposit ?? 0;
+  document.getElementById('pm-currency').value = settingsData.currency || 'USDT';
+  document.getElementById('pm-dollar-rate').value = settingsData.dollar_rate ?? 127;
+  pmMinPreview();
+  document.getElementById('g-maintenance').checked = !!settingsData.maintenance;
+  document.getElementById('s-admin-username').value = (settingsData.admin_username || '').replace(/^@/,'');
+  // The real Your Payment SMS URL (the tunnel the phone app calls) — the field
+  // used to be read-only and never filled, so the owner could never see
+  // or correct it.
+  const smsUrl = document.getElementById('sms-webhook-url');
+  if (smsUrl) {
+    // If saved URL exists use it, otherwise auto-generate from page origin
+    const autoUrl = window.location.origin.replace(':8091','').replace(':5000','') + '/sms';
+    smsUrl.value = settingsData.sms_webhook_url || autoUrl;
+  }
+  // Refer & Earn button behaviour: the Proxy Checker mode switch is gone,
+  // so the button always opens the referral screen (nothing to restore).
+
+  const aiEnabled = (settingsData.ai_agent || {}).enabled;
+  // The badge lives in the AI tab, which only exists for a Super Admin.
+  // Touching it unguarded threw a TypeError and killed the WHOLE script
+  // block — the settings page stopped working for ordinary admins.
+  const aiBadge = document.getElementById('ai-status-badge');
+  if (aiBadge) {
+    aiBadge.innerHTML = aiEnabled
+      ? '<span class="badge bg-success"><i class="fa-solid fa-circle-check me-1"></i>AI Agent is Enabled</span>'
+      : '<span class="badge bg-secondary"><i class="fa-solid fa-circle-xmark me-1"></i>AI Agent is Disabled</span>';
+  }
+
+
+  // ---- bKash PGW ----
+  const pgw = settingsData.bkash_pgw || {};
+  document.getElementById('pgw-enabled').checked = !!pgw.enabled;
+  document.getElementById('pgw-sandbox').checked = pgw.sandbox !== false;
+  document.getElementById('pgw-app-key').value    = pgw.app_key || '';
+  document.getElementById('pgw-app-secret').value = pgw.app_secret || '';
+  document.getElementById('pgw-username').value  = pgw.username || '';
+  document.getElementById('pgw-password').value = pgw.password || '';
+  const cbEl = document.getElementById('pgw-callback-url');
+  if (cbEl) cbEl.value = settingsData.pgw_callback_url || '';
+
+  // ---- every other auto-payment gateway ----
+  // The callback base URL is shared by all of them — one address to
+  // give to every payment provider.
+  const gwShared = settingsData.payment_gateways || {};
+  const baseEl = document.getElementById('gw-callback-base');
+  if (baseEl) baseEl.value = gwShared.callback_base || '';
+  const baseNote = document.getElementById('gw-callback-note');
+  if (baseNote) {
+    baseNote.innerHTML = gwShared.callback_base
+      ? '<span class="text-success">✅ set</span>'
+      : '<span class="text-danger">⚠️ not set — the gateways have nowhere to call back</span>';
+  }
+  for (const [gkey, spec] of Object.entries(GW_FIELDS)) {
+    const row = settingsData[spec.settings_key] || {};
+    for (const [name, elId] of Object.entries(spec.fields)) {
+      const el = document.getElementById(elId);
+      if (!el) continue;
+      if (el.type === 'checkbox') el.checked = (name === 'sandbox')
+        ? (row[name] !== false) : !!row[name];
+      else el.value = row[name] || '';
+    }
+  }
+
+  // ---- Business (reseller) ----
+  const bizEnabled = document.getElementById('biz-enabled');
+  if (bizEnabled) bizEnabled.checked = settingsData.business_enabled !== false;
+  const bizMin = document.getElementById('biz-min');
+  if (bizMin) bizMin.value = settingsData.business_min_qty || 1000;
+  const bizDisc = document.getElementById('biz-disc');
+  if (bizDisc) bizDisc.value = (settingsData.business_discount != null)
+    ? settingsData.business_discount : 10;
+  const bizPacks = document.getElementById('biz-packs');
+  if (bizPacks) bizPacks.value =
+    (settingsData.business_packs || [1000, 2000, 3000, 10000]).join(', ');
+
+  // ---- bKash SMS webhook secret (show the value actually in force) ----
+  renderSmsSecretState(
+    settingsData.sms_webhook_secret,
+    settingsData.sms_webhook_secret_env
+  );
+
+  // ---- Bot Credentials ----
+  const botTokenStatus = document.getElementById('g-bot-token-status');
+  const adminIdCurrent = document.getElementById('g-admin-id-current');
+  const adminIdHint    = document.getElementById('g-admin-id-hint');
+  if (botTokenStatus) {
+    botTokenStatus.textContent = settingsData.bot_token_set ? '✅ Set' : '⚠️ Not set';
+    botTokenStatus.style.color  = settingsData.bot_token_set ? '#198754' : '#dc3545';
+  }
+  if (adminIdCurrent) {
+    if (settingsData.admin_id_env) {
+      adminIdCurrent.textContent = settingsData.admin_id_env;
+      if (adminIdHint) adminIdHint.style.display = 'none';
+    } else {
+      adminIdCurrent.textContent = '—';
+      if (adminIdHint) adminIdHint.style.display = '';
+    }
+  }
+
+  pmcData = settingsData.payment_methods_config || {};
+  renderPaymentMethods(pmcData);
+}
+
+function renderPaymentMethods(pmc) {
+  const container = document.getElementById('payment-methods-list');
+  if (!Object.keys(pmc).length) { container.innerHTML = '<p class="text-muted">No payment methods configured.</p>'; return; }
+  container.innerHTML = Object.entries(pmc).map(([key, m]) => `
+    <div class="card mb-2 pm-card">
+      <div class="card-body py-2 px-3">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="pm-face" id="pm-face-${key}">${renderFace(key, m)}</span>
+          <span class="fw-semibold">${escHtml(m.name || key)}</span>
+          <div class="form-check form-switch ms-auto mb-0">
+            <input class="form-check-input" type="checkbox" id="pm-on-${key}" ${m.on !== false ? 'checked' : ''}>
+            <label class="form-check-label" for="pm-on-${key}">Enabled</label>
+          </div>
+        </div>
+        <div class="pm-grid">
+          <div class="pm-cell pm-cell-face">
+            <label class="form-label small mb-1">Emoji / Logo</label>
+            <div class="input-group input-group-sm">
+              <input type="text" class="form-control form-control-sm text-center bt-emoji-in" id="pm-emoji-${key}"
+                     value="${escHtml(m.emoji || '')}" maxlength="22" placeholder="🟣 or premium id"
+                     oninput="pmPickEmoji('${key}', this.value)">
+              <button class="btn btn-outline-secondary pc-open" type="button" title="Pick emoji"
+                      onclick="pmOpenPicker('${key}')">😀</button>
+              <button class="btn btn-outline-primary" type="button"
+                      title="Premium emoji code (custom-emoji ID)"
+                      onclick="openCodeBox('pm', '${key}')">🏷</button>
+              <label class="btn btn-outline-secondary mb-0" title="Upload logo image">
+                🖼<input type="file" accept="image/*" hidden onchange="pmUploadLogo('${key}', this)">
+              </label>
+            </div>
+            <div class="form-text" style="font-size:11px;line-height:1.35;margin-top:2px">
+              Inside Telegram a button can only draw Telegram's own emoji — so use the
+              🏷 <b>Premium emoji id</b> to shine inside the button.
+              An <b>uploaded picture</b> is shown with the payment instructions
+              (the customer sees your real logo), not inside the button.
+            </div>
+          </div>
+          <div class="pm-cell pm-cell-acc">
+            <label class="form-label small mb-1">Account</label>
+            <input type="text" class="form-control form-control-sm" id="pm-acc-${key}" value="${escHtml(m.account || '')}">
+          </div>
+          <div class="pm-cell pm-cell-type">
+            <label class="form-label small mb-1">Account Type</label>
+            <input type="text" class="form-control form-control-sm" id="pm-atype-${key}" value="${escHtml(m.account_type || '')}">
+          </div>
+        </div>
+        <div class="mt-2">
+          <label class="form-label small mb-1">Payment currency
+            <span class="text-muted">(BDT converts by the Dollar Rate — USD credits 1:1)</span></label>
+          <select class="form-select form-select-sm" id="pm-cur-${key}"
+                  onchange="pmSetCurrency('${key}', this.value)">
+            <option value="BDT" ${String(m.currency || '').toUpperCase() === 'BDT' ? 'selected' : ''}>BDT — TK (converted)</option>
+            <option value="USD" ${String(m.currency || 'USD').toUpperCase() === 'USD' ? 'selected' : ''}>USD — shop currency (1:1)</option>
+          </select>
+        </div>
+        <div class="mt-2">
+          <label class="form-label small mb-1">Note shown to customer <span class="text-muted">(instruction under the number)</span></label>
+          <textarea class="form-control form-control-sm" id="pm-note-${key}" rows="2"
+                    placeholder="💡 Write here how the customer receives it…">${escHtml(m.note || '')}</textarea>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ---- Branded SVG logos for known payment methods ----
+// ---- Branded payment method logos ----
+// Defined as raw SVG strings then base64-encoded at runtime so they work
+// reliably across all browsers (charset=utf-8 data URLs break in some).
+const _BRAND_SVG = {
+  bkash:  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#E2136E"/><circle cx="24" cy="24" r="15" fill="#fff" opacity=".18"/><text x="24" y="32" font-size="26" font-weight="900" font-family="Georgia,serif" fill="#fff" text-anchor="middle">b</text><text x="24" y="43" font-size="7" font-weight="700" font-family="Arial,sans-serif" fill="#ffb3d1" text-anchor="middle">bKash</text></svg>`,
+  nagad:  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#F6821F"/><text x="24" y="30" font-size="22" font-weight="900" font-family="Arial Black,Arial,sans-serif" fill="#fff" text-anchor="middle">N</text><text x="24" y="43" font-size="7" font-weight="700" font-family="Arial,sans-serif" fill="#ffe0b2" text-anchor="middle">Nagad</text></svg>`,
+  rocket: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#7B2FBE"/><text x="24" y="33" font-size="24" text-anchor="middle">&#128640;</text><text x="24" y="44" font-size="7" font-weight="700" font-family="Arial,sans-serif" fill="#d9b3ff" text-anchor="middle">Rocket</text></svg>`,
+  usdt:   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#F0B90B"/><polygon points="24,7 31,14 24,21 17,14" fill="#fff"/><polygon points="13,18 20,25 13,32 6,25" fill="#fff"/><polygon points="35,18 42,25 35,32 28,25" fill="#fff"/><polygon points="24,27 31,34 24,41 17,34" fill="#fff"/><polygon points="24,16 31,23 24,30 17,23" fill="#fff"/><text x="24" y="47" font-size="5.5" font-weight="700" font-family="Arial,sans-serif" fill="#7a5700" text-anchor="middle">Binance</text></svg>`,
+};
+// Build base64 data-URLs once at page load (avoids encoding issues)
+const BRAND_LOGOS = {};
+Object.keys(_BRAND_SVG).forEach(k => {
+  try {
+    // Safe base64 encode for SVGs that may contain only ASCII chars
+    BRAND_LOGOS[k] = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(_BRAND_SVG[k])));
+  } catch(e) {
+    // Fallback: percent-encoded data URL
+    BRAND_LOGOS[k] = 'data:image/svg+xml,' + encodeURIComponent(_BRAND_SVG[k]);
+  }
+});
+
+// The shipped face of each known method (config.DEPOSIT_METHODS). While
+// the owner has not touched the emoji, the card keeps the brand picture;
+// the moment he picks another face the card shows THAT face — exactly
+// what the customer's button will draw (WYSIWYG).
+const PM_DEFAULT_EMOJI = {bkash: '💗', nagad: '🧡', rocket: '🚀', usdt: '🟡'};
+function normFace2(s) { return (s || '').replace(/\uFE0F/g, '').trim(); }
+
+function getBrandLogo(key, m) {
+  // Priority 1: admin-uploaded image (data-url)
+  if (m.logo && typeof m.logo === 'string' && m.logo.startsWith('data:')) {
+    return { type: 'img', src: m.logo };
+  }
+  const face = String(m.emoji || '').trim();
+  const ship = PM_DEFAULT_EMOJI[String(key).toLowerCase()];
+  const changed = !!face && (!ship || normFace2(face) !== normFace2(ship));
+  if (changed) {
+    // The owner chose this face — show it, never the shipped brand art.
+    if (isEmoId(face)) return { type: 'tag', text: '🏷' };
+    return { type: 'text', text: face };
+  }
+  // Priority 2: known brand SVG (bkash / nagad / rocket / usdt)
+  const brand = BRAND_LOGOS[String(key).toLowerCase()];
+  if (brand) return { type: 'img', src: brand };
+  // Priority 3: Premium custom-emoji id pasted by admin
+  if (isEmoId(face)) return { type: 'tag', text: '🏷' };
+  // Priority 4: plain emoji text
+  return { type: 'text', text: face || '🟣' };
+}
+
+function renderFace(key, m) {
+  const r = getBrandLogo(key, m);
+  if (r.type === 'img') {
+    return `<img src="${r.src}" alt="${escHtml(key)}"
+      style="width:34px;height:34px;border-radius:7px;object-fit:cover;display:block;"
+      onerror="this.style.display='none';this.nextSibling && (this.nextSibling.style.display='');">` +
+      `<span style="font-size:22px;display:none;">${escHtml(safeEmoji(m.emoji, '🟣'))}</span>`;
+  }
+  if (r.type === 'tag') return `<span title="Premium logo id" style="font-size:18px;">🏷</span>`;
+  return `<span style="font-size:22px;line-height:1;">${escHtml(r.text)}</span>`;
+}
+
+// ---- Emoji / Logo helpers (payment methods) ----
+// A Premium custom-emoji id pasted into the Emoji/Logo box (a long run of
+// digits) — the button then draws that EXACT logo instead of a plain emoji.
+function isEmoId(v) { return /^\d{15,25}$/.test(String(v || '').trim()); }
+// ---- ONE Premium catalog picker, shared by every emoji box ----------
+// 7,095 curated Premium emojis, category by category. The box closes on
+// a click anywhere outside it, so it can never sit on top of the form
+// the owner is trying to read.
+let _pcTarget = null;      // {kind:'pm'|'bt', key}
+let _pcSections = null;    // [{num,name,count}]
+let _pcItems = [];         // items of the open section
+let _pcLoading = null;
+
+function _pcInputId() {
+  if (!_pcTarget) return '';
+  return (_pcTarget.kind === 'pm' ? 'pm-emoji-' : 'bt-emoji-') + _pcTarget.key;
+}
+
+function _pcEnsureBox() {
+  let box = document.getElementById('pc-picker');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'pc-picker';
+    box.className = 'pm-picker';
+    box.innerHTML =
+      '<div class="pc-head">' +
+        '<select class="form-select form-select-sm" id="pc-cat" ' +
+                'onchange="pcShowCat(parseInt(this.value,10))"></select>' +
+        '<button type="button" class="btn btn-sm btn-outline-secondary pc-close" ' +
+                'title="Close" onclick="closeEmojiPicker()">✕</button>' +
+      '</div>' +
+      '<div class="pc-hint" id="pc-hint"></div>' +
+      '<div class="pc-grid" id="pc-grid"></div>';
+    document.body.appendChild(box);
+  }
+  return box;
+}
+
+async function pcLoadSections() {
+  if (_pcSections) return _pcSections;
+  if (!_pcLoading) {
+    _pcLoading = window.apiFetch('/admin/api/emoji-catalog')
+      .then(r => r.json())
+      .then(j => {
+        _pcSections = (j.ok && j.sections) ? j.sections : [];
+        return _pcSections;
+      })
+      .catch(() => (_pcSections = []));
+  }
+  return _pcLoading;
+}
+
+async function pcShowCat(num) {
+  const grid = document.getElementById('pc-grid');
+  const hint = document.getElementById('pc-hint');
+  if (!grid) return;
+  grid.innerHTML = '<div class="pc-empty">⏳ Loading…</div>';
+  try {
+    const res = await window.apiFetch('/admin/api/emoji-catalog?cat=' + encodeURIComponent(num));
+    const j = await res.json();
+    _pcItems = (j.ok && j.items) ? j.items : [];
+    if (hint) {
+      const sec = (_pcSections || []).find(s => s.num === num);
+      hint.textContent = (sec ? sec.name + ' · ' : '') + _pcItems.length
+        + ' Premium emojis — click one to use it.';
+    }
+    if (!_pcItems.length) {
+      grid.innerHTML = '<div class="pc-empty">No emojis in this category.</div>';
+      return;
+    }
+    grid.innerHTML = _pcItems.map((it, i) =>
+      `<button type="button" title="${escHtml(it.n || it.f)}" data-i="${i}">${escHtml(it.f)}</button>`
+    ).join('');
+    grid.querySelectorAll('button').forEach(btn => {
+      btn.onclick = () => pcChoose(parseInt(btn.dataset.i, 10));
+    });
+  } catch (e) {
+    grid.innerHTML = '<div class="pc-empty">Could not load the catalog.</div>';
+  }
+}
+
+async function openEmojiPicker(kind, key) {
+  const box = _pcEnsureBox();
+  const same = _pcTarget && _pcTarget.kind === kind && _pcTarget.key === key;
+  if (same && box.style.display === 'block') { closeEmojiPicker(); return; }
+  _pcTarget = {kind, key};
+  const anchor = document.getElementById(_pcInputId());
+  if (anchor) {
+    const r = anchor.getBoundingClientRect();
+    box.style.display = 'block';
+    box.style.top = (r.bottom + window.scrollY + 6) + 'px';
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - 356));
+    box.style.left = left + 'px';
+  } else {
+    box.style.display = 'block';
+  }
+  const sel = document.getElementById('pc-cat');
+  const secs = await pcLoadSections();
+  if (!secs.length) {
+    const grid = document.getElementById('pc-grid');
+    if (grid) grid.innerHTML = '<div class="pc-empty">premium_catalog.json not found.</div>';
+    return;
+  }
+  if (sel && !sel.options.length) {
+    sel.innerHTML = secs.map(s =>
+      `<option value="${s.num}">${escHtml(s.name)} (${s.count})</option>`).join('');
+  }
+  const cur = parseInt(sel ? sel.value : 0, 10) || secs[0].num;
+  if (sel) sel.value = String(cur);
+  await pcShowCat(cur);
+}
+
+function closeEmojiPicker() {
+  const box = document.getElementById('pc-picker');
+  if (box) box.style.display = 'none';
+  _pcTarget = null;
+}
+
+function pcChoose(i) {
+  const it = _pcItems[i];
+  if (!it || !_pcTarget) return;
+  const {kind, key} = _pcTarget;
+  const face = String(it.f || '').trim();
+  const inp = document.getElementById(kind === 'pm' ? 'pm-emoji-' + key : 'bt-emoji-' + key);
+  if (inp) inp.value = face;
+  if (kind === 'pm') {
+    pmPickEmoji(key, face);
+  } else {
+    const row = (btnData || []).find(b => b.key === key);
+    // The picked FACE is the truth now — an old exact id from the 🏷 box
+    // would keep drawing the previous picture.
+    if (row) { row.emoji = face; row.icon = ''; }
+    paintPreview(key);
+  }
+  closeEmojiPicker();
+}
+
+// A click anywhere outside the open picker closes it (the reported bug:
+// the box used to stay open and cover the form).
+document.addEventListener('click', (e) => {
+  const box = document.getElementById('pc-picker');
+  if (!box || box.style.display !== 'block') return;
+  if (box.contains(e.target)) return;
+  if (e.target && e.target.closest && e.target.closest('.pc-open')) return;
+  if (e.target && e.target.closest && e.target.closest('.code-box')) return;
+  closeEmojiPicker();
+});
+
+// Back-compat names — every existing button keeps working.
+function pmOpenPicker(key) { openEmojiPicker('pm', key); }
+function btOpenPicker(key) { openEmojiPicker('bt', key); }
+function pmChooseEmoji(key, e) {
+  const inp = document.getElementById('pm-emoji-' + key);
+  if (inp) { inp.value = e; pmPickEmoji(key, e); }
+  closeEmojiPicker();
+}
+function pmPickEmoji(key, val) {
+  // typing/pasting an emoji updates the live face AND syncs pmcData so the
+  // two are never out of step. Pasting a Premium id shows a tag.
+  // Clearing the logo so the emoji takes over (not a double-render).
+  if (pmcData && pmcData[key]) {
+    pmcData[key].emoji = val;
+    pmcData[key].logo = '';   // uploaded image no longer wins
+  }
+  const face = document.getElementById('pm-face-' + key);
+  if (face) {
+    if (isEmoId(val)) {
+      face.innerHTML = '<span title="Premium logo id" style="font-size:18px">🏷</span>';
+      const known = _emojiCache[val];
+      if (known) {
+        face.innerHTML = `<span style="font-size:26px;line-height:1">${escHtml(known)}</span>`;
+      } else {
+        fetchEmojiChar(val).then(em => {
+          if (em && pmcData && pmcData[key] && pmcData[key].emoji === val) {
+            _emojiCache[val] = em;
+            const f2 = document.getElementById('pm-face-' + key);
+            if (f2) f2.innerHTML =
+              `<span style="font-size:26px;line-height:1">${escHtml(em)}</span>`;
+          }
+        });
+      }
+    } else {
+      face.innerHTML = val
+        ? `<span style="font-size:22px;line-height:1">${escHtml(val)}</span>`
+        : `<span style="font-size:22px;line-height:1">🟣</span>`;
+    }
+  }
+}
+function pmUploadLogo(key, input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    // Downscale to a 128px icon BEFORE storing. The logo lives in the shared
+    // database.json that the bot and web sync on every save — an untouched
+    // phone photo would bloat that file enormously. A crisp small icon is all
+    // the button / deposit screen needs.
+    const img = new Image();
+    img.onload = () => {
+      const S = 128;
+      const c = document.createElement('canvas');
+      const scale = Math.min(1, S / Math.max(img.width, img.height));
+      c.width = Math.max(1, Math.round(img.width * scale));
+      c.height = Math.max(1, Math.round(img.height * scale));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      let data;
+      try { data = c.toDataURL('image/png'); }
+      catch (e) { data = reader.result; }   // tainted canvas fallback
+      if (pmcData && pmcData[key]) {
+        pmcData[key].logo = data;
+        pmcData[key].emoji = '';   // logo wins over emoji
+      }
+      const face = document.getElementById('pm-face-' + key);
+      if (face) face.innerHTML = `<img src="${data}" alt="" style="width:30px;height:30px;border-radius:6px;object-fit:cover;">`;
+      const emojiInp = document.getElementById('pm-emoji-' + key);
+      if (emojiInp) emojiInp.value = '';   // image replaces the emoji for this method
+    };
+    img.onerror = () => { if (pmcData && pmcData[key]) pmcData[key].logo = reader.result; };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+
+async function saveHistoryChannel() {
+  const val = (document.getElementById('fj-history-channel')?.value || '').trim();
+  const resultEl = document.getElementById('fj-history-result');
+  try {
+    const res = await window.apiFetch('/admin/api/settings', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({history_channel: val})
+    });
+    const json = await res.json();
+    if (resultEl) {
+      resultEl.textContent = json.ok ? '✅ Saved!' : ('❌ ' + (json.error || 'Failed'));
+      resultEl.className = 'small ms-2 ' + (json.ok ? 'text-success' : 'text-danger');
+    }
+    // Sync to the Force Join tab field (the only History Channel field now)
+    const fjhc = document.getElementById('fj-history-channel');
+    if (fjhc) fjhc.value = val;
+  } catch(e) {
+    if (resultEl) { resultEl.textContent = '❌ Error'; resultEl.className = 'small ms-2 text-danger'; }
+  }
+}
+
+function validateStoreUrl(val) {
+  const warn = document.getElementById('store-url-warn');
+  if (!warn) return;
+  // Show warning if URL exists but is http:// (not https://)
+  if (val && val.trim().startsWith('http://')) {
+    warn.classList.remove('d-none');
+  } else {
+    warn.classList.add('d-none');
+  }
+}
+
+async function saveGeneral() {
+  const storeUrlInput = document.getElementById('g-store-url');
+  const bizPacksEl = document.getElementById('biz-packs');
+  const packs = bizPacksEl
+    ? (bizPacksEl.value || '').split(',').map(s => parseInt(s.trim(), 10)).filter(n => n > 0)
+    : [];
+  const body = {
+    welcome: document.getElementById('g-welcome').value,
+    maintenance: document.getElementById('g-maintenance').checked,
+    store_url: (storeUrlInput ? storeUrlInput.value : '').trim(),
+    // Business (reseller) lives here now — one Save for the whole tab.
+    business_enabled: document.getElementById('biz-enabled').checked,
+    business_min_qty: parseInt(document.getElementById('biz-min').value, 10) || 1000,
+    business_discount: parseFloat(document.getElementById('biz-disc').value) || 0,
+    business_packs: packs.length ? packs : [1000, 2000, 3000, 10000],
+  };
+  await doSave(body, 'General settings saved!');
+}
+
+async function saveBotCredentials() {
+  const token   = (document.getElementById('g-bot-token').value || '').trim();
+  const adminId = (document.getElementById('g-admin-id').value || '').trim();
+  const statusEl = document.getElementById('g-cred-status');
+  if (!token && !adminId) {
+    statusEl.style.color = '#dc3545';
+    statusEl.textContent = '⚠️ Enter at least one value.';
+    return;
+  }
+  statusEl.style.color = '#6c757d';
+  statusEl.textContent = 'Saving…';
+  try {
+    const res  = await window.apiFetch('/admin/api/settings/bot-credentials', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({bot_token: token, admin_id: adminId}),
+    });
+    const json = await res.json();
+    if (json.ok) {
+      statusEl.style.color = '#198754';
+      statusEl.textContent = '✅ Saved! Bot restarting…';
+      document.getElementById('g-bot-token').value = '';
+      // Refresh status display
+      setTimeout(async () => {
+        await loadSettings();
+        statusEl.textContent = '';
+      }, 3000);
+    } else {
+      statusEl.style.color = '#dc3545';
+      statusEl.textContent = '⚠️ ' + (json.error || 'Failed');
+    }
+  } catch(e) {
+    statusEl.style.color = '#dc3545';
+    statusEl.textContent = '⚠️ Network error: ' + e.message;
+  }
+}
+
+async function saveSupport() {
+  const body = {
+    admin_username: document.getElementById('s-admin-username').value.replace(/^@/,''),
+  };
+  await doSave(body, 'Support settings saved!');
+}
+
+// ---- bKash PGW ----
+async function savePgw() {
+  const body = {
+    bkash_pgw: {
+      enabled:    document.getElementById('pgw-enabled').checked,
+      sandbox:    document.getElementById('pgw-sandbox').checked,
+      app_key:    document.getElementById('pgw-app-key').value.trim(),
+      app_secret: document.getElementById('pgw-app-secret').value.trim(),
+      username:   document.getElementById('pgw-username').value.trim(),
+      password:   document.getElementById('pgw-password').value,
+    },
+  };
+  // The callback base URL is shared by EVERY gateway, so it is saved
+  // with the shared block — the old per-gateway field stays for the
+  // shops that already use it.
+  const base = (document.getElementById('gw-callback-base')?.value || '').trim().replace(/\/$/, '');
+  const gw = (settingsData?.payment_gateways) || {};
+  body.payment_gateways = Object.assign({}, gw, { callback_base: base });
+  await doSave(body, 'bKash PGW credentials saved!');
+}
+
+// ---- every other auto-payment gateway (nagad / rocket / binance) ----
+const GW_FIELDS = {
+  nagad: {
+    settings_key: 'nagad_pgw',
+    fields: {
+      enabled:     'nagad-enabled',
+      sandbox:     'nagad-sandbox',
+      merchant_id: 'nagad-merchant-id',
+      private_key: 'nagad-private-key',
+      public_key:  'nagad-public-key',
+    },
+  },
+  rocket: {
+    settings_key: 'rocket_pgw',
+    fields: {
+      enabled:     'rocket-enabled',
+      base_url:    'rocket-base-url',
+      merchant_id: 'rocket-merchant-id',
+      secret_key:  'rocket-secret-key',
+    },
+  },
+  binance: {
+    settings_key: 'binance_pay',
+    fields: {
+      enabled:     'binance-enabled',
+      sandbox:     'binance-sandbox',
+      api_key:     'binance-api-key',
+      secret_key:  'binance-secret-key',
+      merchant_id: 'binance-merchant-id',
+    },
+  },
+};
+
+async function saveGateway(gkey) {
+  const spec = GW_FIELDS[gkey];
+  if (!spec) return;
+  const row = {};
+  for (const [name, elId] of Object.entries(spec.fields)) {
+    const el = document.getElementById(elId);
+    if (!el) continue;
+    row[name] = (el.type === 'checkbox') ? el.checked : el.value.trim();
+  }
+  const body = {};
+  body[spec.settings_key] = row;
+  const base = (document.getElementById('gw-callback-base')?.value || '').trim().replace(/\/$/, '');
+  const gw = (settingsData?.payment_gateways) || {};
+  body.payment_gateways = Object.assign({}, gw, { callback_base: base });
+  await doSave(body, 'Gateway credentials saved!');
+}
+
+async function testGateway(gkey) {
+  const spec = GW_FIELDS[gkey];
+  const statusEl = document.getElementById(gkey + '-status');
+  const btn = document.querySelector(`[onclick="testGateway('${gkey}')"]`);
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Testing...'; }
+  try {
+    const r = await window.apiFetch('/admin/api/gateways/' + gkey + '/test', {method: 'POST'});
+    const j = await r.json();
+    if (statusEl) {
+      statusEl.className = 'small align-self-center ' + (j.ok ? 'text-success' : 'text-danger');
+      statusEl.textContent = j.ok ? ('✅ ' + (j.message || 'Connected')) : ('❌ ' + (j.error || 'Failed'));
+    }
+  } catch (e) {
+    if (statusEl) {
+      statusEl.className = 'small align-self-center text-danger';
+      statusEl.textContent = '❌ ' + e.message;
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-bolt me-1"></i>Test Connection'; }
+  }
+}
+
+async function testPgw() {
+  const btn = document.querySelector('[onclick="testPgw()"]');
+  const res = document.getElementById('pgw-test-result');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Testing...';
+  res.style.display = 'none';
+  try {
+    const r = await window.apiFetch('/admin/api/plugins/bkash-pgw/test', {method:'POST'});
+    const j = await r.json();
+    res.style.display = '';
+    if (j.ok) {
+      res.innerHTML = '<div class="alert alert-success p-2 small"><i class="fa fa-check-circle me-1"></i>Token grant successful! PGW is working. Token: <code>'+j.token.substring(0,20)+'...</code></div>';
+    } else {
+      res.innerHTML = '<div class="alert alert-danger p-2 small"><i class="fa fa-times-circle me-1"></i>Failed: '+(j.error||'Unknown')+'</div>';
+    }
+  } catch(e) {
+    res.style.display = '';
+    res.innerHTML = '<div class="alert alert-danger p-2 small">Network error: '+e.message+'</div>';
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-bolt me-1"></i>Test Connection';
+  }
+}
+
+// ---- Business (reseller) ----
+// ---- AI Agent (Novis) doorway key ----
+
+// What the customer will read on the deposit screen — live, so the owner
+// sees the exact wording change while typing the number or currency.
+// The dollar rate line explains the conversion of the local wallets.
+function pmMinPreview() {
+  const el = document.getElementById('pm-min-preview');
+  if (!el) return;
+  const amt = parseFloat(document.getElementById('pm-min-deposit').value);
+  const cur = (document.getElementById('pm-currency').value || '').trim() || 'USDT';
+  const rate = parseFloat(document.getElementById('pm-dollar-rate').value);
+  const n = isNaN(amt) ? 0 : amt;
+  let text = '🔸 Minimum deposit: ' + n.toFixed(2) + ' ' + cur;
+  if (rate > 0) {
+    text += '\n⇄ bKash/Nagad/Rocket: ' + (n * rate).toFixed(2) + ' TK' +
+            ' = $' + n.toFixed(2) + ' (rate $1 = ' + rate + ' TK)';
+  }
+  el.textContent = text;
+}
+
+// 💱 The money a method takes: BDT rows are converted by the rate, USD
+// rows credit 1:1. Kept in pmcData directly so Save always carries it.
+function pmSetCurrency(key, val) {
+  const v = String(val || '').toUpperCase() === 'BDT' ? 'BDT' : 'USD';
+  if (pmcData && pmcData[key]) pmcData[key].currency = v;
+}
+
+async function savePaymentMethods() {
+  // Money rules first — validated exactly like the Telegram panel so a
+  // blank/zero minimum can never slip in from one side only.
+  const md = parseFloat(document.getElementById('pm-min-deposit').value);
+  if (!(md > 0)) {
+    alert('Minimum Deposit must be a number greater than zero (e.g. 10).');
+    document.getElementById('pm-min-deposit').focus();
+    return;
+  }
+  const cur = document.getElementById('pm-currency').value.trim();
+  if (!cur) {
+    alert('Currency code is required (e.g. USDT, TK, BDT).');
+    document.getElementById('pm-currency').focus();
+    return;
+  }
+  const rate = parseFloat(document.getElementById('pm-dollar-rate').value);
+  if (!(rate > 0)) {
+    alert('Dollar Rate must be a number greater than zero (TK per 1 USD, e.g. 127).');
+    document.getElementById('pm-dollar-rate').focus();
+    return;
+  }
+  const updated = {};
+  for (const [key, m] of Object.entries(pmcData)) {
+    const emojiVal = (document.getElementById('pm-emoji-' + key)?.value ?? m.emoji ?? '').trim();
+    // pmcData[key].logo is kept in sync by pmPickEmoji/pmUploadLogo —
+    // an uploaded logo clears the emoji, typing an emoji clears the logo.
+    const logoVal = m.logo || '';
+    updated[key] = Object.assign({}, m, {
+      on: document.getElementById('pm-on-' + key)?.checked ?? m.on,
+      account: document.getElementById('pm-acc-' + key)?.value ?? m.account,
+      account_type: document.getElementById('pm-atype-' + key)?.value ?? m.account_type,
+      note: (document.getElementById('pm-note-' + key)?.value ?? m.note ?? '').trim(),
+      emoji: emojiVal,
+      logo: logoVal,
+      // 💱 kept current by pmSetCurrency (the dropdown writes it live)
+      currency: pmcData[key]?.currency || 'USD',
+    });
+  }
+  await doSave({
+    payment_methods_config: updated,
+    // money setup rides along so the whole tab saves in one click
+    min_deposit: md,
+    currency: cur,
+    dollar_rate: rate,
+  }, 'Payment methods saved!');
+}
+
+// ---- Force Join (Settings tab) ----
+// Same list the Telegram panel edits (fjm:*): the web screen and the
+// Telegram screen must never drift apart, so both read/write the same
+// "force_join_channels" rows.
+let fjData = [];
+let fjKind = 'channel';
+
+// Every entry is a FORCE Join now — the owner dropped "Optional Join"
+// (a customer had no reason to join an optional channel). What is still
+// a CHOICE is whether it is a channel or a group: a group gets the
+// people icon on the join button.
+function setFjKind(kind) {
+  fjKind = (kind === 'group') ? 'group' : 'channel';
+  const c = document.getElementById('fj-kind-channel');
+  const g = document.getElementById('fj-kind-group');
+  if (c) c.className = fjKind === 'channel'
+    ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline-primary';
+  if (g) g.className = fjKind === 'group'
+    ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline-primary';
+}
+
+async function loadForceJoin() {
+  try {
+    const res = await window.apiFetch('/admin/api/force-join');
+    const json = await res.json();
+    if (!json.ok) return;
+    fjData = json.data || [];
+  } catch (e) { return; }
+  const el = document.getElementById('fj-count');
+  if (el) el.textContent = fjData.length + ' channels';
+  renderForceJoin();
+}
+
+function renderForceJoin() {
+  const box = document.getElementById('fj-list');
+  if (!box) return;
+  if (!fjData.length) {
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = fjData.map((c, i) => {
+    const kind = String((c && c.kind) || 'channel').toLowerCase();
+    const isGroup = kind === 'group';
+    const raw = String((c && c.username) || '?');
+    const un = escHtml(raw);
+    // An invite link (t.me/+hash) is stored as the username — show it raw.
+    const shown = raw.startsWith('+') ? un : '@' + un;
+    const href = escHtml((c && c.url) || ('https://t.me/' + raw));
+    const label = escHtml((c && c.label) || ('Join ' + shown));
+    return `
+      <div class="d-flex align-items-center gap-2 border rounded-3 p-2 mb-2 bg-light flex-wrap">
+        <span class="badge ${isGroup ? 'bg-info' : 'bg-primary'}">${isGroup ? '👥 Group' : '📢 Channel'}</span>
+        <a href="${href}" target="_blank" rel="noopener" class="text-decoration-none fw-semibold">${shown}</a>
+        <span class="text-muted small">→ ${label}</span>
+        <div class="ms-auto d-flex gap-1">
+          <button class="btn btn-sm btn-outline-danger" title="Delete" onclick="deleteForceJoin(${i})">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+async function addForceJoin() {
+  const username = document.getElementById('fj-username').value.trim();
+  const label = (document.getElementById('fj-label')?.value || '').trim();
+  const url = (document.getElementById('fj-url')?.value || '').trim();
+  if (!username) { showToast('Channel/group username or link required', 'danger'); return; }
+  const res = await window.apiFetch('/admin/api/force-join', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({username, label, url, kind: fjKind})
+  });
+  const json = await res.json();
+  if (json.ok) {
+    document.getElementById('fj-username').value = '';
+    const l = document.getElementById('fj-label'); if (l) l.value = '';
+    const u = document.getElementById('fj-url'); if (u) u.value = '';
+    showToast('@' + json.data.username + ' added', 'success');
+    loadForceJoin();
+  } else showToast(json.error || 'Failed', 'danger');
+}
+
+async function deleteForceJoin(i) {
+  const c = fjData[i];
+  if (!c) return;
+  if (!confirm(`Delete @${c.username}?`)) return;
+  const res = await window.apiFetch('/admin/api/force-join/' + i, {method: 'DELETE'});
+  const json = await res.json();
+  if (json.ok) { showToast('Deleted', 'success'); loadForceJoin(); }
+  else showToast(json.error || 'Failed', 'danger');
+}
+
+async function clearForceJoin() {
+  if (!fjData.length) { showToast('Nothing to clear', 'danger'); return; }
+  if (!confirm(`⚠️ Delete all ${fjData.length} channels?\n\nThis cannot be undone.`)) return;
+  const res = await window.apiFetch('/admin/api/force-join/clear', {method: 'POST'});
+  const json = await res.json();
+  if (json.ok) { showToast(`${json.cleared} channels deleted`, 'success'); loadForceJoin(); }
+  else showToast(json.error || 'Failed', 'danger');
+}
+
+
+<!-- ===================== Admin Support + Database (JS) ===================== -->
+let adData = {admins: [], helpers: [], perms: {}, capabilities: []};
+
+async function loadAdmins() {
+  try {
+    const res = await window.apiFetch('/admin/api/admins');
+    const json = await res.json();
+    if (!json.ok) return;
+    adData = json;
+  } catch (e) { return; }
+  renderAdmins();
+}
+
+function renderAdmins() {
+  const box = document.getElementById('ad-list');
+  if (!box) return;
+  const perms = adData.perms || {};
+  const caps = adData.capabilities || [];
+  const owner = (adData.admins || [])[0];
+  const rows = [];
+  (adData.admins || []).forEach((uid, i) => {
+    rows.push(`<div class="border rounded-3 p-2 mb-2 d-flex align-items-center gap-2 flex-wrap">
+      <span class="badge bg-primary">${i === 0 ? '👑 Owner' : '👑 Admin'}</span>
+      <code>${escHtml(uid)}</code>
+      ${i === 0 ? '<span class="text-muted small">The owner can never be removed</span>'
+                : `<button class="btn btn-sm btn-outline-danger ms-auto" onclick="removeAdmin(${uid})">
+                     <i class="fa-solid fa-trash me-1"></i>Remove</button>`}
+    </div>`);
+  });
+  (adData.helpers || []).forEach(uid => {
+    const mine = (perms[String(uid)] || []);
+    const boxes = caps.map(c => `
+      <div class="form-check form-check-inline">
+        <input class="form-check-input" type="checkbox" id="hp-${uid}-${escHtml(c.key)}"
+               ${mine.includes(c.key) ? 'checked' : ''}>
+        <label class="form-check-label" for="hp-${uid}-${escHtml(c.key)}">${escHtml(c.label)}</label>
+      </div>`).join('');
+    rows.push(`<div class="border rounded-3 p-2 mb-2">
+      <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+        <span class="badge bg-info">🛡️ Helper</span>
+        <code>${escHtml(uid)}</code>
+        <button class="btn btn-sm btn-primary ms-auto" onclick="saveHelperPerms(${uid})">
+          <i class="fa-solid fa-floppy-disk me-1"></i>Save Permissions
+        </button>
+        <button class="btn btn-sm btn-outline-danger" onclick="removeAdmin(${uid})">
+          <i class="fa-solid fa-trash me-1"></i>Remove
+        </button>
+      </div>
+      <div>${boxes || '<span class="text-muted small">No permissions yet</span>'}</div>
+    </div>`);
+  });
+  box.innerHTML = rows.join('') ||
+    '<p class="text-muted small mb-0">No sub-admins yet — add an ID above.</p>';
+}
+
+async function addAdmin() {
+  const id = document.getElementById('ad-id').value.trim();
+  const role = document.getElementById('ad-role').value;
+  if (!id) { alert('Telegram ID required'); return; }
+  const res = await window.apiFetch('/admin/api/admins', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({id, role})
+  });
+  const json = await res.json();
+  if (json.ok) {
+    document.getElementById('ad-id').value = '';
+    alert('✅ Added!');
+    loadAdmins();
+  } else alert('Error: ' + (json.error || 'Unknown'));
+}
+
+async function removeAdmin(uid) {
+  if (!confirm('Remove ID ' + uid + '?')) return;
+  const res = await window.apiFetch('/admin/api/admins/' + uid, {method: 'DELETE'});
+  const json = await res.json();
+  if (json.ok) { alert('✅ Removed'); loadAdmins(); }
+  else alert('Error: ' + (json.error || 'Unknown'));
+}
+
+async function saveHelperPerms(uid) {
+  const wanted = [];
+  (adData.capabilities || []).forEach(c => {
+    const el = document.getElementById('hp-' + uid + '-' + c.key);
+    if (el && el.checked) wanted.push(c.key);
+  });
+  const res = await window.apiFetch('/admin/api/admins/' + uid + '/perms', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({perms: wanted})
+  });
+  const json = await res.json();
+  if (json.ok) { alert('✅ Permissions saved'); loadAdmins(); }
+  else alert('Error: ' + (json.error || 'Unknown'));
+}
+
+async function loadDbInfo() {
+  try {
+    const res = await window.apiFetch('/admin/api/db/info');
+    const json = await res.json();
+    if (!json.ok) return;
+    const d = json.data || {};
+    const kb = ((d.size || 0) / 1024).toFixed(1);
+
+    // Connection status badge
+    const badge = document.getElementById('db-connection-badge');
+    if (badge) {
+      const st = d.mysql_status || 'not_configured';
+      if (st === 'connected') {
+        badge.textContent = '🟢 MySQL Connected';
+        badge.style.background = '#198754'; badge.style.color = '#fff';
+        badge.style.display = '';
+      } else if (st === 'error') {
+        badge.textContent = '🔴 MySQL Error';
+        badge.title = d.mysql_error || '';
+        badge.style.background = '#dc3545'; badge.style.color = '#fff';
+        badge.style.display = '';
+      } else {
+        badge.textContent = '⚪ JSON Only';
+        badge.style.background = '#6c757d'; badge.style.color = '#fff';
+        badge.style.display = '';
+      }
+    }
+
+    const cell = (v, l) => `<div class="col-6 col-md-2"><div class="border rounded p-2 text-center">
+      <div class="fs-5 fw-bold">${v}</div><small class="text-muted">${l}</small></div></div>`;
+    document.getElementById('db-info').innerHTML = '<div class="row g-2">' +
+      cell(d.users, 'Users') + cell(d.orders, 'Orders') +
+      cell(d.products, 'Products') +
+      cell(d.categories, 'Categories') +
+      cell(d.deposits, 'Deposits') +
+      cell(kb + ' KB', 'File') + '</div>';
+  } catch (e) { /* keep the page usable */ }
+  loadMysqlStatus();
+  await loadBackupSettings();
+}
+
+// ---- MySQL Mirror: live status dot + Test / Sync / Restore ----
+function loadMysqlStatus() {
+  if (!document.getElementById('mysql-dot')) return;
+  window.apiFetch('/admin/api/mysql/status')
+    .then(r => r.json())
+    .then(st => {
+      const dot   = document.getElementById('mysql-dot');
+      const label = document.getElementById('mysql-dot-label');
+      const sub   = document.getElementById('mysql-status-live-sub');
+
+      if (!st.configured) {
+        if (dot)   dot.style.background   = '#6c757d'; // grey
+        if (label) { label.textContent = 'Not Configured'; label.className = 'fw-semibold text-muted small'; }
+        if (sub)   sub.style.display = 'none';
+      } else if (st.connected) {
+        if (dot)   dot.style.background   = '#198754'; // green
+        if (label) { label.textContent = 'Connected — Live'; label.className = 'fw-semibold text-success small'; }
+        if (sub) {
+          sub.textContent =
+            (st.host || 'localhost') + ':' + (st.port || 3306)
+            + '  •  DB: ' + (st.db || '—')
+            + (st.last_sync ? '  •  Last sync: ' + st.last_sync : '  •  Not synced yet');
+          sub.style.display = '';
+        }
+      } else {
+        if (dot)   dot.style.background   = '#dc3545'; // red
+        if (label) { label.textContent = 'Not Connected — Dead'; label.className = 'fw-semibold text-danger small'; }
+        if (sub) {
+          sub.textContent = st.error ? String(st.error) : 'Connection failed';
+          sub.style.display = '';
+        }
+      }
+      const el = document.getElementById('mysql-status-text');
+      if (el) el.textContent = st.last_sync ? 'Last sync: ' + st.last_sync : '';
+    })
+    .catch(() => {
+      const dot = document.getElementById('mysql-dot');
+      const label = document.getElementById('mysql-dot-label');
+      if (dot) dot.style.background = '#6c757d';
+      if (label) { label.textContent = 'Status unknown'; label.className = 'fw-semibold text-muted small'; }
+    });
+}
+
+function mysqlTest() {
+  const resultEl = document.getElementById('mysql-result');
+  resultEl.style.display = 'block';
+  resultEl.innerHTML = '<span class="text-muted small">Testing...</span>';
+  // Credentials are read automatically from cPanel environment variables
+  window.apiFetch('/admin/api/mysql/test', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: '{}'
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.ok) {
+      const tables = (data.tables || []).join(', ') || 'none yet';
+      resultEl.innerHTML = '<div class="alert alert-success py-2 px-3 mb-0 small">✅ Connection OK! Tables: ' + tables + '</div>';
+    } else {
+      resultEl.innerHTML = '<div class="alert alert-danger py-2 px-3 mb-0 small">❌ ' + (data.error || 'Connection failed') + '</div>';
+    }
+  })
+  .catch(err => {
+    resultEl.innerHTML = '<div class="alert alert-danger py-2 px-3 mb-0 small">❌ ' + err + '</div>';
+  });
+}
+
+async function loadBackupSettings() {
+  try {
+    const res = await window.apiFetch('/admin/api/backup/status');
+    const json = await res.json();
+    if (!json.ok) return;
+    const d = json.data || {};
+    const chat = document.getElementById('bk-chat');
+    if (chat) chat.value = d.chat || '';
+    const iv = document.getElementById('bk-interval');
+    if (iv) iv.value = d.interval_hours || 24;
+    const keep = document.getElementById('bk-keep');
+    if (keep) keep.value = d.keep || 7;
+    const en = document.getElementById('bk-enabled');
+    if (en) en.checked = d.enabled !== false;
+  } catch (e) { /* ignore */ }
+}
+
+async function saveBackup() {
+  const body = {
+    chat: (document.getElementById('bk-chat').value || '').trim(),
+    interval_hours: parseInt(document.getElementById('bk-interval').value, 10) || 24,
+    keep: parseInt(document.getElementById('bk-keep').value, 10) || 7,
+    enabled: document.getElementById('bk-enabled').checked
+  };
+  const res = await window.apiFetch('/admin/api/backup/settings', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(body)
+  });
+  const json = await res.json();
+  alert(json.ok ? '✅ Backup settings saved!' : 'Error: ' + (json.error || 'Unknown'));
+}
+
+async function runBackupNow() {
+  const res = await window.apiFetch('/admin/api/backup/run', {method: 'POST'});
+  const json = await res.json();
+  if (json.ok) {
+    const kb = json.size ? Math.round(json.size / 1024) : '?';
+    alert(`✅ Full backup done!\n📦 Size: ${kb} KB\n🗑 Removed: ${json.pruned || 0} old copies\n\n✅ database + secrets + config are all in the backup`);
+  } else {
+    alert('Error: ' + (json.error || 'Unknown'));
+  }
+}
+
+function dbExport() {
+  window.location.href = (window.__PANEL_PREFIX || '') + '/admin/api/db/export';
+}
+
+async function dbImport() {
+  const input = document.getElementById('db-file');
+  if (!input.files || !input.files[0]) { alert('Choose a .json backup file first'); return; }
+  if (!confirm('This .json backup will REPLACE the whole database!\n\n✅ Users, Orders, Products, Categories, Deposits, Settings — everything is replaced\n✅ The uploaded file is deleted automatically\n\nContinue?')) return;
+  const fd = new FormData();
+  fd.append('file', input.files[0]);
+  const btn = document.querySelector('[onclick="dbImport()"]');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Restoring...'; }
+  try {
+    const res = await window.apiFetch('/admin/api/db/import', {method: 'POST', body: fd});
+    const json = await res.json();
+    if (json.ok) {
+      const d = json.data || {};
+      alert('✅ ' + (json.message || 'Restore done!') + '\n\n' +
+            '👥 Users: ' + (d.users || 0) + '\n' +
+            '📦 Products: ' + (d.products || 0) + '\n' +
+            '📂 Categories: ' + (d.categories || 0) + '\n' +
+            '🧾 Orders: ' + (d.orders || 0));
+      input.value = '';
+      loadDbInfo();
+    } else {
+      alert('❌ Error: ' + (json.error || 'Unknown error'));
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-file-import me-1"></i>Import (.json)'; }
+  }
+}
+
+async function dbClearOrders() {
+  if (!confirm('Delete all Delivered/Rejected orders?\n\nThis cannot be undone!')) return;
+  const res = await window.apiFetch('/admin/api/db/clear-orders', {method: 'POST'});
+  const json = await res.json();
+  alert(json.ok ? '✅ ' + json.cleared + ' orders deleted!' : 'Error');
+  loadDbInfo();
+}
+
+async function dbClearUsers() {
+  if (!confirm('Delete every user account?\n\nBackups, referral data and orders are all lost!')) return;
+  const res = await window.apiFetch('/admin/api/db/clear-users', {method: 'POST'});
+  const json = await res.json();
+  alert(json.ok ? '✅ ' + json.cleared + ' users deleted!' : 'Error');
+  loadDbInfo();
+}
+
+async function dbFactoryReset() {
+  // Build the confirmation message — list exactly what will be wiped.
+  const msg = [
+    '⚠️ FACTORY RESET — this deletes ALL your data!',
+    '',
+    '🗑️ Everything below will be deleted:',
+    '  • 👥 All users (with their balance)',
+    '  • 📦 All products',
+    '  • 🧾 All orders',
+    '  • 💳 All deposits',
+    '  • 📢 All broadcasts',
+    '  • 📁 Admin-created Categories',
+    '',
+    '✅ What stays:',
+    '  • 🔑 VPN / ✉️ Mail / 🧿 Proxy (3 permanent categories)',
+    '  • ⚙️ All settings (payment, channels, bot token)',
+    '  • 👑 Admins and helpers',
+    '',
+    'To confirm, type RESET below:'
+  ].join('\n');
+
+  const t = prompt(msg);
+  if (t !== 'RESET') {
+    if (t !== null) alert('❌ Cancelled — that was not the right confirmation.');
+    return;
+  }
+
+  // Show loading state
+  const btn = document.querySelector('[onclick="dbFactoryReset()"]');
+  const origText = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Resetting…'; }
+
+  try {
+    const res = await window.apiFetch('/admin/api/db/factory-reset', {method: 'POST'});
+    const json = await res.json();
+    if (json.ok) {
+      const d = json.data || {};
+      const details = [
+        '✅ Factory Reset is done!',
+        '',
+        '🗑️ Deleted:',
+        '  👥 Users: ' + (d.users || 0),
+        '  📦 Products: ' + (d.products || 0),
+        '  🧾 Orders: ' + (d.orders || 0),
+        '  💳 Deposits: ' + (d.deposits || 0),
+        '  📢 Broadcasts: ' + (d.broadcasts || 0),
+        '',
+        '✅ Permanent categories (VPN/Mail/Proxy) are intact.',
+        '✅ Settings and admins are safe.',
+        '',
+        'The page will reload.'
+      ].join('\n');
+      alert(details);
+      loadDbInfo();
+      // Reload to refresh all counters on the page
+      setTimeout(() => { window.location.reload(); }, 1200);
+    } else {
+      alert('❌ Error: ' + (json.error || 'Factory Reset failed.'));
+    }
+  } catch(e) {
+    alert('❌ Network error: ' + e);
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = origText; }
+  }
+}
+
+// ---- 🔗 Button Editor (every face + name) ----
+let btnData = [];
+let faceMode = 'premium';   // the bot is Premium-only now (Simple is gone)
+// every face Telegram can draw as a Premium icon (normalised) — comes
+// from /admin/api/buttons, so the preview can mirror the bot exactly
+let btnFaces = [];
+
+async function loadButtons() {
+  try {
+    const res = await window.apiFetch('/admin/api/buttons');
+    const json = await res.json();
+    if (!json.ok) return;
+    btnData = json.data || [];
+    faceMode = 'premium';   // Simple is gone; Premium-only
+    btnFaces = json.faces || [];
+    paintPremiumAlarm(json.premium_error);
+  } catch (e) { return; }
+  paintFaceMode();
+  renderButtons();
+}
+
+function paintPremiumAlarm(err) {
+  // The bot strips the Premium icons when Telegram refuses them and the
+  // whole shop then looks "simple". The owner has to know WHY.
+  const box = document.getElementById('bt-premium-alarm');
+  if (!box) return;
+  if (!err) { box.classList.add('d-none'); return; }
+  const when = err.at ? new Date(err.at * 1000).toLocaleString() : 'a moment ago';
+  box.classList.remove('d-none');
+  box.innerHTML = `
+    <div class="d-flex align-items-start gap-2">
+      <i class="fa-solid fa-triangle-exclamation mt-1"></i>
+      <div>
+        <b>Telegram refused the Premium button icons</b> (${escHtml(when)}).
+        A button may only carry an animated picture when the account that
+        <b>owns this bot</b> has a Telegram Premium subscription (or the bot
+        owns a Fragment username). Until then the bot sends the buttons
+        plain — that is why everything still looks simple.
+        <div class="mt-1" style="font-size:.72rem;opacity:.85">
+          ${escHtml(String(err.error || '').slice(0, 200))}
+        </div>
+      </div>
+    </div>`;
+}
+
+function paintFaceMode() {
+  // Premium-only now — no switch, no note line to paint.
+}
+
+
+function renderButtons() {
+  const box = document.getElementById('buttons-list');
+  if (!box) return;
+  const q = (document.getElementById('bt-filter')?.value || '').trim().toLowerCase();
+  const rows = q
+    ? btnData.filter(b => (b.title + ' ' + b.label + ' ' + b.key).toLowerCase().includes(q))
+    : btnData;
+  const cnt = document.getElementById('bt-count');
+  if (cnt) cnt.textContent = rows.length + ' buttons';
+  if (!rows.length) {
+    box.innerHTML = '';
+    return;
+  }
+  // ---- grouped sections, so a User Menu button is never confused with
+  // an Admin Panel one. Order: deposit (customer money) first, then the
+  // customer's menu, then admin, then the shared system controls.
+  const GROUPS = [
+    {id: 'dep',   icon: '💳', name: 'Deposit & Payment buttons',
+     hint: 'What the customer taps to pay / see deposits',
+     match: k => k.startsWith('dep_')},
+    {id: 'menu',  icon: '🛒', name: 'User Menu buttons',
+     hint: 'The persistent menu every customer sees',
+     match: k => k.startsWith('m_')},
+    {id: 'admin', icon: '🛠', name: 'Admin Panel buttons',
+     hint: 'Admin home panel & management screens',
+     match: k => !k.startsWith('m_') && !k.startsWith('s_') && !k.startsWith('dep_')},
+    {id: 'sys',   icon: '⌨️', name: 'System controls',
+     hint: 'Shared controls (Back, Approve, Next…) used all over the bot',
+     match: k => k.startsWith('s_')},
+  ];
+  const rowHtml = b => `
+    <div class="border rounded-3 p-2 mb-2${b.locked ? ' border-warning-subtle bg-warning-subtle' : ''}">
+      <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+        <span class="text-muted small" style="min-width:64px">On screen</span>
+        <div class="btn-preview" id="bt-prev-${escHtml(b.key)}"></div>
+        <span class="text-muted small">${escHtml(b.title)}</span>
+        ${b.locked ? '<span class="badge bg-warning text-dark" title="This is a brand logo — it never changes">🔒 Brand logo — fixed</span>' : ''}
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="badge bg-secondary text-truncate" style="min-width:130px;max-width:180px" title="${escHtml(b.title)}">${escHtml(b.title)}</span>
+        <div class="input-group input-group-sm" style="width:150px">
+          <input type="text" class="form-control form-control-sm text-center bt-emoji-in"
+                 id="bt-emoji-${escHtml(b.key)}" value="${escHtml(b.emoji)}" title="Emoji"
+                 ${b.locked ? 'readonly' : ''}
+                 oninput="paintPreview('${escHtml(b.key)}')">
+          <button class="btn btn-outline-secondary pc-open" type="button" title="Pick emoji"
+                  ${b.locked ? 'disabled' : ''}
+                  onclick="btOpenPicker('${escJs(b.key)}')">😀</button>
+          <button class="btn btn-outline-primary" type="button"
+                  title="Premium emoji code (custom-emoji ID)"
+                  ${b.locked ? 'disabled' : ''}
+                  onclick="openCodeBox('bt', '${escJs(b.key)}')">🏷</button>
+          <label class="btn btn-outline-secondary mb-0" title="Upload a logo picture">
+            🖼<input type="file" accept="image/*" hidden
+                   onchange="btUploadLogo('${escHtml(b.key)}', this)">
+          </label>
+        </div>
+        <input type="text" class="form-control form-control-sm" style="max-width:280px"
+               id="bt-label-${escHtml(b.key)}" value="${escHtml(b.label)}" maxlength="40" title="Button name"
+               oninput="paintPreview('${escHtml(b.key)}')">
+        <span class="text-muted small flex-grow-1 text-truncate" style="min-width:120px" title="The shipped default">
+          Default: ${escHtml(b.default_emoji)} ${escHtml(b.default_label)}
+        </span>
+        <button class="btn btn-sm btn-primary ms-auto" onclick="saveButton('${escJs(b.key)}')">
+          <i class="fa-solid fa-floppy-disk me-1"></i>Save
+        </button>
+      </div>
+    </div>`;
+  box.innerHTML = GROUPS.map(g => {
+    const items = rows.filter(b => g.match(b.key));
+    if (!items.length) return '';
+    return `
+      <div class="d-flex align-items-center gap-2 mt-3 mb-2">
+        <span class="fw-semibold" style="font-size:.9rem">${g.icon} ${g.name}</span>
+        <span class="badge bg-light text-muted border" style="font-weight:400">${items.length}</span>
+        <span class="text-muted" style="font-size:11.5px">${g.hint}</span>
+      </div>
+      ${items.map(rowHtml).join('')}`;
+  }).join('');
+  rows.forEach(b => paintPreview(b.key));
+}
+
+// ---- emoji picker for the Button Editor ----
+// One shared Premium catalog picker (openEmojiPicker above) serves every
+// row: 7,095 curated Premium emojis, category by category, and it closes
+// on any click outside. The owner can still type any face by hand.
+
+// ---- upload a logo picture for a button ----------------------------
+// Telegram draws a BUTTON's own picture from a premium emoji only, so
+// the picture cannot live inside the button. It is shown with the
+// message the button belongs to (the payment screen, the referral
+// screen) — the owner still gets to use their own art.
+function btUploadLogo(key, input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      // 128px is plenty for a logo and keeps database.json small
+      const S = 128;
+      const c = document.createElement('canvas');
+      const scale = Math.min(1, S / Math.max(img.width, img.height));
+      c.width = Math.max(1, Math.round(img.width * scale));
+      c.height = Math.max(1, Math.round(img.height * scale));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      let data;
+      try { data = c.toDataURL('image/png'); }
+      catch (e) { data = reader.result; }
+      const row = (btnData || []).find(b => b.key === key);
+      if (row) row.logo = data;
+      paintPreview(key);
+      saveButton(key);
+    };
+    img.onerror = () => {
+      const row = (btnData || []).find(b => b.key === key);
+      if (row) row.logo = reader.result;
+      paintPreview(key);
+      saveButton(key);
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ---- Premium CODE box: paste a custom-emoji id and SEE what it draws ----
+// The owner gets ids from a Premium pack (or a friend). Asking Telegram
+// itself shows the picture right away, so a dead id never reaches the
+// customer's screen as a dot.
+let _codeTarget = null;   // {kind: 'pm' | 'bt', key: '...'}
+function openCodeBox(kind, key) {
+  let box = document.getElementById('code-box');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'code-box';
+    box.className = 'code-box';
+    document.body.appendChild(box);
+  }
+  _codeTarget = {kind: kind, key: key};
+  const row = (btnData || []).find(b => b.key === key) || {};
+  const current = kind === 'pm'
+    ? ((document.getElementById('pm-emoji-' + key) || {}).value || '')
+    : (row.icon || '');
+  box.innerHTML = `
+    <div class="cb-title mb-1">🏷 Premium emoji code</div>
+    <div class="cb-hint text-muted mb-2">
+      Telegram custom-emoji ID (15–25 digits). The button will draw
+      THIS picture instead of the default one.
+    </div>
+    <input type="text" class="form-control form-control-sm" id="code-input"
+           placeholder="6030664675253820292" value="${escHtml(current)}">
+    <div id="code-preview" class="d-flex align-items-center gap-2 mt-2"
+         style="min-height:36px"></div>
+    <hr class="my-2">
+    <div class="cb-title mb-1">🎯 Find the ID of an emoji</div>
+    <div class="cb-hint text-muted mb-1">Paste an emoji → get the ID → press “Use it”</div>
+    <div class="d-flex gap-2 align-items-center mb-1">
+      <input type="text" class="form-control form-control-sm" id="cb-emoji-input"
+             placeholder="paste emoji..." style="max-width:90px;font-size:1.3rem;text-align:center;"
+             oninput="cbFindEmojiId(this.value)">
+      <div id="cb-emoji-result" class="small text-muted flex-grow-1">—</div>
+    </div>
+    <button class="btn btn-sm btn-outline-success w-100 mb-2" id="cb-use-found" style="display:none;"
+            onclick="cbUseFoundId()">
+      <i class="fa-solid fa-arrow-up me-1"></i>Use this ID
+    </button>
+    <div class="d-flex gap-2 mt-1">
+      <button class="btn btn-sm btn-primary" onclick="applyCode()">
+        <i class="fa-solid fa-check me-1"></i>Use it</button>
+      <button class="btn btn-sm btn-outline-danger" onclick="clearCode()">
+        <i class="fa-solid fa-trash me-1"></i>Clear</button>
+      <button class="btn btn-sm btn-outline-secondary ms-auto"
+              onclick="closeCodeBox()">Close</button>
+    </div>`;
+  const inp = document.getElementById('code-input');
+  if (inp) {
+    inp.oninput = () => previewCode(inp.value.trim());
+    previewCode(current);
+  }
+  const anchor = document.getElementById(
+    (kind === 'pm' ? 'pm-emoji-' : 'bt-emoji-') + key);
+  if (anchor) {
+    const r = anchor.getBoundingClientRect();
+    box.style.display = 'block';
+    box.style.top = (r.bottom + window.scrollY + 4) + 'px';
+    box.style.left = Math.max(8, r.left) + 'px';
+  }
+}
+function closeCodeBox() {
+  const box = document.getElementById('code-box');
+  if (box) box.style.display = 'none';
+  _codeTarget = null;
+}
+
+let _cbFoundId = '';
+async function cbFindEmojiId(val) {
+  const input = (val || '').trim();
+  const resEl = document.getElementById('cb-emoji-result');
+  const useBtn = document.getElementById('cb-use-found');
+  if (!resEl) return;
+  _cbFoundId = '';
+  if (useBtn) useBtn.style.display = 'none';
+  if (!input) { resEl.textContent = '—'; resEl.className = 'small text-muted'; return; }
+  // Already an ID?
+  if (/^\d{15,25}$/.test(input)) {
+    _cbFoundId = input;
+    resEl.innerHTML = `✅ ID: <code>${input}</code>`;
+    resEl.className = 'small text-success';
+    if (useBtn) useBtn.style.display = '';
+    return;
+  }
+  resEl.textContent = 'Searching...';
+  resEl.className = 'small text-muted';
+  try {
+    const r = await window.apiFetch('/admin/api/emoji/preview', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({emoji: input})
+    });
+    const j = await r.json();
+    if (j.ok && j.id) {
+      _cbFoundId = j.id;
+      resEl.innerHTML = `✅ ID: <code>${j.id}</code>`;
+      resEl.className = 'small text-success';
+      if (useBtn) useBtn.style.display = '';
+    } else {
+      resEl.textContent = 'Not found — try a premium/animated emoji';
+      resEl.className = 'small text-muted';
+    }
+  } catch(e) {
+    resEl.textContent = 'Error';
+    resEl.className = 'small text-danger';
+  }
+}
+
+function cbUseFoundId() {
+  if (!_cbFoundId) return;
+  const inp = document.getElementById('code-input');
+  if (inp) {
+    inp.value = _cbFoundId;
+    previewCode(_cbFoundId);
+  }
+  // Clear the emoji finder
+  const emojiInp = document.getElementById('cb-emoji-input');
+  if (emojiInp) emojiInp.value = '';
+  const resEl = document.getElementById('cb-emoji-result');
+  if (resEl) { resEl.textContent = '—'; resEl.className = 'small text-muted'; }
+  const useBtn = document.getElementById('cb-use-found');
+  if (useBtn) useBtn.style.display = 'none';
+  _cbFoundId = '';
+}
+async function previewCode(id) {
+  const out = document.getElementById('code-preview');
+  if (!out) return;
+  if (!id) {
+    out.innerHTML = '<span class="text-muted small">No code yet</span>';
+    return;
+  }
+  if (!/^\d{15,25}$/.test(id)) {
+    out.innerHTML = '<span class="text-danger small">A code is 15\u201325 digits</span>';
+    return;
+  }
+  out.innerHTML = '<span class="text-muted small">Checking\u2026</span>';
+  try {
+    const res = await window.apiFetch('/admin/api/emoji/preview', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ids: [id]})});
+    const json = await res.json();
+    const em = json.ok ? ((json.data || {})[id] || '') : '';
+    if (em) {
+      out.innerHTML = `<span style="font-size:30px;line-height:1">${escHtml(em)}</span>`
+        + '<span class="text-success small">Alive \u2705 \u2014 this is what it draws</span>';
+    } else {
+      out.innerHTML = '<span class="text-danger small">\u274C Dead code \u2014 '
+        + 'Telegram does not know this one</span>';
+    }
+  } catch (e) {
+    out.innerHTML = '<span class="text-danger small">Could not check it</span>';
+  }
+}
+function applyCode() {
+  if (!_codeTarget) return;
+  const id = (document.getElementById('code-input') || {}).value || '';
+  const code = id.trim();
+  if (!/^\d{15,25}$/.test(code)) {
+    showToast('A code is 15\u201325 digits', 'danger');
+    return;
+  }
+  const kind = _codeTarget.kind, key = _codeTarget.key;
+  if (kind === 'pm') {
+    const inp = document.getElementById('pm-emoji-' + key);
+    if (inp) { inp.value = code; pmPickEmoji(key, code); }
+  } else {
+    const row = (btnData || []).find(b => b.key === key);
+    if (row) row.icon = code;
+    paintPreview(key);
+    saveButton(key);
+  }
+  closeCodeBox();
+  showToast('\u2705 Premium code applied', 'success');
+}
+function clearCode() {
+  if (!_codeTarget) return;
+  const kind = _codeTarget.kind, key = _codeTarget.key;
+  if (kind === 'pm') {
+    const inp = document.getElementById('pm-emoji-' + key);
+    if (inp) { inp.value = ''; pmPickEmoji(key, ''); }
+  } else {
+    const row = (btnData || []).find(b => b.key === key);
+    if (row) row.icon = '';
+    paintPreview(key);
+    saveButton(key);
+  }
+  closeCodeBox();
+  showToast('\u2705 Premium code cleared', 'success');
+}
+
+// ---- what a Premium code REALLY draws (asked from Telegram) --------
+const _emojiCache = {};          // custom-emoji id -> the emoji it draws
+async function fetchEmojiChar(id) {
+  if (!id) return '';
+  if (_emojiCache[id]) return _emojiCache[id];
+  try {
+    const res = await window.apiFetch('/admin/api/emoji/preview', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ids: [id]})});
+    const json = await res.json();
+    const em = (json.ok ? (json.data || {})[id] : '') || '';
+    if (em) _emojiCache[id] = em;
+    return em;
+  } catch (e) { return ''; }
+}
+
+// ---- the two helpers that mirror the bot's own face rules ----
+function normFace(s) { return (s || '').replace(/\uFE0F/g, '').trim(); }
+
+// Same leading-face rule as keyboards.py: only a real emoji run is
+// lifted off the front; digits stay unless they are a keycap (1️⃣).
+const BT_LEAD =
+  /^(?:(?:[\u{1F000}-\u{1FAFF}\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF\u25B6\u25C0\u25FB-\u25FE}\uFE0F\u200D\u20E3\u00AE\u00A9]|[\d*#]\uFE0F?\u20E3)+\s*)+/u;
+
+function stripLead(s) { return String(s || '').replace(BT_LEAD, ''); }
+
+// Render one row's preview exactly the way the bot decides it:
+//   Premium -> the face rides as an icon and leaves the label
+//   Simple  -> the face stays in the label, no icon
+function paintPreview(key) {
+  const box = document.getElementById('bt-prev-' + key);
+  if (!box) return;
+  const row = btnData.find(b => b.key === key) || {};
+  const em = (document.getElementById('bt-emoji-' + key)?.value || '').trim();
+  const lb = (document.getElementById('bt-label-' + key)?.value || '').trim();
+  // A Premium custom-emoji id in the Emoji box is a PICTURE, never label
+  // text — dropping it here keeps the raw number off the preview.
+  const emIsId = isEmoId(em);
+  let text = ((emIsId ? '' : em) + ' ' + lb).trim();
+  let icon = '';
+  if (row.logo) {
+    // the owner's own picture — shown with the message the button
+    // belongs to (a Telegram button itself only draws a premium emoji)
+    box.className = 'btn-preview';
+    box.innerHTML = `<img src="${row.logo}" alt="" style="width:26px;height:26px;border-radius:6px;object-fit:cover;">`
+                  + `<span class="bp-txt">${escHtml(text || '…')}</span>`;
+    return;
+  }
+  if (row.icon) {
+    // the owner's OWN Premium picture wins over the face's default
+    icon = _emojiCache[row.icon] || (emIsId ? em : '\U0001F3F7');
+    if (!_emojiCache[row.icon] && !emIsId) {
+      // ask Telegram once what it draws, then repaint with the real one
+      fetchEmojiChar(row.icon).then(emC => {
+        if (emC) { _emojiCache[row.icon] = emC; paintPreview(key); }
+      });
+    }
+  } else if (emIsId) {
+    // The owner pasted a Premium id straight into the Emoji box — draw it
+    // as the icon, never as text, always.
+    icon = em;
+  } else if (faceMode === 'premium' && em) {
+    const rest = stripLead(text);
+    const face = normFace(em);
+    // Premium mode: use ANY emoji as an icon — not just known ones.
+    // A custom emoji pasted by the owner should also get the premium look.
+    const hasEmoji = /\p{Emoji_Presentation}|\p{Emoji}\uFE0F/u.test(em)
+                     || btnFaces.includes(face);
+    if (hasEmoji && rest.trim() && !normFace(rest).includes(face)) {
+      icon = em;
+      text = rest;
+    }
+  }
+  box.className = 'btn-preview' + (icon ? ' bp-premium' : '') +
+                  (text.trim() ? '' : ' bp-empty');
+  box.innerHTML = (icon ? `<span class="bp-ico">${escHtml(icon)}</span>` : '') +
+                  `<span class="bp-txt">${escHtml(text || '…')}</span>`;
+}
+
+async function saveButton(key) {
+  const emojiEl = document.getElementById('bt-emoji-' + key);
+  const labelEl = document.getElementById('bt-label-' + key);
+  if (!emojiEl || !labelEl) return;
+  const emoji = emojiEl.value.trim();
+  const label = labelEl.value.trim();
+  const row = (btnData || []).find(b => b.key === key) || {};
+  const icon = row.icon || '';
+  const logo = row.logo || '';
+  const res = await window.apiFetch('/admin/api/buttons', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({buttons: {[key]: {emoji, label, icon, logo}}})
+  });
+  const json = await res.json();
+  if (json.ok) {
+    // Update local cache so preview reflects immediately
+    const r2 = btnData.find(b => b.key === key);
+    if (r2) { r2.emoji = emoji; r2.label = label; r2.icon = icon; r2.logo = logo; }
+    paintPreview(key);
+    showToast('✅ Saved! The bot reads the panel within a minute '
+      + 'and shows it from the next message.', 'success');
+  } else {
+    showToast('Error: ' + (json.error || 'Unknown'), 'danger');
+  }
+}
+
+async function nextEmojiAll(btn) {
+  if (!confirm('Give EVERY button a fresh Premium emoji (category-wise)?\n\n'
+             + '• Every button in the shop gets a new emoji — the menu, '
+             + 'the admin panel, the system controls AND the emoji in '
+             + 'the bot\'s messages.\n'
+             + '• The four brand logos (bKash / Nagad / Rocket / Binance Pay) '
+             + 'stay exactly as they are.\n'
+             + '• Press “Reset All” later to go back to the shipped default.')) return;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Applying…'; }
+  try {
+    const res = await window.apiFetch('/admin/api/buttons/next-emoji', {method: 'POST'});
+    const json = await res.json();
+    if (json.ok) {
+      await loadButtons();
+      showToast('✨ ' + json.changed + ' emoji now carry a fresh Premium picture'
+                + (json.skipped ? ' (' + json.skipped + ' could not be set).' : '.'),
+                'success');
+    } else {
+      showToast('Error: ' + (json.error || 'Unknown'), 'danger');
+    }
+  } catch (e) {
+    showToast('Error: ' + e, 'danger');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-shuffle me-1"></i>Next Emoji';
+    }
+  }
+}
+
+async function resetButtons() {
+  if (!confirm('Reset every button face and name to the default?')) return;
+  const res = await window.apiFetch('/admin/api/buttons/reset', {method: 'POST'});
+  const json = await res.json();
+  if (json.ok) { alert('♻️ Every button is back to the default.'); loadButtons(); }
+  else alert('Error: ' + (json.error || 'Unknown'));
+}
+
+async function doSave(body, successMsg) {
+  const res = await window.apiFetch('/admin/api/settings', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(body)
+  });
+  const json = await res.json();
+  if (json.ok) {
+    // Keep the page state in step with what is actually saved, so re-renders
+    // (tabs, secret state, method list) always show the saved values and
+    // nothing "disappears" between save and refresh.
+    Object.assign(settingsData, body);
+    if (body.payment_methods_config) {
+      pmcData = body.payment_methods_config;
+      // Re-render so the face (emoji/logo) shown in the list matches what
+      // was just saved — without this the old face stayed on screen even
+      // though the database had the new value.
+      renderPaymentMethods(pmcData);
+    }
+    showToast(successMsg, 'success');
+  }
+  else showToast('Error: ' + (json.error || 'Unknown'), 'danger');
+}
+
+function showToast(msg, type='success') {
+  const t = document.createElement('div');
+  t.className = `alert alert-${type} position-fixed bottom-0 end-0 m-3`;
+  t.style.zIndex = '9999';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+
+window.onReady(() => {
+  apSetMethod('sms');
+  const hash = window.location.hash.replace('#','');
+  const valid = ['general','payment','support','forcejoin','admins',
+                 'database','buttons','sms','ai','owner'];
+  const active = valid.includes(hash) ? hash : 'general';
+  // The sub-menu lives in the sidebar (base.html) and its anchors no longer
+  // carry href (the status bar used to show the destination). Find the right
+  // one by looking for the matching name inside its onclick attribute.
+  let tab = null;
+  document.querySelectorAll('#settingsTabs .nav-link').forEach(a => {
+    const oc = a.getAttribute('onclick') || '';
+    if (oc.indexOf("'" + active + "'") !== -1) tab = a;
+  });
+  // switchTab() is what runs the per-tab loader (buttons -> loadButtons,
+  // admins -> loadAdmins, database -> loadDbInfo). Switching the classes
+  // by hand left a DEEP LINK (/admin/settings#buttons) showing
+  // "Loading..." forever and the Simple/Premium toggle unstyled.
+  if (tab) switchTab(tab, active);
+  else switchTab(document.querySelector('#settingsTabs .nav-link'), 'general');
+  loadSettings();
+  loadForceJoin();
+  setFjKind('channel');
+  // sms-webhook-url is now auto-populated in loadSettings()
+});
+
+// The copy button was removed (the owner): the URL is on screen and the
+// phone app needs it typed in by hand anyway — a copy button only added
+// one more click for no gain.
+
+async function saveSmsUrl() {
+  const el = document.getElementById('sms-webhook-url');
+  await doSave({sms_webhook_url: (el.value || '').trim()},
+               'Your Payment SMS URL saved!');
+}
+
+// ---- Auto Payment API Key (HMAC-SHA256) ----
+// The box always shows the secret actually in force, so the owner can copy it
+// straight into the phone app without guessing which value the server uses.
+function renderSmsSecretState(value, envSet) {
+  const el    = document.getElementById('sms-secret');
+  const badge = document.getElementById('sms-secret-badge');
+  const warn  = document.getElementById('sms-secret-warn');
+  const note  = document.getElementById('sms-secret-note');
+  if (!el || !badge || !warn || !note) return;
+
+  const val = String(value || '');
+  if (document.activeElement !== el) el.value = val;
+
+  const on = val.length > 0;
+  badge.textContent = on ? 'ON' : 'OFF';
+  badge.className   = 'badge ' + (on ? 'bg-success' : 'bg-secondary');
+  warn.classList.toggle('d-none', !on);
+
+  if (on) {
+    note.innerHTML = 'The server is using this secret. Put the <strong>same</strong> one in the phone app '
+                    + '(New Project &rarr; <strong>Reader Key</strong>).';
+  } else if (envSet) {
+    note.innerHTML = '⚠️ The box is empty but cPanel env <code>SMS_WEBHOOK_SECRET</code> is set — '
+                  + 'that one is in force. Anything you type here replaces it.';
+  } else {
+    note.innerHTML = 'Security is <strong>OFF</strong> — anyone could send fake SMS. '
+                  + 'Press Generate and Save to turn it back on.';
+  }
+}
+
+async function generateSmsSecret() {
+  let json;
+  try {
+    const res = await window.apiFetch('/admin/api/sms-secret/generate', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: '{}'
+    });
+    json = await res.json();
+  } catch (e) {
+    showToast('Generate failed: ' + e.message, 'danger');
+    return;
+  }
+  if (!json.ok || !json.secret) { showToast('Generate failed', 'danger'); return; }
+
+  const el = document.getElementById('sms-secret');
+  el.value = json.secret;
+  el.focus();
+  el.setSelectionRange(0, el.value.length);
+  // Deliberately NOT saved — a stray click must never rotate a live secret
+  // out from under a running phone. Save is a separate, explicit click.
+  showToast('New secret created — copy it into the phone app, then press Save', 'warning');
+}
+
+async function copySmsSecret() {
+  const el = document.getElementById('sms-secret');
+  const val = (el.value || '').trim();
+  if (!val) { showToast('Press Generate or type your own secret first', 'danger'); return; }
+  try {
+    await navigator.clipboard.writeText(val);
+    showToast('Copied — paste it into the Auto Payment app as "Reader Key"', 'success');
+  } catch (e) {
+    el.focus();
+    el.select();
+    showToast('Copy failed — the box is selected, press Ctrl+C', 'danger');
+  }
+}
+
+async function saveSmsSecret() {
+  const el    = document.getElementById('sms-secret');
+  const value = (el.value || '').trim();
+  await doSave(
+    { sms_webhook_secret: value },
+    value ? 'Saved! Put this secret in the phone app.'
+          : 'Secret turned off — turn the HMAC toggle off in the phone app too.'
+  );
+  renderSmsSecretState(value, settingsData.sms_webhook_secret_env);
+}
+
+async function clearSmsSecret() {
+  if (!confirm(
+    'Turn the secret off?\n\n' +
+    'Security will be off — anyone could send fake SMS.\n\n' +
+    'Also turn off "Sign with HMAC-SHA-256" in the phone app, ' +
+    'or every SMS will fail with 403 invalid signature.'
+  )) return;
+  document.getElementById('sms-secret').value = '';
+  await saveSmsSecret();
+}
+
+// ---- bKash SMS Parse Test (client-side, mirrors Python logic) ----
+function testSmsParse() {
+  const body = document.getElementById('sms-test-input').value.trim();
+  const result = document.getElementById('sms-test-result');
+  if (!body) { result.style.display='none'; return; }
+
+  // Amount regex: TK 500.00 / Tk 200 / tk 1,500.50
+  const amountM = body.match(/[Tt][Kk]\.?\s*([\d,]+(?:\.\d{1,2})?)/);
+  // TxID regex
+  const txidM = body.match(/(?:TrxID|Ref|Reference|Transaction\s*ID)[:\s.]*([A-Z0-9]{6,20})/i);
+  // payer
+  const payerM = body.match(/(?:from|received from)\s*(01\d{9})/i);
+
+  if (!amountM || !txidM) {
+    result.innerHTML = '<div class="alert alert-warning p-2 small">❌ TxID or amount not found — this is not a bKash SMS.</div>';
+    result.style.display = '';
+    return;
+  }
+
+  const amount = parseFloat(amountM[1].replace(/,/g,''));
+  const txid   = txidM[1].toUpperCase();
+  const payer  = payerM ? payerM[1] : '—';
+
+  result.innerHTML = `
+    <div class="alert alert-success p-2 small">
+      ✅ <strong>Parsed!</strong><br>
+      🧾 TxID: <code>${txid}</code><br>
+      💰 Amount: <strong>${amount} TK</strong><br>
+      📱 Payer: ${payer}
+    </div>`;
+  result.style.display = '';
+}
+
+async function findEmojiCode(val) {
+  const input = (val || '').trim();
+  const resEl = document.getElementById('e2c-result');
+  const copyBtn = document.getElementById('e2c-copy');
+  if (!input) { resEl.textContent = '—'; resEl.className = 'small text-muted'; copyBtn.style.display = 'none'; _e2cLastId = ''; return; }
+  if (/^\d{15,25}$/.test(input)) {
+    _e2cLastId = input; resEl.innerHTML = `✅ ID: <code>${input}</code>`; resEl.className = 'small text-success'; copyBtn.style.display = ''; return;
+  }
+  resEl.textContent = 'Searching...'; resEl.className = 'small text-muted';
+  try {
+    const r = await window.apiFetch('/admin/api/emoji/preview', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({emoji: input})});
+    const j = await r.json();
+    if (j.ok && j.id) {
+      _e2cLastId = j.id; resEl.innerHTML = `✅ ID: <code>${j.id}</code>`; resEl.className = 'small text-success'; copyBtn.style.display = '';
+    } else {
+      resEl.textContent = 'No premium ID found for this emoji'; resEl.className = 'small text-muted'; copyBtn.style.display = 'none';
+    }
+  } catch(e) { resEl.textContent = 'Error'; resEl.className = 'small text-danger'; }
+}
+function copyE2cCode() {
+  if (!_e2cLastId) return;
+  navigator.clipboard.writeText(_e2cLastId).then(() => {
+    const b = document.getElementById('e2c-copy');
+    if (b) { b.textContent = '✅ Copied!'; setTimeout(()=>{ b.innerHTML='<i class="fa-solid fa-copy me-1"></i>Copy ID'; }, 1500); }
+  });
+}
+</script>
+{% endblock %}

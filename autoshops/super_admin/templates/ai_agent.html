@@ -1,0 +1,994 @@
+{% extends "super_base.html" %}
+{% block title %}AI Agent — Auto Store Admin{% endblock %}
+{% block page_title %}AI Agent Plugin{% endblock %}
+
+{% block extra_css %}
+{{ super() }}
+<style>
+  /* ==========================================================
+     AI AGENT PAGE — rebuilt from scratch.
+     One card, one flow:  status → models → add model → fallback.
+     The old page had two competing "Provider/Model/Key" forms
+     and two read-only info cards; both are gone.
+     ========================================================== */
+  .ai-card { border: 1px solid #e2e8f0 !important; }
+  .ai-accent { color: #793ef1; }
+
+  .ai-head-icon {
+    width: 52px; height: 52px; border-radius: 14px; background: #793ef122;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem; color: #793ef1; flex-shrink: 0;
+  }
+
+  /* ---- live status strip ---- */
+  .ai-status {
+    border-radius: 16px; padding: 14px 16px;
+    background: #f8f5ff; border: 1px solid #e9dfff;
+  }
+  .ai-status.off { background: #fff6f6; border-color: #ffdcdc; }
+  .ai-status.warn { background: #fffaf0; border-color: #ffe3b3; }
+  .ai-dot {
+    width: 11px; height: 11px; border-radius: 50%; background: #10b981;
+    box-shadow: 0 0 0 4px rgba(16,185,129,.16); flex-shrink: 0; margin-top: 6px;
+  }
+  .ai-dot.off { background: #ef4444; box-shadow: 0 0 0 4px rgba(239,68,68,.16); }
+  .ai-dot.warn { background: #f59e0b; box-shadow: 0 0 0 4px rgba(245,158,11,.18); }
+
+  /* ---- model rows ---- */
+  .ai-row {
+    display: flex; align-items: center; gap: 12px;
+    border: 1px solid #eceaf5; border-radius: 14px;
+    padding: 11px 14px; margin-bottom: 10px; background: #fff;
+    transition: border-color .15s, background .15s;
+  }
+  .ai-row.on {
+    border-color: #793ef1; background: #f8f5ff;
+    box-shadow: 0 0 0 3px rgba(121,62,241,.08);
+  }
+  .ai-row.fallback { border-style: dashed; }
+  .ai-row .grow { flex: 1 1 auto; min-width: 0; }
+  .ai-tick { width: 20px; flex-shrink: 0; color: #793ef1; font-size: 1.05rem; }
+
+  /* ---- quick pick chips ---- */
+  .ai-quick {
+    border: 1px dashed #d9c8ff; background: #fff; color: #5b21b6;
+    border-radius: 999px; padding: 6px 14px; font-size: .8rem; font-weight: 600;
+    cursor: pointer; transition: all .15s;
+  }
+  .ai-quick:hover { background: #f6f2ff; border-color: #793ef1; color: #4c1d95; }
+
+  /* ---- empty state ---- */
+  .ai-empty {
+    border: 1px dashed #d9c8ff; background: #fbf9ff; border-radius: 16px;
+    padding: 26px 18px; text-align: center; color: #5b21b6; margin-bottom: 10px;
+  }
+  .ai-empty i { font-size: 1.6rem; display: block; margin-bottom: 8px; color: #a78bfa; }
+
+  /* ---- the add / edit form ---- */
+  .ai-form {
+    border: 1px solid #e9dfff; background: #fcfbff; border-radius: 16px; padding: 18px;
+  }
+
+  /* ---- fallback (details) box ---- */
+  .ai-summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ai-summary::-webkit-details-marker { display: none; }
+  .ai-summary::after { content: '\25BE'; color: #793ef1; font-size: .8rem; margin-left: 2px; }
+  details[open] > .ai-summary::after { content: '\25B4'; }
+  .ai-summary:hover { color: #5b21b6; }
+
+  .ai-code { font-size: .72rem; word-break: break-all; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-xl-9">
+
+    <div class="card border-0 shadow-sm ai-card">
+      <div class="card-body p-4">
+
+        <!-- ============ HEADER ============ -->
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+          <div class="ai-head-icon"><i class="fa-solid fa-robot"></i></div>
+          <div style="flex:1 1 240px; min-width:0;">
+            <h5 class="mb-0">AI Agent</h5>
+            <small class="text-muted">Add a model and switch to it — the bot answers every question in the language you pick.</small>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            <span class="small fw-semibold" id="master-label">AI is off</span>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="ai-enabled" onchange="toggleMaster(this.checked)">
+            </div>
+          </div>
+        </div>
+
+        <!-- ============ LIVE STATUS & VOICE / FAILOVER ============ -->
+        <div class="ai-status mt-4" id="ai-status">
+          <div class="d-flex align-items-start gap-3 flex-wrap">
+            <span class="ai-dot" id="st-dot"></span>
+            <div class="grow">
+              <div class="small text-muted">Running in the chat right now</div>
+              <div class="fw-bold" id="st-name">Loading…</div>
+              <div class="small text-muted font-monospace ai-code" id="st-meta">—</div>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+              <span class="badge rounded-pill" id="st-key">—</span>
+              <button class="btn btn-sm btn-outline-secondary" id="btn-test-now" type="button" onclick="testNow()">
+                <i class="fa-solid fa-bolt me-1"></i>Test
+              </button>
+            </div>
+          </div>
+          <div class="small mt-2 d-none" id="st-msg"></div>
+
+          <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap mt-3 pt-2 border-top" style="border-color:#e9dfff !important;">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <label class="small fw-semibold mb-0" for="ai-voice-preset"><i class="fa-solid fa-music me-1 ai-accent"></i>Sweet Voice</label>
+              <select class="form-select form-select-sm" id="ai-voice-preset" style="width:auto;" onchange="saveGlobalVoice(this.value)">
+                <option value="Aoede">Aoede · Sweet &amp; Warm</option>
+                <option value="Kore">Kore · Clear &amp; Calm</option>
+                <option value="Zephyr">Zephyr · Bright &amp; Friendly</option>
+                <option value="Puck">Puck · Lively</option>
+                <option value="Leda">Leda · Soft &amp; Gentle</option>
+              </select>
+              <button class="btn btn-sm btn-outline-primary" type="button" onclick="testSweetVoice()" title="Preview sweet voice">
+                <i class="fa-solid fa-volume-high me-1"></i>Preview
+              </button>
+            </div>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="ai-auto-failover" checked onchange="toggleAutoFailover(this.checked)">
+              <label class="form-check-label small fw-semibold" for="ai-auto-failover">Auto-failover to next free AI</label>
+            </div>
+          </div>
+        </div>
+
+        <div id="test-box" class="mt-3 d-none">
+          <div class="fw-semibold small mb-1">Test reply</div>
+          <pre id="test-out" class="bg-light border rounded p-3 mb-0" style="font-size:.85rem;white-space:pre-wrap;"></pre>
+        </div>
+
+        <hr class="my-4">
+
+        <!-- ============ MODELS ============ -->
+        <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+          <h6 class="mb-0"><i class="fa-solid fa-layer-group me-1 ai-accent"></i>Free &amp; Connected AI Assistants</h6>
+          <button class="btn btn-sm btn-primary" type="button" onclick="openForm()">
+            <i class="fa-solid fa-plus me-1"></i>Add a model
+          </button>
+        </div>
+        <p class="small text-muted mb-3 mt-1">
+          Add multiple free providers — if one hits a limit or fails, Auto-Failover automatically switches to the next ready assistant.
+        </p>
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button class="ai-quick" type="button" onclick="openForm('gemini','gemini-4-hydrogen','Gemini 4 Hydrogen (Free)')">⚡ Gemini 4 Hydrogen (Free)</button>
+          <button class="ai-quick" type="button" onclick="openForm('gemini','gemini-3.1-flash-lite','Gemini 3.1 Flash Lite')">⚡ Gemini 3.1 Flash Lite</button>
+          <button class="ai-quick" type="button" onclick="openForm('opencode','deepseek-v4.1-flash-free','OpenCode DeepSeek (Free)')">⚡ OpenCode Zen (Free · oc_sk_)</button>
+          <button class="ai-quick" type="button" onclick="openForm('groq','llama-3.3-70b-versatile','Groq Llama 3.3 70B')">⚡ Groq Llama 3.3 (Free)</button>
+          <button class="ai-quick" type="button" onclick="openForm('openrouter','meta-llama/llama-3.3-70b-instruct:free','OpenRouter Free Llama')">⚡ OpenRouter (:free)</button>
+          <button class="ai-quick" type="button" onclick="openForm('cerebras','llama-3.3-70b','Cerebras Llama 3.3')">⚡ Cerebras (Free)</button>
+          <button class="ai-quick" type="button" onclick="openForm('mistral','mistral-small-latest','Mistral Small')">⚡ Mistral (Free)</button>
+          <button class="ai-quick" type="button" onclick="openForm('custom','','')">⚡ Custom / Other API</button>
+        </div>
+
+        <div id="model-empty" class="ai-empty d-none">
+          <i class="fa-solid fa-robot"></i>
+          <div class="fw-semibold mb-1">No model added yet</div>
+          <div class="small text-muted">Press a free provider preset above, paste your API key and save.</div>
+        </div>
+
+        <div id="model-list"></div>
+
+        <!-- ============ ADD / EDIT FORM ============ -->
+        <div class="ai-form mt-3 d-none" id="model-form">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <h6 class="mb-0" id="form-title"><i class="fa-solid fa-plus me-1 ai-accent"></i>Add a model</h6>
+            <button class="btn btn-sm btn-outline-secondary" type="button" onclick="closeForm()">Close</button>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold mb-1">Name (your own)</label>
+              <input type="text" class="form-control" id="f-label" placeholder="e.g. Free Gemini Backup">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold mb-1">Provider</label>
+              <select class="form-select" id="f-provider" onchange="providerChanged()">
+                <option value="gemini">Google Gemini (Free AI Studio Tier)</option>
+                <option value="opencode">OpenCode Zen (Free Models · oc_sk_…)</option>
+                <option value="opencode_go">OpenCode Go (oc_sk_…)</option>
+                <option value="groq">Groq (Free Ultra-Fast Tier)</option>
+                <option value="openrouter">OpenRouter (Free :free Models)</option>
+                <option value="cerebras">Cerebras (Free Fast Tier)</option>
+                <option value="mistral">Mistral AI (Free Tier)</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="openai">OpenAI</option>
+                <option value="custom">Custom (OpenAI-compatible)</option>
+              </select>
+              <div class="form-text" id="f-provider-note"></div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold mb-1">Model ID</label>
+              <div class="input-group">
+                <input type="text" class="form-control font-monospace" id="f-model" placeholder="gemini-4-hydrogen">
+                <button class="btn btn-outline-secondary" type="button" id="btn-discover"
+                        onclick="discoverModels()" title="Find the models this key can really use">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                </button>
+              </div>
+              <div class="form-text" id="f-discover-note"></div>
+            </div>
+            <div class="col-md-6 d-none" id="f-found-wrap">
+              <label class="form-label small fw-semibold mb-1">Models this key can use</label>
+              <select class="form-select" id="f-found" onchange="pickFound(this.value)">
+                <option value="">— Select —</option>
+              </select>
+            </div>
+            <div class="col-md-6 d-none" id="f-url-wrap">
+              <label class="form-label small fw-semibold mb-1">Base URL</label>
+              <input type="text" class="form-control font-monospace" id="f-base-url" placeholder="https://your-api.example.com/v1">
+              <div class="form-text">OpenAI-compatible endpoint — do not add <code>/chat/completions</code>.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold mb-1">API Key</label>
+              <input type="password" class="form-control font-monospace" id="f-key"
+                     placeholder="AIza… / oc_sk_… / gsk_… / sk-…"
+                     oninput="autoDetectProviderFromKey(this.value)">
+              <div class="form-text">Stored securely on server; never exposed to client admins.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold mb-1">Sweet Voice Preset</label>
+              <select class="form-select" id="f-voice">
+                <option value="Aoede">Aoede · Sweet &amp; Warm</option>
+                <option value="Kore">Kore · Clear &amp; Calm</option>
+                <option value="Zephyr">Zephyr · Bright &amp; Friendly</option>
+                <option value="Puck">Puck · Lively</option>
+                <option value="Leda">Leda · Soft &amp; Gentle</option>
+              </select>
+            </div>
+            <div class="col-md-6 d-flex align-items-end pb-1">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="f-failover" checked>
+                <label class="form-check-label small fw-semibold" for="f-failover">Include in automatic failover backup pool</label>
+              </div>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold mb-1">Own instruction <span class="text-muted fw-normal">(optional)</span></label>
+              <textarea class="form-control" id="f-prompt" rows="2" placeholder="e.g. Speak warmly, confirm clearly, reply concisely"></textarea>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <button class="btn btn-primary" type="button" onclick="saveModel(true)">
+              <i class="fa-solid fa-floppy-disk me-1"></i>Save &amp; use it
+            </button>
+            <button class="btn btn-outline-primary" type="button" onclick="saveModel(false)">Save only</button>
+          </div>
+        </div>
+
+        <hr class="my-4">
+
+        <!-- ============ LIVE AI ACTIVITY MONITOR ============ -->
+        <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap mb-2">
+          <div>
+            <h6 class="mb-0"><i class="fa-solid fa-satellite-dish me-1 ai-accent"></i>Live AI Activity &amp; Navigation Monitor</h6>
+            <small class="text-muted">Tracks every AI request, tool executed, confirmation, and page navigation in real time.</small>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <input type="search" id="act-filter" class="form-control form-control-sm" style="width:160px;"
+                   placeholder="Filter workspace…" oninput="renderActivityTable()">
+            <button class="btn btn-sm btn-outline-secondary" type="button" onclick="loadActivityMonitor()" title="Refresh">
+              <i class="fa-solid fa-rotate"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-danger" id="btn-clear-act" type="button" onclick="clearActivityMonitor()">
+              <i class="fa-solid fa-trash me-1"></i>Clear
+            </button>
+          </div>
+        </div>
+        <div class="table-responsive border rounded" style="max-height:320px;overflow-y:auto;">
+          <table class="table table-sm table-hover align-middle mb-0" style="font-size:.8rem;">
+            <thead class="table-light sticky-top">
+              <tr>
+                <th>Time</th>
+                <th>Workspace / Actor</th>
+                <th>Prompt</th>
+                <th>Actions &amp; Navigation</th>
+                <th>Reply Preview</th>
+              </tr>
+            </thead>
+            <tbody id="act-monitor-body">
+              <tr><td colspan="5" class="text-center text-muted py-3">Loading activity…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<script>
+(function () {
+  'use strict';
+
+  let AI = { models: [], active_id: '', enabled: false, voice_preset: 'Aoede', auto_failover: true, default: {} };
+  let EDIT_ID = '';
+  let ACT_ITEMS = [];
+  let _delArmedId = '';
+  let _delTimer = null;
+  let _clearArmed = false;
+
+  const PROVIDERS = {
+    gemini: {
+      note: 'Best Bangla, tool use & sweet neural TTS voice. Free key at AI Studio:',
+      link: 'https://aistudio.google.com/app/apikey',
+      linkText: 'Get free Gemini key',
+      sample: 'gemini-4-hydrogen',
+      defaultLabel: 'Gemini 4 Hydrogen (Free)',
+    },
+    opencode: {
+      note: 'OpenCode Zen API (free deepseek-v4.1-flash-free, glm, mimo, etc. with oc_sk_ key):',
+      link: 'https://opencode.ai/auth',
+      linkText: 'Get OpenCode Zen key',
+      sample: 'deepseek-v4.1-flash-free',
+      defaultLabel: 'OpenCode DeepSeek (Free)',
+    },
+    opencode_go: {
+      note: 'OpenCode Go subscription endpoint (oc_sk_ key):',
+      link: 'https://opencode.ai/auth',
+      linkText: 'OpenCode Console',
+      sample: 'deepseek-v4.1-flash',
+      defaultLabel: 'OpenCode Go',
+    },
+    groq: {
+      note: 'Ultra-fast free Llama 3.3 / Mixtral API:',
+      link: 'https://console.groq.com/keys',
+      linkText: 'Get free Groq key',
+      sample: 'llama-3.3-70b-versatile',
+      defaultLabel: 'Groq Llama 3.3 70B',
+    },
+    openrouter: {
+      note: 'Many free (:free) models from one key:',
+      link: 'https://openrouter.ai/keys',
+      linkText: 'Get free OpenRouter key',
+      sample: 'meta-llama/llama-3.3-70b-instruct:free',
+      defaultLabel: 'OpenRouter Free Llama',
+    },
+    cerebras: {
+      note: 'High-speed free inference:',
+      link: 'https://cloud.cerebras.ai',
+      linkText: 'Get free Cerebras key',
+      sample: 'llama-3.3-70b',
+      defaultLabel: 'Cerebras Llama 3.3',
+    },
+    mistral: {
+      note: 'Free tier via La Plateforme:',
+      link: 'https://console.mistral.ai/api-keys/',
+      linkText: 'Get Mistral key',
+      sample: 'mistral-small-latest',
+      defaultLabel: 'Mistral Small',
+    },
+    deepseek: {
+      note: 'DeepSeek Chat / Reasoner API:',
+      link: 'https://platform.deepseek.com/api_keys',
+      linkText: 'Get DeepSeek key',
+      sample: 'deepseek-chat',
+      defaultLabel: 'DeepSeek Chat',
+    },
+    openai: {
+      note: 'OpenAI API key (starts with sk-):',
+      link: 'https://platform.openai.com/api-keys',
+      linkText: 'Get OpenAI key',
+      sample: 'gpt-4o-mini',
+      defaultLabel: 'OpenAI GPT-4o Mini',
+    },
+    custom: {
+      note: 'Any OpenAI-compatible endpoint — provide base URL & model ID.',
+      link: '',
+      linkText: '',
+      sample: '',
+      defaultLabel: 'Custom AI',
+    },
+  };
+
+  const $ = function (id) { return document.getElementById(id); };
+
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function toast(msg, type) {
+    const t = document.createElement('div');
+    t.className = 'alert alert-' + (type || 'success') + ' position-fixed bottom-0 end-0 m-3';
+    t.style.zIndex = '9999';
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3500);
+  }
+
+  async function _readJsonSafe(res) {
+    const raw = await res.text();
+    let parsed = null;
+    if (raw) {
+      try { parsed = JSON.parse(raw); } catch (_e) { parsed = null; }
+    }
+    if (parsed && typeof parsed === 'object') return parsed;
+    return {
+      ok: false,
+      error: res.status === 401 ? 'Session expired — please sign in again'
+        : res.status === 504 ? 'Provider timed out — please try again'
+        : 'Server error (HTTP ' + res.status + ')',
+    };
+  }
+
+  async function api(url, body) {
+    const res = await window.apiFetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(body || {}),
+    });
+    return await _readJsonSafe(res);
+  }
+
+  function _presetDefaults() {
+    return Object.keys(PROVIDERS).map(function (k) { return PROVIDERS[k]; });
+  }
+
+  function autoDetectProviderFromKey(val) {
+    const k = String(val || '').trim();
+    const sel = $('f-provider');
+    if (!sel || !k || sel.value === 'custom') return;
+    let detected = '';
+    if (k.startsWith('AIza')) detected = 'gemini';
+    else if (k.startsWith('oc_sk_')) detected = (sel.value === 'opencode_go') ? 'opencode_go' : 'opencode';
+    else if (k.startsWith('gsk_')) detected = 'groq';
+    else if (k.startsWith('sk-or-')) detected = 'openrouter';
+    else if (k.startsWith('csk-')) detected = 'cerebras';
+    if (!detected || sel.value === detected) return;
+
+    sel.value = detected;
+    const info = PROVIDERS[detected];
+    const mEl = $('f-model');
+    const lEl = $('f-label');
+    const defs = _presetDefaults();
+    if (mEl && info && info.sample) {
+      const curM = mEl.value.trim();
+      const isOtherSample = defs.some(function (d) { return d.sample === curM; }) || curM === 'gemini-3.1-flash-lite';
+      if (!curM || isOtherSample) mEl.value = info.sample;
+    }
+    if (lEl && info && info.defaultLabel) {
+      const curL = lEl.value.trim();
+      const isOtherLabel = defs.some(function (d) { return d.defaultLabel === curL; }) || curL === 'Gemini 3.1 Flash Lite';
+      if (!curL || isOtherLabel) lEl.value = info.defaultLabel;
+    }
+    providerChanged();
+    const note = $('f-discover-note');
+    if (note) {
+      note.className = 'form-text text-success';
+      note.textContent = '✓ Auto-detected provider: ' + detected.toUpperCase() + ' — press 🔍 to load models or Save.';
+    }
+  }
+
+  function providerChanged() {
+    const p = $('f-provider').value;
+    const info = PROVIDERS[p] || PROVIDERS.gemini;
+    $('f-url-wrap').classList.toggle('d-none', p !== 'custom');
+    const model = $('f-model');
+    if (model) model.placeholder = info.sample || '';
+    const note = $('f-provider-note');
+    if (note) {
+      note.innerHTML = esc(info.note)
+        + (info.link ? ' <a href="' + esc(info.link) + '" target="_blank" rel="noopener">'
+          + esc(info.linkText) + '</a>' : '');
+    }
+    const dnote = $('f-discover-note');
+    if (dnote && dnote.classList.contains('text-danger')) {
+      dnote.className = 'form-text text-muted';
+      dnote.textContent = '';
+    }
+  }
+
+  async function loadState() {
+    try {
+      const res = await window.apiFetch('/admin/api/plugins/ai-agent');
+      const json = await _readJsonSafe(res);
+      if (!json.ok) { toast(json.error || 'The settings could not be loaded', 'danger'); return; }
+      applyState(json.data || {});
+    } catch (e) {
+      toast('The settings could not be loaded', 'danger');
+    }
+  }
+
+  function applyState(st) {
+    AI = {
+      models: st.models || [],
+      active_id: st.active_id || '',
+      enabled: !!st.enabled,
+      voice_preset: st.voice_preset || 'Aoede',
+      auto_failover: st.auto_failover !== false,
+      default: st.default || {},
+    };
+    $('ai-enabled').checked = AI.enabled;
+    if ($('ai-voice-preset')) $('ai-voice-preset').value = AI.voice_preset;
+    if ($('ai-auto-failover')) $('ai-auto-failover').checked = AI.auto_failover;
+    if (window.setAiVoicePreset) window.setAiVoicePreset(AI.voice_preset);
+    renderStatus();
+    renderList();
+    if (window.liveModels) {
+      window.liveModels.models = AI.models || [];
+      window.liveModels.active = AI.active_id || '';
+      window.liveModels.enabled = AI.enabled;
+      if (window.paintModelChip) window.paintModelChip();
+    }
+    if (window._aiLoadModels) window._aiLoadModels();
+  }
+
+  function renderStatus() {
+    const active = AI.models.filter(function (m) { return m.id === AI.active_id; })[0] || null;
+    const d = AI.default || {};
+    const box = $('ai-status');
+    const dot = $('st-dot');
+    const nameEl = $('st-name');
+    const metaEl = $('st-meta');
+    const keyEl = $('st-key');
+    const msgEl = $('st-msg');
+    const master = $('master-label');
+
+    box.classList.remove('off', 'warn');
+    dot.classList.remove('off', 'warn');
+    msgEl.className = 'small mt-2 d-none';
+
+    const activeMeta = active
+      ? [active.provider, active.model, active.base_url].filter(Boolean).join(' · ')
+      : [d.provider || 'gemini', d.model, d.base_url].filter(Boolean).join(' · ');
+
+    if (!AI.enabled) {
+      box.classList.add('off');
+      dot.classList.add('off');
+      master.textContent = 'AI is off';
+      nameEl.textContent = 'The AI is off';
+      metaEl.textContent = activeMeta || 'Nothing is configured yet';
+      keyEl.textContent = '—';
+      keyEl.className = 'badge rounded-pill bg-secondary';
+      msgEl.className = 'small mt-2 text-danger';
+      msgEl.innerHTML = 'Turn on the switch above — until then the chat bubble stays silent.';
+      return;
+    }
+
+    master.textContent = 'AI is on';
+    if (active) {
+      nameEl.textContent = active.label || active.model;
+      metaEl.textContent = activeMeta + ' · Voice: ' + (active.voice_preset || AI.voice_preset || 'Aoede');
+      keyEl.textContent = active.api_key ? 'key saved' : 'no key';
+      keyEl.className = 'badge rounded-pill ' + (active.api_key ? 'bg-success' : 'bg-secondary');
+      msgEl.className = 'small mt-2 text-muted';
+      msgEl.innerHTML = 'Active assistant ready — auto-failover covers backup free keys if needed.';
+      return;
+    }
+
+    nameEl.textContent = 'No model active';
+    metaEl.textContent = activeMeta || 'Nothing is configured yet';
+    keyEl.textContent = '—';
+    keyEl.className = 'badge rounded-pill bg-secondary';
+    if (AI.models.length) {
+      msgEl.className = 'small mt-2 text-muted';
+      msgEl.innerHTML = 'Pick a model below — press "Use" to activate.';
+    } else {
+      msgEl.className = 'small mt-2 text-warning';
+      msgEl.innerHTML = 'No model added yet — choose a free preset below and paste your key.';
+    }
+  }
+
+  function renderList() {
+    const box = $('model-list');
+    const empty = $('model-empty');
+    empty.classList.toggle('d-none', !!AI.models.length);
+    box.innerHTML = AI.models.map(modelRow).join('');
+  }
+
+  function modelRow(m) {
+    const on = m.id === AI.active_id;
+    const meta = [m.provider, m.model, m.base_url].filter(Boolean).join(' · ');
+    const voiceBadge = '<span class="badge bg-light text-dark border ms-1">' + esc(m.voice_preset || 'Aoede') + '</span>';
+    const failBadge = m.failover === false
+      ? '<span class="badge bg-secondary ms-1">no failover</span>'
+      : '<span class="badge bg-success-subtle text-success border ms-1">failover ready</span>';
+    const isArmed = (_delArmedId === m.id);
+    return '<div class="ai-row' + (on ? ' on' : '') + '">'
+      + '<div class="ai-tick">' + (on ? '<i class="fa-solid fa-circle-check"></i>' : '') + '</div>'
+      + '<div class="grow">'
+      + '<div class="fw-semibold small text-truncate">' + esc(m.label || m.model) + voiceBadge + failBadge + '</div>'
+      + '<div class="small text-muted font-monospace ai-code">' + esc(meta) + '</div>'
+      + '<div class="small text-muted">' + (m.api_key ? 'API key saved securely' : 'No key saved') + '</div>'
+      + '</div>'
+      + '<div class="d-flex align-items-center gap-1 flex-shrink-0">'
+      + (on ? '' : '<button class="btn btn-sm btn-primary" type="button" data-act="use" data-id="' + esc(m.id) + '">Use</button>')
+      + '<button class="btn btn-sm btn-outline-secondary" type="button" data-act="test" data-id="' + esc(m.id) + '" title="Test">&#9889;</button>'
+      + '<button class="btn btn-sm btn-outline-secondary" type="button" data-act="edit" data-id="' + esc(m.id) + '" title="Edit">&#9998;</button>'
+      + '<button class="btn btn-sm ' + (isArmed ? 'btn-danger' : 'btn-outline-danger') + '" type="button" data-act="del" data-id="' + esc(m.id) + '" title="Delete">'
+      + (isArmed ? 'Confirm?' : '&#128465;') + '</button>'
+      + '</div></div>';
+  }
+
+  function openFormBox() {
+    $('model-form').classList.remove('d-none');
+    $('model-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function closeForm() {
+    EDIT_ID = '';
+    $('model-form').classList.add('d-none');
+    $('f-found-wrap').classList.add('d-none');
+    $('f-discover-note').textContent = '';
+  }
+
+  function openForm(provider, model, label) {
+    EDIT_ID = '';
+    $('f-label').value = label || '';
+    $('f-provider').value = provider || 'gemini';
+    $('f-model').value = model || '';
+    $('f-base-url').value = '';
+    $('f-key').value = '';
+    $('f-key').placeholder = 'AIza… / gsk_… / sk-…';
+    $('f-voice').value = AI.voice_preset || 'Aoede';
+    $('f-failover').checked = true;
+    $('f-prompt').value = '';
+    $('f-found-wrap').classList.add('d-none');
+    $('f-discover-note').textContent = '';
+    $('form-title').innerHTML = '<i class="fa-solid fa-plus me-1 ai-accent"></i>Add a model';
+    providerChanged();
+    openFormBox();
+    $('f-key').focus();
+  }
+
+  function editModel(id) {
+    const m = AI.models.filter(function (x) { return x.id === id; })[0];
+    if (!m) return;
+    EDIT_ID = m.id;
+    $('f-label').value = m.label || '';
+    $('f-provider').value = m.provider || 'gemini';
+    $('f-model').value = m.model || '';
+    $('f-base-url').value = m.base_url || '';
+    $('f-key').value = '';
+    $('f-key').placeholder = m.api_key
+      ? '*** (saved — leave empty to keep it)' : 'AIza… / gsk_… / sk-…';
+    $('f-voice').value = m.voice_preset || AI.voice_preset || 'Aoede';
+    $('f-failover').checked = m.failover !== false;
+    $('f-prompt').value = m.system_prompt || '';
+    $('f-found-wrap').classList.add('d-none');
+    $('f-discover-note').textContent = '';
+    providerChanged();
+    $('form-title').innerHTML = '<i class="fa-solid fa-pen me-1 ai-accent"></i>Edit model';
+    openFormBox();
+    $('f-label').focus();
+  }
+
+  async function saveModel(activate) {
+    const body = {
+      id: EDIT_ID,
+      label: $('f-label').value.trim(),
+      provider: $('f-provider').value,
+      model: $('f-model').value.trim(),
+      base_url: $('f-base-url').value.trim(),
+      api_key: $('f-key').value.trim(),
+      voice_preset: $('f-voice').value || 'Aoede',
+      failover: !!$('f-failover').checked,
+      system_prompt: $('f-prompt').value.trim(),
+      activate: !!activate,
+    };
+    if (!body.label || !body.model) {
+      toast('Both the name and the Model ID are needed', 'danger');
+      return;
+    }
+    let json;
+    try {
+      json = await api('/admin/api/plugins/ai-agent/models', body);
+    } catch (e) {
+      toast('Network problem — nothing was saved', 'danger');
+      return;
+    }
+    if (!json.ok) { toast('Error: ' + (json.error || 'Unknown'), 'danger'); return; }
+    closeForm();
+    if (json.data) applyState(json.data);
+    toast(activate ? 'Saved — this assistant is active now ✅' : 'Model saved');
+  }
+
+  async function useModel(id) {
+    const body = { active_model: id || '' };
+    const m = AI.models.filter(function (x) { return x.id === id; })[0];
+    if (m && m.api_key && !AI.enabled) body.enabled = true;
+    let json;
+    try {
+      json = await api('/admin/api/plugins/ai-agent/save', body);
+    } catch (e) {
+      toast('Network problem — nothing was changed', 'danger');
+      return;
+    }
+    if (!json.ok) { toast('Error: ' + (json.error || 'Unknown'), 'danger'); return; }
+    if (json.data) applyState(json.data);
+    toast(id ? 'Now using: ' + ((m && (m.label || m.model)) || 'the model') : 'Now using default settings');
+  }
+
+  async function removeModel(id) {
+    if (_delArmedId !== id) {
+      _delArmedId = id;
+      renderList();
+      clearTimeout(_delTimer);
+      _delTimer = setTimeout(function () { _delArmedId = ''; renderList(); }, 4000);
+      return;
+    }
+    _delArmedId = '';
+    clearTimeout(_delTimer);
+    let json;
+    try {
+      const res = await window.apiFetch('/admin/api/plugins/ai-agent/models/' + id, { method: 'DELETE' });
+      json = await _readJsonSafe(res);
+    } catch (e) {
+      toast('Network problem — nothing was deleted', 'danger');
+      return;
+    }
+    if (!json.ok) { toast('Error: ' + (json.error || 'Unknown'), 'danger'); return; }
+    if (json.data) applyState(json.data);
+    toast('Model deleted', 'info');
+  }
+
+  async function toggleMaster(on) {
+    let json;
+    try {
+      json = await api('/admin/api/plugins/ai-agent/save', { enabled: !!on });
+    } catch (e) {
+      $('ai-enabled').checked = !on;
+      toast('Network problem — nothing was changed', 'danger');
+      return;
+    }
+    if (!json.ok) {
+      $('ai-enabled').checked = !on;
+      toast('Error: ' + (json.error || 'Unknown'), 'danger');
+      return;
+    }
+    if (json.data) applyState(json.data);
+    toast(on ? 'The AI is on ✅' : 'The AI is off', on ? 'success' : 'info');
+  }
+
+  async function saveGlobalVoice(v) {
+    try {
+      const json = await api('/admin/api/plugins/ai-agent/save', { voice_preset: v });
+      if (json.ok && json.data) {
+        applyState(json.data);
+        if (window.setAiVoicePreset) window.setAiVoicePreset(v);
+        toast('Sweet voice updated: ' + v);
+      }
+    } catch (_e) { toast('Could not update voice preset', 'danger'); }
+  }
+
+  async function toggleAutoFailover(on) {
+    try {
+      const json = await api('/admin/api/plugins/ai-agent/save', { auto_failover: !!on });
+      if (json.ok && json.data) {
+        applyState(json.data);
+        toast(on ? 'Auto-failover enabled' : 'Auto-failover disabled', 'info');
+      }
+    } catch (_e) { toast('Could not update auto-failover', 'danger'); }
+  }
+
+  function testSweetVoice() {
+    const v = ($('ai-voice-preset') && $('ai-voice-preset').value) || 'Aoede';
+    if (window.setAiVoicePreset) window.setAiVoicePreset(v);
+    if (window._speakText) {
+      window._speakText('Hello! I am Auto Store AI with the ' + v + ' voice. Ready to assist you smoothly!', true);
+    }
+  }
+
+  async function discoverModels() {
+    const btn = $('btn-discover');
+    const note = $('f-discover-note');
+    btn.disabled = true;
+    note.className = 'form-text text-muted';
+    note.textContent = 'Searching…';
+    try {
+      const json = await api('/admin/api/plugins/ai-agent/discover', {
+        provider: $('f-provider').value,
+        api_key: $('f-key').value.trim(),
+        base_url: $('f-base-url').value.trim(),
+      });
+      if (json.provider && $('f-provider').value !== json.provider) {
+        $('f-provider').value = json.provider;
+        providerChanged();
+      }
+      if (!json.ok) {
+        note.className = 'form-text text-danger';
+        note.textContent = json.error || 'The search failed';
+        return;
+      }
+      const list = json.models || [];
+      const sel = $('f-found');
+      sel.innerHTML = '<option value="">— Select —</option>'
+        + list.map(function (m) {
+          return '<option value="' + esc(m.id) + '">' + esc(m.label) + '</option>';
+        }).join('');
+      $('f-found-wrap').classList.toggle('d-none', !list.length);
+      note.className = 'form-text text-muted';
+      note.textContent = list.length
+        ? list.length + ' models found — pick one to fill the Model ID box.'
+        : 'No chat models found with this key.';
+    } catch (e) {
+      note.className = 'form-text text-danger';
+      note.textContent = 'Network problem';
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function pickFound(id) {
+    if (!id) return;
+    $('f-model').value = id;
+    const label = $('f-label');
+    if (label && !label.value.trim()) {
+      const opt = $('f-found').selectedOptions[0];
+      label.value = opt ? opt.textContent.split('(')[0].trim() : id;
+    }
+  }
+
+  function showResult(text) {
+    $('test-out').textContent = text;
+    $('test-box').classList.remove('d-none');
+    $('test-box').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function testNow() {
+    const btn = $('btn-test-now');
+    const label = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Testing…';
+    try {
+      const res = await window.apiFetch('/admin/api/ai-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ message: 'Hello' })
+      });
+      const json = await _readJsonSafe(res);
+      showResult(json.ok ? (json.reply || '(no reply)') : '❌ Error: ' + (json.error || 'Unknown'));
+      loadActivityMonitor();
+    } catch (e) {
+      showResult('❌ Connection error: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = label;
+    }
+  }
+
+  async function testModel(id) {
+    toast('Testing…', 'info');
+    let json;
+    try {
+      const res = await window.apiFetch('/admin/api/plugins/ai-agent/models/' + id + '/test', { method: 'POST' });
+      json = await _readJsonSafe(res);
+    } catch (e) {
+      showResult('❌ Connection error: ' + e.message);
+      return;
+    }
+    showResult(json.ok ? (json.reply || '(no reply)') : '❌ Error: ' + (json.error || 'Unknown'));
+  }
+
+  /* ==========================================================
+     LIVE AI ACTIVITY & NAVIGATION MONITOR
+     ========================================================== */
+  async function loadActivityMonitor() {
+    const tbody = $('act-monitor-body');
+    if (!tbody) return;
+    try {
+      const res = await window.apiFetch('/admin/api/ai-activity?limit=60', { cache: 'no-store' });
+      const json = await _readJsonSafe(res);
+      if (!json.ok) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-danger text-center py-3">' + esc(json.error || 'Could not load activity') + '</td></tr>';
+        return;
+      }
+      ACT_ITEMS = json.data || [];
+      renderActivityTable();
+    } catch (_e) {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-danger text-center py-3">Network error loading activity</td></tr>';
+    }
+  }
+
+  function renderActivityTable() {
+    const tbody = $('act-monitor-body');
+    if (!tbody) return;
+    const q = (($('act-filter') && $('act-filter').value) || '').trim().toLowerCase();
+    const list = ACT_ITEMS.filter(function (it) {
+      if (!q) return true;
+      return ((it.tenant_id || '') + ' ' + (it.tenant_name || '') + ' ' + (it.actor || '') + ' ' + (it.message || it.prompt || '') + ' ' + (it.navigate || '')).toLowerCase().indexOf(q) !== -1;
+    });
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">No matching AI activity yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(function (it) {
+      const dt = it.at ? new Date(it.at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+      const promptTxt = it.message || it.prompt || '';
+      const who = esc(it.actor || 'super') + (it.tenant_id ? ' <span class="badge bg-secondary">' + esc(it.tenant_name || it.tenant_id) + '</span>' : '');
+      const tools = (it.tools || []).map(function (t) {
+        return '<span class="badge bg-primary me-1">⚙️ ' + esc(t.name) + (t.ok === false ? ' ✕' : ' ✓') + '</span>';
+      }).join('');
+      const nav = it.navigate
+        ? '<a href="' + esc(it.navigate) + '" class="badge bg-success text-decoration-none">↗ ' + esc(it.navigate) + '</a>'
+        : '';
+      const mod = it.model
+        ? '<div class="text-muted" style="font-size:.7rem;">' + esc(it.model) + (it.failover ? ' ⚡' : '') + '</div>'
+        : '';
+      return '<tr>'
+        + '<td class="text-nowrap text-muted">' + esc(dt) + '</td>'
+        + '<td>' + who + mod + '</td>'
+        + '<td style="max-width:190px;">' + esc(promptTxt) + (it.voice ? ' <span class="badge bg-info">🎙</span>' : '') + '</td>'
+        + '<td>' + (tools || nav ? tools + nav : '<span class="text-muted">—</span>') + '</td>'
+        + '<td style="max-width:220px;">' + esc(it.reply || '') + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  async function clearActivityMonitor() {
+    const btn = $('btn-clear-act');
+    if (!_clearArmed) {
+      _clearArmed = true;
+      if (btn) { btn.className = 'btn btn-sm btn-danger'; btn.textContent = 'Confirm Clear?'; }
+      setTimeout(function () {
+        _clearArmed = false;
+        if (btn) { btn.className = 'btn btn-sm btn-outline-danger'; btn.innerHTML = '<i class="fa-solid fa-trash me-1"></i>Clear'; }
+      }, 4000);
+      return;
+    }
+    _clearArmed = false;
+    if (btn) { btn.className = 'btn btn-sm btn-outline-danger'; btn.innerHTML = '<i class="fa-solid fa-trash me-1"></i>Clear'; }
+    try {
+      const json = await api('/admin/api/ai-activity/clear', {});
+      if (json.ok) {
+        ACT_ITEMS = [];
+        renderActivityTable();
+        toast('AI activity cleared', 'info');
+      }
+    } catch (_e) { toast('Could not clear log', 'danger'); }
+  }
+
+  window.onReady(function () {
+    providerChanged();
+    loadState();
+    loadActivityMonitor();
+
+    $('model-list').addEventListener('click', function (ev) {
+      const btn = ev.target.closest('button[data-act]');
+      if (!btn) return;
+      const act = btn.getAttribute('data-act');
+      const id = btn.getAttribute('data-id') || '';
+      if (act === 'use') useModel(id);
+      else if (act === 'test') testModel(id);
+      else if (act === 'edit') editModel(id);
+      else if (act === 'del') removeModel(id);
+    });
+  });
+
+  window.toggleMaster = toggleMaster;
+  window.saveGlobalVoice = saveGlobalVoice;
+  window.toggleAutoFailover = toggleAutoFailover;
+  window.testSweetVoice = testSweetVoice;
+  window.useModel = useModel;
+  window.removeModel = removeModel;
+  window.editModel = editModel;
+  window.testModel = testModel;
+  window.testNow = testNow;
+  window.openForm = openForm;
+  window.closeForm = closeForm;
+  window.saveModel = saveModel;
+  window.discoverModels = discoverModels;
+  window.pickFound = pickFound;
+  window.providerChanged = providerChanged;
+  window.autoDetectProviderFromKey = autoDetectProviderFromKey;
+  window.loadActivityMonitor = loadActivityMonitor;
+  window.renderActivityTable = renderActivityTable;
+  window.clearActivityMonitor = clearActivityMonitor;
+})();
+</script>
+{% endblock %}

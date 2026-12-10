@@ -1,0 +1,766 @@
+{% extends "super_base.html" %}
+{% block title %}VPS Hosting — Auto Store SaaS{% endblock %}
+{% block page_title %}VPS Hosting{% endblock %}
+
+{% block extra_css %}
+{{ super() }}
+<style>
+  .vh-method-tabs {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    background: #f1f5f9; padding: 4px; border-radius: 10px;
+  }
+  .vh-method-tab {
+    flex: 1 1 auto; border: 0; background: transparent; color: #475569;
+    font-size: 0.76rem; font-weight: 600; padding: 7px 10px; border-radius: 8px;
+    cursor: pointer; transition: all .15s; text-align: center; white-space: nowrap;
+  }
+  .vh-method-tab.active {
+    background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(15,23,42,.1);
+  }
+  .vh-method-pane { display: none; }
+  .vh-method-pane.active { display: block; }
+  .rt-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 7px; border-radius: 6px;
+    background: #f0ebff; color: #5b21b6; border: 1px solid #ddd6fe;
+    font-size: 0.68rem; font-weight: 600;
+  }
+  .auth-chip {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 1px 6px; border-radius: 5px;
+    background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;
+    font-size: 0.67rem; font-weight: 600;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h5 class="mb-0 fw-bold">VPS Hosting &amp; Cloud Servers</h5>
+    <p class="text-muted small mb-0">
+      Connect Hostinger, Unbox, DigitalOcean, or any cloud VPS via <b>Public SSH Key</b>, <b>SSH Password</b>, or <b>1-Click Hosting Agent</b>, scan runtimes, and launch full root terminal.
+    </p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <button class="btn btn-sm btn-outline-secondary" onclick="openSshKeysModal()">
+      <i class="fa-solid fa-key me-1" style="color:#673de6;"></i>SSH Key Pairs
+      <span class="badge bg-primary ms-1" id="ssh-key-count" style="font-size:0.65rem;">0</span>
+    </button>
+    <button class="btn btn-sm btn-outline-secondary" onclick="testAllNodes()">
+      <i class="fa-solid fa-plug-circle-check me-1"></i>Ping All
+    </button>
+    <button class="btn btn-sm btn-primary" onclick="openNodeModal()"
+            style="background:#673de6;border:none;">
+      <i class="fa-solid fa-plus me-1"></i>Add VPS Hosting
+    </button>
+  </div>
+</div>
+
+<!-- Fleet Summary -->
+<div class="row g-2 mb-3">
+  <div class="col-6 col-md-3">
+    <div class="card saas-card text-center py-2 px-2">
+      <div class="fw-bold fs-5 tabular" id="ndsum-total" style="color:#0f172a;">—</div>
+      <div class="text-muted" style="font-size:0.72rem;">Total VPS Hosts</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card saas-card text-center py-2 px-2">
+      <div class="fw-bold fs-5 tabular" id="ndsum-online" style="color:#059669;">—</div>
+      <div class="text-muted" style="font-size:0.72rem;">Online Now</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card saas-card text-center py-2 px-2">
+      <div class="fw-bold fs-5 tabular" id="ndsum-cores" style="color:#673de6;">—</div>
+      <div class="text-muted" style="font-size:0.72rem;">Detected vCPUs</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card saas-card text-center py-2 px-2">
+      <div class="fw-bold fs-5 tabular" id="ndsum-ram" style="color:#4361ee;">—</div>
+      <div class="text-muted" style="font-size:0.72rem;">Detected RAM</div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Hostinger / Unbox SSH Public Key Tip Banner -->
+<div class="card saas-card mb-3" style="background:linear-gradient(90deg,#f8f6ff 0%,#ffffff 100%);border-color:#ddd6fe !important;">
+  <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2" style="font-size:0.8rem;">
+      <i class="fa-solid fa-shield-halved" style="color:#673de6;"></i>
+      <span><b>Creating a new VPS on Unbox / Hostinger?</b> Generate your Public SSH Key first, paste it into the VM setup form, and connect instantly once the server boots.</span>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" onclick="openSshKeysModal(true)" style="font-size:0.74rem;white-space:nowrap;">
+      <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Generate Public SSH Key
+    </button>
+  </div>
+</div>
+
+<div id="node-alert" class="alert py-2 mb-3" style="display:none;font-size:0.85rem;"></div>
+
+<div class="card saas-card">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0" style="font-size:0.82rem;">
+        <thead style="background:#f8fafc;">
+          <tr>
+            <th>VPS Host</th>
+            <th>Endpoint &amp; Auth</th>
+            <th>Hardware &amp; Languages</th>
+            <th>Status</th>
+            <th>Last Seen</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="nodes-body">
+          <tr><td colspan="6" class="text-center text-muted py-4">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Add / Edit VPS Hosting Modal ═══ -->
+<div class="modal fade" id="nodeModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="nodeModalTitle">Add VPS Hosting</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="nd-modal-alert" class="alert py-2 mb-2" style="display:none;font-size:0.8rem;"></div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">VPS Hosting Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="nd-name" placeholder="e.g. Hostinger SG-1 or Unbox EU-1">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Server Host / IP <span class="text-danger">*</span></label>
+            <input type="text" class="form-control mono-code" id="nd-host" placeholder="e.g. 103.45.67.89 or vps1.example.com">
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">SSH User</label>
+            <input type="text" class="form-control mono-code" id="nd-user" value="root">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">SSH Port</label>
+            <input type="number" class="form-control mono-code" id="nd-port" value="22" min="1" max="65535">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Operating System</label>
+            <input type="text" class="form-control" id="nd-os" placeholder="Auto-detected or Ubuntu 24.04">
+          </div>
+
+          <!-- Multi-method Hosting Setup Tabs -->
+          <div class="col-12">
+            <label class="form-label fw-semibold mb-1">Connection Method</label>
+            <div class="vh-method-tabs mb-2" id="vh-method-tabs">
+              <button type="button" class="vh-method-tab active" data-tab="key" onclick="switchNodeMethod('key')">
+                <i class="fa-solid fa-key me-1"></i>1. SSH Public Key
+              </button>
+              <button type="button" class="vh-method-tab" data-tab="pass" onclick="switchNodeMethod('pass')">
+                <i class="fa-solid fa-lock me-1"></i>2. SSH Password
+              </button>
+              <button type="button" class="vh-method-tab" data-tab="agent" onclick="switchNodeMethod('agent')">
+                <i class="fa-solid fa-bolt me-1"></i>3. 1-Click Agent
+              </button>
+            </div>
+
+            <!-- Method 1: SSH Public Key (Unbox / Hostinger style) -->
+            <div class="vh-method-pane active p-3 rounded-3 border" id="vh-pane-key" style="background:#f8fafc;">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <span class="fw-semibold" style="font-size:0.8rem;">Select or Generate an SSH Key Pair</span>
+                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" id="nd-quick-gen-key-btn" onclick="quickGenKeyInModal()">
+                  <i class="fa-solid fa-plus me-1"></i>Generate Public Key (Ed25519)
+                </button>
+              </div>
+              <select class="form-select mb-2" id="nd-ssh-key-id" onchange="onSelectVaultKey()">
+                <option value="">— Select saved SSH Key Pair (or paste Private Key below) —</option>
+              </select>
+              <div id="nd-pubkey-preview-wrap" class="mb-2" style="display:none;">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="text-muted fw-semibold" style="font-size:0.71rem;">Public Key — paste into Unbox / Hostinger "Add your public SSH key":</span>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="copyTextValue(document.getElementById('nd-pubkey-preview').value, this)" style="font-size:0.7rem;">
+                    <i class="fa-regular fa-copy me-1"></i>Copy Public Key
+                  </button>
+                </div>
+                <textarea class="form-control mono-code" id="nd-pubkey-preview" rows="2" readonly style="font-size:0.7rem;background:#ffffff;"></textarea>
+                <div class="text-muted mt-1" id="nd-pubkey-fp" style="font-size:0.69rem;"></div>
+              </div>
+              <label class="form-label fw-semibold mt-1 mb-1" style="font-size:0.75rem;">Or Paste Existing SSH Private Key <span class="text-muted fw-normal">(optional, leave blank to keep)</span></label>
+              <textarea class="form-control mono-code" id="nd-ssh-key" rows="2" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
+            </div>
+
+            <!-- Method 2: SSH Password -->
+            <div class="vh-method-pane p-3 rounded-3 border" id="vh-pane-pass" style="background:#f8fafc;">
+              <label class="form-label fw-semibold">Root / SSH Password</label>
+              <div class="input-group">
+                <input type="password" class="form-control mono-code" id="nd-ssh-pass" placeholder="Enter VPS root/SSH password (leave blank to keep unchanged)">
+                <button class="btn btn-outline-secondary" type="button" onclick="toggleInputPw('nd-ssh-pass')">
+                  <i class="fa-regular fa-eye"></i>
+                </button>
+              </div>
+              <div class="form-text mt-1" style="font-size:0.72rem;">
+                Direct SSH password authentication from Python. Works out-of-the-box with Hostinger, Contabo, RackNerd, and standard Linux VPS plans.
+              </div>
+            </div>
+
+            <!-- Method 3: 1-Click Hosting Agent -->
+            <div class="vh-method-pane p-3 rounded-3 border" id="vh-pane-agent" style="background:#f8fafc;">
+              <div class="row g-2">
+                <div class="col-md-7">
+                  <label class="form-label fw-semibold">Agent HTTP URL <span class="text-muted fw-normal">(port 9105)</span></label>
+                  <input type="text" class="form-control mono-code" id="nd-agent-url" placeholder="http://103.45.67.89:9105">
+                  <div class="form-text" style="font-size:0.71rem;">Save with SSH Key or Password first, then click the bolt icon to auto-install the Agent over SSH.</div>
+                </div>
+                <div class="col-md-5">
+                  <label class="form-label fw-semibold">Agent Secret Key</label>
+                  <div class="input-group">
+                    <input type="password" class="form-control mono-code" id="nd-agent-key" placeholder="Auto-generated if blank">
+                    <button class="btn btn-outline-secondary" type="button" onclick="genNodeKey()" title="Generate random agent key">
+                      <i class="fa-solid fa-dice"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label fw-semibold">Provider / Capacity Note</label>
+            <textarea class="form-control" id="nd-note" rows="2" placeholder="Hostinger KVM 4, Singapore, NVMe, GPU specs…"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="nd-save-btn" onclick="saveNode()"
+                style="background:#673de6;border:none;">
+          <i class="fa-solid fa-check me-1"></i>Save VPS Hosting
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SSH Key Pairs Modal (Unbox / Hostinger style Public SSH Key Generator) ═══ -->
+<div class="modal fade" id="sshKeysModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#14112e;color:#fff;">
+        <h5 class="modal-title mb-0"><i class="fa-solid fa-key me-2 text-info"></i>SSH Key Pairs (Public SSH Key Manager)</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="ssh-modal-alert" class="alert py-2 mb-2" style="display:none;font-size:0.8rem;"></div>
+        <div class="p-3 rounded-3 border mb-3" style="background:#f8fafc;">
+          <div class="fw-semibold mb-2" style="font-size:0.82rem;">Generate New Public &amp; Private SSH Key Pair</div>
+          <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+              <label class="form-label" style="font-size:0.75rem;">Key Name</label>
+              <input type="text" class="form-control form-control-sm" id="sshk-name" placeholder="e.g. Unbox VPS Key or Hostinger Main">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" style="font-size:0.75rem;">Algorithm</label>
+              <select class="form-select form-select-sm" id="sshk-type">
+                <option value="ed25519">Ed25519 (Recommended)</option>
+                <option value="rsa">RSA 4096-bit</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <button type="button" class="btn btn-sm btn-primary w-100" id="sshk-gen-btn" onclick="generateSshKey()" style="background:#673de6;border:none;">
+                <i class="fa-solid fa-plus me-1"></i>Generate SSH Key
+              </button>
+            </div>
+          </div>
+          <div class="text-muted mt-2" style="font-size:0.72rem;">
+            Private keys stay encrypted in server storage and are never sent to browsers. Copy the Public Key below and paste it into your hosting provider before creating a VM.
+          </div>
+        </div>
+        <div id="sshk-list" class="d-flex flex-column gap-2">
+          <div class="text-center text-muted py-3 small">Loading SSH keys…</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-bs-dismiss="modal" style="background:#673de6;border:none;">Done</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ 1-Click Agent Setup Script Modal ═══ -->
+<div class="modal fade" id="agentScriptModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#0f172a;color:#fff;">
+        <h5 class="modal-title mb-0"><i class="fa-solid fa-terminal me-2 text-info"></i>1-Click VPS Hosting Agent Setup</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted mb-2">
+          Run this command as root on your remote VPS to start the Hosting Agent on port <code class="mono-code">9105</code> (includes language runtime detection and 90s shell support). Then set Agent URL to <code class="mono-code">http://YOUR_VPS_IP:9105</code> and click <b>Test</b>.
+        </p>
+        <pre id="nd-agent-script-pre" class="bg-dark text-light p-3 rounded-3 mono-code mb-0" style="font-size:0.75rem;max-height:360px;overflow:auto;"></pre>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" onclick="copyTextValue(document.getElementById('nd-agent-script-pre').textContent, this)">
+          <i class="fa-regular fa-copy me-1"></i>Copy Command
+        </button>
+        <button type="button" class="btn btn-primary" data-bs-dismiss="modal" style="background:#673de6;border:none;">Done</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<script>
+let NODES = [];
+let SSH_KEYS = [];
+let EDITING_ID = null;
+let ACTIVE_METHOD = 'key';
+
+function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmtDate(ts){if(!ts)return 'never';try{return new Date(ts*1000).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});}catch(e){return 'never';}}
+
+function showAlert(msg, type){
+  const el = document.getElementById('node-alert');
+  el.className = 'alert alert-' + (type || 'danger') + ' py-2 mb-3';
+  el.textContent = msg; el.style.display = 'block';
+  setTimeout(function(){ el.style.display = 'none'; }, 6500);
+}
+function showModalAlert(id, msg, type){
+  const el = document.getElementById(id);
+  if(!el) return;
+  if(!msg){ el.style.display='none'; el.textContent=''; return; }
+  el.className = 'alert alert-' + (type || 'danger') + ' py-2 mb-2';
+  el.textContent = msg; el.style.display = 'block';
+}
+function clearErr(){
+  const el = document.getElementById('node-alert');
+  el.textContent = ''; el.style.display = 'none';
+  showModalAlert('nd-modal-alert', '');
+}
+
+function toggleInputPw(id){
+  const inp = document.getElementById(id);
+  if(inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+async function copyTextValue(txt, btn){
+  if(!txt) return;
+  try{
+    await navigator.clipboard.writeText(txt);
+    if(btn){
+      const orig = btn.innerHTML;
+      btn.innerHTML = '<i class="fa-solid fa-check text-success me-1"></i>Copied';
+      setTimeout(()=>{ btn.innerHTML = orig; }, 1400);
+    }
+  }catch(_e){ showAlert('Clipboard blocked — copy manually.', 'warning'); }
+}
+
+function genNodeKey(){
+  const arr = new Uint8Array(16);
+  crypto.getRandomValues(arr);
+  const el = document.getElementById('nd-agent-key');
+  el.value = 'ndkey_' + Array.from(arr).map(b=>b.toString(16).padStart(2,'0')).join('');
+  el.type = 'text';
+}
+
+function switchNodeMethod(tab){
+  ACTIVE_METHOD = tab || 'key';
+  document.querySelectorAll('#vh-method-tabs .vh-method-tab').forEach(b=>{
+    b.classList.toggle('active', b.dataset.tab === ACTIVE_METHOD);
+  });
+  ['key', 'pass', 'agent'].forEach(k=>{
+    const p = document.getElementById('vh-pane-' + k);
+    if(p) p.classList.toggle('active', k === ACTIVE_METHOD);
+  });
+}
+
+function populateVaultKeySelect(selectedId){
+  const sel = document.getElementById('nd-ssh-key-id');
+  if(!sel) return;
+  sel.innerHTML = '<option value="">— Select saved SSH Key Pair (or paste Private Key below) —</option>'
+    + SSH_KEYS.map(k => '<option value="' + esc(k.id) + '">' + esc(k.name) + ' (' + esc((k.key_type||'ed25519').toUpperCase()) + ' · ' + esc((k.fingerprint||'').slice(0,22)) + ')</option>').join('');
+  sel.value = selectedId || '';
+  onSelectVaultKey();
+}
+
+function onSelectVaultKey(){
+  const kid = (document.getElementById('nd-ssh-key-id').value || '').trim();
+  const k = SSH_KEYS.find(x => x.id === kid);
+  const wrap = document.getElementById('nd-pubkey-preview-wrap');
+  const ta = document.getElementById('nd-pubkey-preview');
+  const fp = document.getElementById('nd-pubkey-fp');
+  if(k && k.public_key){
+    wrap.style.display = '';
+    ta.value = k.public_key;
+    fp.textContent = k.fingerprint ? ('Fingerprint: ' + k.fingerprint) : '';
+  } else {
+    wrap.style.display = 'none';
+    ta.value = '';
+    fp.textContent = '';
+  }
+}
+
+async function quickGenKeyInModal(){
+  const btn = document.getElementById('nd-quick-gen-key-btn');
+  btn.disabled = true;
+  const hostName = (document.getElementById('nd-name').value || document.getElementById('nd-host').value || 'VPS Host').trim();
+  try{
+    const r = await window.apiFetch('/admin/api/ssh-keys/generate', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ name: hostName + ' Key', key_type: 'ed25519' }),
+    });
+    const j = await r.json();
+    if(!j.ok){ showModalAlert('nd-modal-alert', j.error || 'Key generation failed'); return; }
+    await loadSshKeys();
+    populateVaultKeySelect(j.data.id);
+    showModalAlert('nd-modal-alert', 'Public SSH Key generated! Copy it and paste into Unbox / Hostinger before booting your VM.', 'success');
+  }catch(e){ showModalAlert('nd-modal-alert', 'Network error: ' + e); }
+  finally{ btn.disabled = false; }
+}
+
+function renderSshKeysList(){
+  const badge = document.getElementById('ssh-key-count');
+  if(badge) badge.textContent = SSH_KEYS.length;
+  const box = document.getElementById('sshk-list');
+  if(!box) return;
+  if(!SSH_KEYS.length){
+    box.innerHTML = '<div class="text-center text-muted py-3 small">No SSH key pairs generated yet. Generate one above to copy its Public Key into Hostinger or Unbox.</div>';
+    return;
+  }
+  box.innerHTML = SSH_KEYS.map(k => (
+    '<div class="p-3 rounded-3 border" style="background:#ffffff;">'
+    + '<div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-1">'
+    + '  <div><b>' + esc(k.name) + '</b> <span class="badge bg-primary ms-1">' + esc((k.key_type||'ed25519').toUpperCase()) + '</span></div>'
+    + '  <div class="d-flex gap-1">'
+    + '    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="copyTextValue(\'' + escJs(k.public_key||'') + '\', this)"><i class="fa-regular fa-copy me-1"></i>Copy Public Key</button>'
+    + '    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="deleteSshKey(\'' + escJs(k.id) + '\')"><i class="fa-solid fa-trash"></i></button>'
+    + '  </div>'
+    + '</div>'
+    + '<div class="mono-code text-muted text-truncate mb-1" style="font-size:0.71rem;">' + esc(k.public_key || '') + '</div>'
+    + '<div class="text-muted" style="font-size:0.69rem;">' + esc(k.fingerprint || '') + ' · Created ' + fmtDate(k.created) + '</div>'
+    + '</div>'
+  )).join('');
+}
+
+async function loadSshKeys(){
+  try{
+    const r = await window.apiFetch('/admin/api/ssh-keys');
+    const j = await r.json();
+    if(j.ok){
+      SSH_KEYS = j.data || [];
+      renderSshKeysList();
+    }
+  }catch(_e){}
+}
+
+function openSshKeysModal(focusInput){
+  showModalAlert('ssh-modal-alert', '');
+  renderSshKeysList();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('sshKeysModal')).show();
+  if(focusInput){
+    setTimeout(()=>{ const el = document.getElementById('sshk-name'); if(el) el.focus(); }, 180);
+  }
+}
+
+async function generateSshKey(){
+  showModalAlert('ssh-modal-alert', '');
+  const btn = document.getElementById('sshk-gen-btn');
+  btn.disabled = true;
+  try{
+    const r = await window.apiFetch('/admin/api/ssh-keys/generate', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        name: document.getElementById('sshk-name').value.trim() || 'VPS Hosting Key',
+        key_type: document.getElementById('sshk-type').value || 'ed25519',
+      }),
+    });
+    const j = await r.json();
+    if(!j.ok){ showModalAlert('ssh-modal-alert', j.error || 'Generation failed'); return; }
+    document.getElementById('sshk-name').value = '';
+    await loadSshKeys();
+    showModalAlert('ssh-modal-alert', 'SSH Key Pair generated. Click Copy Public Key to paste into Hostinger / Unbox.', 'success');
+  }catch(e){ showModalAlert('ssh-modal-alert', 'Network error: ' + e); }
+  finally{ btn.disabled = false; }
+}
+
+async function deleteSshKey(id){
+  if(!confirm('Delete this SSH Key Pair? Any VPS host relying solely on it will need a new key or password.')) return;
+  try{
+    const r = await window.apiFetch('/admin/api/ssh-keys/' + encodeURIComponent(id), {method:'DELETE'});
+    const j = await r.json();
+    if(!j.ok){ showModalAlert('ssh-modal-alert', j.error || 'Delete failed'); return; }
+    await loadSshKeys();
+    await loadNodes();
+  }catch(e){ showModalAlert('ssh-modal-alert', 'Network error: ' + e); }
+}
+
+function statusBadge(n){
+  const s = n.status || 'pending';
+  const m = n.metrics || {};
+  const lat = (m.latency_ms != null) ? (' · ' + m.latency_ms + 'ms') : '';
+  if(s === 'online')  return '<span class="badge bg-success">ONLINE' + esc(lat) + '</span>';
+  if(s === 'offline') return '<span class="badge bg-danger">OFFLINE</span>';
+  return '<span class="badge bg-secondary">PENDING</span>';
+}
+
+function renderSummary(){
+  document.getElementById('ndsum-total').textContent = NODES.length;
+  document.getElementById('ndsum-online').textContent = NODES.filter(n=>n.status==='online').length;
+  let cores = 0, ram = 0;
+  NODES.forEach(n=>{
+    const m = n.metrics || {};
+    cores += Number(m.cpu_cores || 0);
+    ram += Number(m.ram_total_mb || 0);
+  });
+  document.getElementById('ndsum-cores').textContent = cores || '—';
+  document.getElementById('ndsum-ram').textContent = ram ? ((ram >= 1024 ? (ram/1024).toFixed(1)+' GB' : Math.round(ram)+' MB')) : '—';
+}
+
+function renderRuntimesHtml(n){
+  const rts = n.runtimes || (n.metrics && n.metrics.runtimes) || {};
+  const entries = Object.entries(rts).filter(([, v]) => !!v);
+  if(!entries.length) return '';
+  const shown = entries.slice(0, 5).map(([k, v]) => (
+    '<span class="rt-chip" title="' + esc(k + ': ' + v) + '">' + esc(k) + '</span>'
+  ));
+  if(entries.length > 5){
+    shown.push('<span class="rt-chip">+' + (entries.length - 5) + '</span>');
+  }
+  return '<div class="d-flex flex-wrap gap-1 mt-1">' + shown.join('') + '</div>';
+}
+
+function renderNodes(){
+  renderSummary();
+  const body = document.getElementById('nodes-body');
+  if(!NODES.length){
+    body.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">'
+      + 'No VPS Hosting servers added yet. Click <b>+ Add VPS Hosting</b> to connect via SSH Key, Password, or 1-Click Agent.</td></tr>';
+    return;
+  }
+  body.innerHTML = NODES.map(n => {
+    const host = esc((n.user || 'root') + '@' + n.host) + ':' + (n.port || 22);
+    const m = n.metrics || {};
+    const hwParts = [];
+    if(m.cpu_cores) hwParts.push(m.cpu_cores + ' vCPU');
+    if(m.cpu_pct != null) hwParts.push('CPU ' + Number(m.cpu_pct).toFixed(0) + '%');
+    if(m.ram_total_mb) hwParts.push('RAM ' + Math.round(m.ram_used_mb||0) + '/' + Math.round(m.ram_total_mb) + 'M');
+    if(m.disk_total_gb) hwParts.push('Disk ' + Number(m.disk_used_gb||0).toFixed(0) + '/' + Number(m.disk_total_gb).toFixed(0) + 'G');
+    if(m.gpu_name) hwParts.push('GPU: ' + m.gpu_name);
+
+    const authBadges = [];
+    if(n.has_ssh_key) authBadges.push('<span class="auth-chip"><i class="fa-solid fa-key text-primary"></i>SSH Key</span>');
+    if(n.has_ssh_password) authBadges.push('<span class="auth-chip"><i class="fa-solid fa-lock text-success"></i>Password</span>');
+    if(n.agent_url) authBadges.push('<span class="auth-chip"><i class="fa-solid fa-bolt text-warning"></i>Agent</span>');
+
+    const canAutoDeploy = !!(n.has_ssh_key || n.has_ssh_password);
+
+    return '<tr>'
+      + '<td><b>' + esc(n.name) + '</b>'
+      + (n.os ? '<div class="text-muted" style="font-size:0.72rem;">' + esc(n.os) + '</div>' : '')
+      + (n.note ? '<div class="text-muted text-truncate" style="font-size:0.71rem;max-width:210px;">' + esc(n.note) + '</div>' : '')
+      + '</td>'
+      + '<td><code class="mono-code" style="font-size:0.76rem;">' + host + '</code>'
+      + '<div class="d-flex flex-wrap gap-1 mt-1">' + authBadges.join('') + '</div>'
+      + (n.agent_url ? '<div class="mono-code text-muted text-truncate mt-1" style="font-size:0.69rem;max-width:220px;">' + esc(n.agent_url) + '</div>' : '')
+      + '</td>'
+      + '<td class="tabular" style="font-size:0.75rem;">' + (hwParts.length ? esc(hwParts.join(' · ')) : '<span class="text-muted">Click Test &amp; Sync</span>')
+      + renderRuntimesHtml(n)
+      + (n.last_error ? '<div class="text-danger mt-1" style="font-size:0.7rem;">' + esc(n.last_error) + '</div>' : '')
+      + '</td>'
+      + '<td>' + statusBadge(n) + '</td>'
+      + '<td class="text-muted tabular" style="font-size:0.75rem;">' + fmtDate(n.last_seen) + '</td>'
+      + '<td class="text-nowrap">'
+      + '<a href="/super/terminal?node=' + encodeURIComponent(n.id) + '" class="btn btn-sm btn-dark me-1" title="Open Full Root Terminal &amp; Install Languages">'
+      + '<i class="fa-solid fa-terminal me-1"></i>Shell</a>'
+      + '<button class="btn btn-sm btn-outline-primary me-1" onclick="testNode(\'' + escJs(n.id) + '\', this)" title="Test Connection &amp; Sync Runtimes">'
+      + '<i class="fa-solid fa-plug-circle-check"></i></button>'
+      + (canAutoDeploy
+        ? '<button class="btn btn-sm btn-outline-success me-1" onclick="deployAgentSsh(\'' + escJs(n.id) + '\', this)" title="Auto-Install 1-Click Agent via SSH"><i class="fa-solid fa-bolt"></i></button>'
+        : '')
+      + '<button class="btn btn-sm btn-outline-secondary me-1" onclick="showAgentScript(\'' + escJs(n.id) + '\')" title="Copy Manual 1-Click Agent Command">'
+      + '<i class="fa-solid fa-code"></i></button>'
+      + '<button class="btn btn-sm btn-outline-secondary me-1" onclick="openNodeModal(\'' + escJs(n.id) + '\')" title="Edit VPS Hosting">'
+      + '<i class="fa-solid fa-pen"></i></button>'
+      + '<button class="btn btn-sm btn-outline-danger" onclick="deleteNode(\'' + escJs(n.id) + '\')" title="Delete VPS Hosting">'
+      + '<i class="fa-solid fa-trash"></i></button>'
+      + '</td></tr>';
+  }).join('');
+}
+
+async function loadNodes(){
+  try{
+    const r = await window.apiFetch('/admin/api/nodes');
+    if(!r.ok){ showAlert('Server returned HTTP ' + r.status); return; }
+    const j = await r.json();
+    if(!j.ok){ showAlert(j.error || 'Could not load VPS hosts'); return; }
+    NODES = j.data || [];
+    renderNodes();
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+async function openNodeModal(id){
+  clearErr();
+  await loadSshKeys();
+  EDITING_ID = id || null;
+  const t = document.getElementById('nodeModalTitle');
+  if(id){
+    const n = NODES.find(x => x.id === id);
+    if(!n) return;
+    t.textContent = 'Edit VPS Hosting — ' + n.name;
+    document.getElementById('nd-name').value = n.name || '';
+    document.getElementById('nd-host').value = n.host || '';
+    document.getElementById('nd-port').value = n.port || 22;
+    document.getElementById('nd-user').value = n.user || 'root';
+    document.getElementById('nd-os').value   = n.os || '';
+    document.getElementById('nd-note').value = n.note || '';
+    document.getElementById('nd-agent-url').value = n.agent_url || '';
+    document.getElementById('nd-agent-key').value = '';
+    document.getElementById('nd-ssh-pass').value = '';
+    document.getElementById('nd-ssh-key').value = '';
+    populateVaultKeySelect(n.ssh_key_id || '');
+    if(n.has_ssh_password && !n.has_ssh_key) switchNodeMethod('pass');
+    else if(n.agent_url && !n.has_ssh_key && !n.has_ssh_password) switchNodeMethod('agent');
+    else switchNodeMethod('key');
+  } else {
+    t.textContent = 'Add VPS Hosting';
+    document.getElementById('nd-name').value = '';
+    document.getElementById('nd-host').value = '';
+    document.getElementById('nd-port').value = 22;
+    document.getElementById('nd-user').value = 'root';
+    document.getElementById('nd-os').value   = '';
+    document.getElementById('nd-note').value = '';
+    document.getElementById('nd-agent-url').value = '';
+    document.getElementById('nd-agent-key').value = '';
+    document.getElementById('nd-ssh-pass').value = '';
+    document.getElementById('nd-ssh-key').value = '';
+    populateVaultKeySelect('');
+    switchNodeMethod('key');
+  }
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('nodeModal')).show();
+}
+
+async function saveNode(){
+  clearErr();
+  const keyId = document.getElementById('nd-ssh-key-id').value.trim();
+  const ak = document.getElementById('nd-agent-key').value.trim();
+  const sp = document.getElementById('nd-ssh-pass').value;
+  const sk = document.getElementById('nd-ssh-key').value.trim();
+  const au = document.getElementById('nd-agent-url').value.trim();
+
+  let authType = 'both';
+  if(!au && ACTIVE_METHOD === 'key') authType = 'ssh_key';
+  else if(!au && ACTIVE_METHOD === 'pass') authType = 'ssh_password';
+  else if(au && ACTIVE_METHOD === 'agent' && !keyId && !sk && !sp) authType = 'agent';
+
+  const body = {
+    name: document.getElementById('nd-name').value.trim(),
+    host: document.getElementById('nd-host').value.trim(),
+    port: parseInt(document.getElementById('nd-port').value, 10) || 22,
+    user: document.getElementById('nd-user').value.trim() || 'root',
+    os:   document.getElementById('nd-os').value.trim(),
+    note: document.getElementById('nd-note').value.trim(),
+    auth_type: authType,
+    agent_url: au,
+    ssh_key_id: keyId,
+  };
+  if(ak) body.agent_key = ak;
+  if(sp) body.ssh_password = sp;
+  if(sk) body.ssh_key = sk;
+
+  if(!body.name || !body.host){
+    showModalAlert('nd-modal-alert', 'Hosting name and Server Host/IP are required.');
+    return;
+  }
+  const btn = document.getElementById('nd-save-btn');
+  btn.disabled = true;
+  try{
+    const url = EDITING_ID ? ('/admin/api/nodes/' + encodeURIComponent(EDITING_ID)) : '/admin/api/nodes';
+    const r = await window.apiFetch(url, {
+      method: EDITING_ID ? 'PUT' : 'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body),
+    });
+    const j = await r.json();
+    if(!j.ok){ showModalAlert('nd-modal-alert', j.error || 'Save failed'); return; }
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('nodeModal')).hide();
+    showAlert('VPS Hosting saved. Click Test or Shell to connect.', 'success');
+    await loadNodes();
+  }catch(e){ showModalAlert('nd-modal-alert', 'Network error: ' + e); }
+  finally{ btn.disabled = false; }
+}
+
+async function testNode(id, btn){
+  if(btn) btn.disabled = true;
+  try{
+    const r = await window.apiFetch('/admin/api/nodes/' + encodeURIComponent(id) + '/test', {method:'POST'});
+    const j = await r.json();
+    if(!j.ok){ showAlert(j.error || 'Probe failed', 'danger'); return; }
+    showAlert(j.message || (j.online ? 'Online' : 'Offline'), j.online ? 'success' : 'warning');
+    await loadNodes();
+  }catch(e){ showAlert('Network error: ' + e); }
+  finally{ if(btn) btn.disabled = false; }
+}
+
+async function deployAgentSsh(id, btn){
+  if(!confirm('Auto-install and launch the Hosting Agent (port 9105) on this VPS via SSH?')) return;
+  if(btn) btn.disabled = true;
+  showAlert('Installing Hosting Agent via SSH… please wait.', 'info');
+  try{
+    const r = await window.apiFetch('/admin/api/nodes/' + encodeURIComponent(id) + '/deploy-agent', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({port: 9105}),
+    });
+    const j = await r.json();
+    if(!j.ok){ showAlert(j.error || 'Auto-install failed', 'danger'); return; }
+    showAlert('Hosting Agent installed & synced: ' + (j.message || 'Online'), 'success');
+    await loadNodes();
+  }catch(e){ showAlert('Network error: ' + e); }
+  finally{ if(btn) btn.disabled = false; }
+}
+
+async function testAllNodes(){
+  for(const n of NODES){
+    await testNode(n.id);
+  }
+}
+
+async function showAgentScript(id){
+  try{
+    const r = await window.apiFetch('/admin/api/nodes/' + encodeURIComponent(id) + '/agent-script');
+    const j = await r.json();
+    if(!j.ok){ showAlert(j.error || 'Could not generate script'); return; }
+    document.getElementById('nd-agent-script-pre').textContent = j.command || '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('agentScriptModal')).show();
+  }catch(e){ showAlert('Error: ' + e); }
+}
+
+async function deleteNode(id){
+  if(!confirm('Delete this VPS Hosting server?')) return;
+  clearErr();
+  try{
+    const r = await window.apiFetch('/admin/api/nodes/' + encodeURIComponent(id), {method:'DELETE'});
+    const j = await r.json();
+    if(!j.ok){ showAlert(j.error || 'Delete failed'); return; }
+    showAlert('VPS Hosting removed.', 'success');
+    await loadNodes();
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+window.onReady(function(){
+  loadSshKeys();
+  loadNodes();
+});
+</script>
+{% endblock %}

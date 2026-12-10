@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: autostore-saas
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: AUTOSTORE_WEB_PORT
+        value: "8091"
+      - key: AUTOSTORE_DATA_DIR
+        value: "/app/autoshops/data"
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: AUTOSTORE_AUTO_INSTALL
+        value: "1"
+      - key: ADMIN_WEB_TOKEN
+        sync: false
+      - key: SUPER_ADMIN_TOKEN
+        sync: false
+      - key: BOT_TOKEN
+        sync: false
+    # Optional Render Persistent Disk (available on paid plans):
+    # disk:
+    #   name: autostore-data
+    #   mountPath: /data
+    #   sizeGB: 1

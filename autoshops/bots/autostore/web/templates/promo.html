@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% block title %}Promo Codes — Auto Store Admin{% endblock %}
+{% block page_title %}Promo Codes{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h5 class="mb-0">🎟️ Promo Codes</h5>
+  <button class="btn btn-primary" onclick="openCreateModal()"
+          style="background:linear-gradient(135deg,#4361ee,#3a0ca3);border:none;">
+    <i class="fa-solid fa-plus me-1"></i>Create Promo Code
+  </button>
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-striped table-hover align-middle mb-0">
+        <thead style="background:#f0f2ff;">
+          <tr style="border-bottom:2px solid #4361ee;">
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Code</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Amount</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Uses</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Note</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Created</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="promo-body">
+          <tr><td colspan="6" class="text-center text-muted py-4">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Create Promo Code Modal -->
+<div class="modal fade" id="promoModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">🎟️ Create Promo Code</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label fw-semibold">Code <span class="text-muted small">(leave blank for auto-generate)</span></label>
+            <input type="text" class="form-control" id="pc-code"
+                   placeholder="e.g. GIFT2024" style="text-transform:uppercase;"
+                   oninput="this.value=this.value.toUpperCase()">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Amount <span class="text-danger">*</span></label>
+            <div class="input-group">
+              <input type="number" class="form-control" id="pc-amount"
+                     step="0.01" min="0.01" placeholder="5.00">
+              <span class="input-group-text" id="pc-currency">USDT</span>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Max Uses <span class="text-danger">*</span></label>
+            <input type="number" class="form-control" id="pc-max"
+                   min="1" value="1" placeholder="1">
+            <div class="form-text">Each user can use this code only once.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">Note <span class="text-muted small">(optional)</span></label>
+            <input type="text" class="form-control" id="pc-note"
+                   placeholder="e.g. New Year Gift, Special Offer…" maxlength="100">
+          </div>
+          <div class="col-12">
+            <div class="form-check form-switch mt-1">
+              <input class="form-check-input" type="checkbox" id="pc-channel-post" checked>
+              <label class="form-check-label fw-semibold" for="pc-channel-post">
+                📢 Post to the official channel automatically (Post to Official Channels)
+              </label>
+              <div class="form-text">The code is posted to the channel with an <b>Active Now</b> button, so customers can claim it with one click.</div>
+            </div>
+          </div>
+        </div>
+        <div class="alert alert-info py-2 px-3 mt-3 mb-0 small">
+          <i class="fa-solid fa-circle-info me-1"></i>
+          When all <b>Max Uses</b> are exhausted, the code is <b>automatically deleted</b>.
+          Each user can use any code only once.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" onclick="createPromo()">
+          <i class="fa-solid fa-plus me-1"></i>Create
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function getPromoModal() {
+  const el = document.getElementById('promoModal');
+  return el ? bootstrap.Modal.getOrCreateInstance(el) : null;
+}
+let shopCur = 'USDT';
+
+function fmtDate(ts) {
+  if (!ts) return '—';
+  return new Date(ts * 1000).toLocaleDateString('en-GB', {day:'2-digit',month:'short',year:'numeric'});
+}
+
+function esc(t){ return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+async function loadPromos() {
+  const tbody = document.getElementById('promo-body');
+  try {
+    const r = await window.apiFetch('/admin/api/promo');
+    if (r.redirected || r.status === 401) {
+      window.location.href = (window.__PANEL_PREFIX || '') + '/admin/login';
+      return;
+    }
+    const raw = await r.text();
+    let j;
+    try {
+      j = JSON.parse(raw);
+    } catch(parseErr) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-3">❌ Server returned invalid response (HTTP ${r.status})</td></tr>`;
+      return;
+    }
+    if (!j.ok) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-3">❌ ${esc(j.error||'Error')}</td></tr>`;
+      return;
+    }
+    if (j.currency) {
+      shopCur = j.currency;
+      const curEl = document.getElementById('pc-currency');
+      if (curEl) curEl.textContent = shopCur;
+    }
+
+    const list = Array.isArray(j.data) ? j.data : [];
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No promo codes yet — create one above.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(pc => {
+      const pct = pc.max_uses > 0 ? Math.round((pc.used / pc.max_uses) * 100) : 0;
+      const barColor = pct >= 100 ? '#e63946' : pct >= 50 ? '#f4a261' : '#06d6a0';
+      return `
+        <tr>
+          <td>
+            <code class="fw-bold" style="font-size:1rem;letter-spacing:0.1em;">${esc(pc.code)}</code>
+            <button class="btn btn-sm btn-link p-0 ms-1" onclick="copyCode('${esc(pc.code)}')" title="Copy">
+              <i class="fa-solid fa-copy fa-xs text-muted"></i>
+            </button>
+          </td>
+          <td><span class="badge" style="background:#4361ee;font-size:0.9rem;">${pc.amount} ${shopCur}</span></td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <span class="small">${pc.used} / ${pc.max_uses}</span>
+              <div style="width:60px;height:6px;background:#e9ecef;border-radius:3px;overflow:hidden;">
+                <div style="width:${pct}%;height:100%;background:${barColor};border-radius:3px;transition:.3s;"></div>
+              </div>
+              <span class="badge ${pc.remaining > 0 ? 'bg-success' : 'bg-danger'}">${pc.remaining} left</span>
+            </div>
+          </td>
+          <td class="text-muted small">${esc(pc.note) || '—'}</td>
+          <td class="text-muted small">${fmtDate(pc.created)}</td>
+          <td>
+            <button class="btn btn-sm btn-outline-danger" onclick="deletePromo('${esc(pc.code)}')">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch(e) {
+    tbody.innerHTML =
+      `<tr><td colspan="6" class="text-center text-danger py-3">❌ Network error: ${esc(String(e))}</td></tr>`;
+  }
+}
+
+function copyCode(code) {
+  navigator.clipboard?.writeText(code).then(() => {
+    const el = document.createElement('div');
+    el.className = 'alert alert-success position-fixed bottom-0 end-0 m-3 py-2 px-3';
+    el.style.zIndex = '9999';
+    el.innerHTML = `<i class="fa-solid fa-copy me-1"></i>Copied: <b>${esc(code)}</b>`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2000);
+  });
+}
+
+function openCreateModal() {
+  document.getElementById('pc-code').value   = '';
+  document.getElementById('pc-amount').value = '';
+  document.getElementById('pc-max').value    = '1';
+  document.getElementById('pc-note').value   = '';
+  const m = getPromoModal(); if (m) m.show();
+}
+
+async function createPromo() {
+  const code       = document.getElementById('pc-code').value.trim().toUpperCase();
+  const amount     = parseFloat(document.getElementById('pc-amount').value);
+  const max_uses   = parseInt(document.getElementById('pc-max').value) || 1;
+  const note       = document.getElementById('pc-note').value.trim();
+  const auto_post  = document.getElementById('pc-channel-post') ? document.getElementById('pc-channel-post').checked : true;
+
+  if (!isFinite(amount) || amount <= 0) { alert('Enter a valid amount.'); return; }
+
+  const btn = document.querySelector('[onclick="createPromo()"]');
+  if (btn) { btn.disabled = true; btn.textContent = 'Creating…'; }
+  try {
+    const r = await window.apiFetch('/admin/api/promo', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({code: code || null, amount, max_uses, note, auto_post})
+    });
+    const raw = await r.text();
+    let j;
+    try { j = JSON.parse(raw); } catch(_) {
+      alert('Server error: ' + raw.substring(0, 150));
+      return;
+    }
+    if (j.ok) {
+      const m = getPromoModal(); if (m) m.hide();
+      const created = j.data?.code || '?';
+      const toast = document.createElement('div');
+      toast.className = 'alert alert-success position-fixed bottom-0 end-0 m-3 py-2 px-3 shadow';
+      toast.style.zIndex = '9999';
+      toast.innerHTML = `<i class="fa-solid fa-check-circle me-1"></i> Code <b>${esc(created)}</b> created!` +
+        (auto_post ? ` <small class="d-block text-muted">It was posted to the official channel.</small>` : '');
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 4000);
+      loadPromos();
+    } else {
+      alert('❌ ' + (j.error || 'Failed'));
+    }
+  } catch(e) {
+    alert('Network error: ' + e);
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-plus me-1"></i>Create'; }
+  }
+}
+
+async function deletePromo(code) {
+  if (!confirm(`Delete promo code "${code}"?\n\nThis cannot be undone.`)) return;
+  try {
+    const r = await window.apiFetch(`/admin/api/promo/${encodeURIComponent(code)}`, {method:'DELETE'});
+    const raw = await r.text();
+    let j;
+    try { j = JSON.parse(raw); } catch(_) {
+      alert('Server error: ' + raw.substring(0, 150));
+      return;
+    }
+    if (j.ok) loadPromos();
+    else alert('❌ ' + (j.error || 'Failed'));
+  } catch(e) {
+    alert('Network error: ' + e);
+  }
+}
+
+window.onReady(function () {
+  window.apiFetch('/admin/api/products').then(r=>r.json()).then(j=>{
+    if (j.ok && j.currency) {
+      shopCur = j.currency;
+      const el = document.getElementById('pc-currency');
+      if (el) el.textContent = shopCur;
+    }
+  }).catch(()=>{});
+  loadPromos();
+});
+</script>
+{% endblock %}

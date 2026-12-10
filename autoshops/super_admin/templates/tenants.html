@@ -1,0 +1,1098 @@
+{% extends "super_base.html" %}
+{% block title %}Clients &amp; Bots — Super Admin{% endblock %}
+{% block page_title %}Clients &amp; Bots{% endblock %}
+
+{% block extra_css %}
+{{ super() }}
+<style>
+  .tn-filter-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 10px; margin-bottom: 14px;
+  }
+  .tn-tabs {
+    display: inline-flex; gap: 4px; background: #e2e8f0; padding: 3px; border-radius: 10px;
+    flex-wrap: wrap;
+  }
+  .tn-tab {
+    border: 0; background: transparent; color: #475569; font-size: 0.78rem;
+    font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+    transition: background .15s, color .15s; white-space: nowrap;
+  }
+  .tn-tab:hover { color: #0f172a; }
+  .tn-tab.active { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+  .tn-access-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+    border-top: 1px solid #f1f5f9; padding-top: 12px; margin-top: 12px;
+  }
+  .tn-access-box {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 10px 12px; min-width: 0;
+  }
+  @media (max-width: 1120px) { .tn-access-grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 760px) { .tn-access-grid { grid-template-columns: 1fr; } }
+  .tn-link-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .tn-url {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.75rem; color: #334155; word-break: break-all;
+  }
+  .tn-cred-row {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px;
+    font-size: 0.75rem; color: #64748b;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h5 class="mb-0 fw-bold">Clients &amp; Bots Hosting</h5>
+    <p class="text-muted small mb-0">Provision isolated client workspaces — each client receives their own Admin Panel link, Storefront link, login token, and Telegram bot process.</p>
+  </div>
+  <button class="btn btn-primary" onclick="openAddModal()"
+          style="background:#673de6;border:none;">
+    <i class="fa-solid fa-plus me-1"></i>Add Client
+  </button>
+</div>
+
+<div id="tn-alert" class="alert py-2 mb-3" style="display:none;font-size:0.85rem;"></div>
+
+<!-- Summary strip -->
+<div class="row g-2 mb-3" id="tn-summary">
+  <div class="col-6 col-md-3">
+    <div class="card saas-card text-center py-2 px-2">
+      <div class="fw-bold fs-5 tabular" id="tnsum-live" style="color:#059669;">—</div>
+      <div class="text-muted" style="font-size:0.72rem;">Running Bots</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card saas-card text-center py-2 px-2">
+      <div class="fw-bold fs-5 tabular" id="tnsum-web" style="color:#673de6;">—</div>
+      <div class="text-muted" style="font-size:0.72rem;">Active Web + Bot</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card saas-card text-center py-2 px-2">
+      <div class="fw-bold fs-5 tabular" id="tnsum-users" style="color:#4361ee;">—</div>
+      <div class="text-muted" style="font-size:0.72rem;">Total Shop Users</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card saas-card text-center py-2 px-2">
+      <div class="fw-bold fs-5 tabular" id="tnsum-mrr" style="color:#d97706;">—</div>
+      <div class="text-muted" style="font-size:0.72rem;">Subscription MRR</div>
+    </div>
+  </div>
+</div>
+
+<!-- Filter & Search Toolbar -->
+<div class="tn-filter-bar">
+  <div class="tn-tabs" id="tn-filter-tabs">
+    <button type="button" class="tn-tab active" data-filter="all" onclick="setFilter('all', this)">All Clients</button>
+    <button type="button" class="tn-tab" data-filter="web" onclick="setFilter('web', this)">Web + Bot</button>
+    <button type="button" class="tn-tab" data-filter="admin" onclick="setFilter('admin', this)">Bot Only</button>
+    <button type="button" class="tn-tab" data-filter="expiring" onclick="setFilter('expiring', this)">Expiring Soon</button>
+    <button type="button" class="tn-tab" data-filter="suspended" onclick="setFilter('suspended', this)">Suspended</button>
+  </div>
+  <div style="min-width:240px;max-width:340px;flex:1;">
+    <input type="search" class="form-control form-control-sm" id="tn-search"
+           placeholder="Search by shop, owner, ID or Telegram ID…" oninput="renderTenants()">
+  </div>
+</div>
+
+<!-- Client list -->
+<div id="tenants-list">
+  <div class="text-center text-muted py-4">Loading…</div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     ADD / EDIT MODAL
+════════════════════════════════════════ -->
+<div class="modal fade" id="tenantModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="tenantModalTitle">Add Client Workspace</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="tn-modal-alert" class="alert py-2 mb-3" style="display:none;font-size:0.84rem;"></div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Owner / Admin Name</label>
+            <input type="text" class="form-control" id="tn-admin-name" placeholder="e.g. Rahim">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Shop / Client Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="tn-name" placeholder="e.g. Rahim Digital Store">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Subscription Package</label>
+            <select class="form-select" id="tn-package" onchange="onPackageChange()">
+              <option value="">— custom / no package —</option>
+            </select>
+            <div class="form-text small text-success fw-semibold mt-1" id="tn-package-info"></div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Included Service Mode</label>
+            <select class="form-select" id="tn-kind">
+              <option value="web">Web + Bot (Client Admin + Storefront + Bot)</option>
+              <option value="admin">Bot Only (Telegram Bot only)</option>
+            </select>
+            <div class="form-text" style="font-size:0.72rem;">Auto-filled from package, or override here.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Expires At</label>
+            <input type="date" class="form-control" id="tn-expires">
+            <div class="form-text" style="font-size:0.72rem;">Auto-set from package duration.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Subscription Status</label>
+            <select class="form-select" id="tn-sub-status">
+              <option value="active">Active</option>
+              <option value="suspended">Suspended (blocks web &amp; bot)</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Admin Telegram ID</label>
+            <input type="text" class="form-control mono-code" id="tn-admin-id" placeholder="e.g. 8877845282">
+            <div class="form-text" style="font-size:0.72rem;">Numeric Telegram ID — owns this shop in Telegram.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Client Admin Login Token</label>
+            <div class="input-group">
+              <input type="text" class="form-control mono-code" id="tn-admin-token" placeholder="Auto-generated cs_... if empty">
+              <button class="btn btn-outline-secondary" type="button" onclick="genClientToken()" title="Generate token">
+                <i class="fa-solid fa-dice"></i>
+              </button>
+            </div>
+            <div class="form-text" style="font-size:0.72rem;">Client uses this password to sign in to their Admin Panel.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">Telegram Bot Token</label>
+            <div class="input-group">
+              <input type="password" class="form-control mono-code" id="tn-token" placeholder="123456789:AAE...">
+              <button class="btn btn-outline-secondary" type="button"
+                      onclick="var i=document.getElementById('tn-token');i.type=i.type==='password'?'text':'password'">
+                <i class="fa-regular fa-eye"></i>
+              </button>
+            </div>
+            <div class="form-text" style="font-size:0.72rem;">From @BotFather. Isolated per client workspace.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Assigned VPS Node <span class="text-muted fw-normal">(optional)</span></label>
+            <select class="form-select" id="tn-node">
+              <option value="">Local Host Server (Default)</option>
+            </select>
+          </div>
+          <div class="col-md-6 d-flex align-items-end">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="tn-terminal" role="switch">
+              <label class="form-check-label fw-semibold" for="tn-terminal">
+                Allow read-only directory terminal inspection
+              </label>
+            </div>
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">Internal Note</label>
+            <textarea class="form-control" id="tn-note" rows="2" placeholder="Billing notes, domain preferences…"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="tn-save-btn" onclick="saveTenant()"
+                style="background:#673de6;border:none;">
+          <i class="fa-solid fa-check me-1"></i>Save Workspace
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     PROVISIONED CREDENTIALS MODAL
+════════════════════════════════════════ -->
+<div class="modal fade" id="credsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#0f172a;color:#fff;">
+        <h5 class="modal-title mb-0"><i class="fa-solid fa-circle-check me-2 text-success"></i>Workspace Provisioned</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="creds-modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" onclick="copyAllCreds()" id="creds-copy-all-btn">
+          <i class="fa-regular fa-copy me-1"></i>Copy All Credentials
+        </button>
+        <button type="button" class="btn btn-primary" data-bs-dismiss="modal" style="background:#673de6;border:none;">Done</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     VIEW MODAL — full detail + controls
+════════════════════════════════════════ -->
+<div class="modal fade" id="tnViewModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#14112e;color:#fff;">
+        <div>
+          <h5 class="modal-title mb-0" id="tv-title">Client Detail</h5>
+          <small id="tv-sub" class="opacity-75"></small>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap p-3 border-bottom" style="background:#f8fafc;">
+          <span id="tv-status-badge"></span>
+          <button class="btn btn-sm btn-success" id="tv-btn-start" onclick="tvAct('start')" style="display:none;">
+            <i class="fa-solid fa-play me-1"></i>Start
+          </button>
+          <button class="btn btn-sm btn-danger" id="tv-btn-stop" onclick="tvAct('stop')" style="display:none;">
+            <i class="fa-solid fa-stop me-1"></i>Stop
+          </button>
+          <button class="btn btn-sm btn-warning" id="tv-btn-restart" onclick="tvAct('restart')">
+            <i class="fa-solid fa-rotate me-1"></i>Restart
+          </button>
+          <div class="ms-auto d-flex gap-2">
+            <button class="btn btn-sm btn-outline-secondary" onclick="tvDownloadDB()">
+              <i class="fa-solid fa-download me-1"></i>Download DB
+            </button>
+            <button class="btn btn-sm btn-outline-secondary" id="tv-terminal-btn"
+                    onclick="switchViewTab('terminal')" style="display:none;">
+              <i class="fa-solid fa-terminal me-1"></i>Terminal
+            </button>
+          </div>
+        </div>
+
+        <div class="d-flex border-bottom px-3 pt-2 gap-1" style="background:#f8fafc;">
+          <button class="btn btn-link px-3 py-2 text-decoration-none tv-tab active" data-tab="stats"
+                  onclick="switchViewTab('stats')" style="font-size:0.83rem;border-bottom:2px solid #673de6;color:#673de6;">
+            Stats
+          </button>
+          <button class="btn btn-link px-3 py-2 text-decoration-none tv-tab" data-tab="server"
+                  onclick="switchViewTab('server')" style="font-size:0.83rem;border-bottom:2px solid transparent;">
+            Server
+          </button>
+          <button class="btn btn-link px-3 py-2 text-decoration-none tv-tab" data-tab="log"
+                  onclick="switchViewTab('log')" style="font-size:0.83rem;border-bottom:2px solid transparent;">
+            Log
+          </button>
+          <button class="btn btn-link px-3 py-2 text-decoration-none tv-tab" data-tab="terminal"
+                  id="tv-terminal-tab" onclick="switchViewTab('terminal')"
+                  style="font-size:0.83rem;border-bottom:2px solid transparent;display:none;">
+            Terminal
+          </button>
+        </div>
+
+        <div id="tv-tab-stats" class="tv-panel p-3">
+          <div class="row g-2" id="tv-stats-grid">
+            <div class="col-12 text-center text-muted py-3">Loading…</div>
+          </div>
+        </div>
+
+        <div id="tv-tab-server" class="tv-panel p-3" style="display:none;">
+          <div id="tv-server-body">Loading…</div>
+        </div>
+
+        <div id="tv-tab-log" class="tv-panel" style="display:none;">
+          <pre id="tv-log" class="bg-dark text-light m-0 p-3"
+               style="max-height:420px;overflow:auto;font-size:0.74rem;white-space:pre-wrap;">Loading…</pre>
+        </div>
+
+        <div id="tv-tab-terminal" class="tv-panel" style="display:none;">
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2 border-bottom" style="background:#18181b;color:#d4d4d8;font-size:0.74rem;border-color:#27272a !important;">
+            <div class="d-flex flex-wrap gap-1 align-items-center">
+              <span class="me-1" style="color:#9ca3af;">Quick:</span>
+              <button type="button" class="btn btn-sm py-0 px-2" style="background:#27272a;color:#e5e7eb;border:1px solid #3f3f46;font-size:0.72rem;font-family:monospace;" onclick="runTermCmd('pwd')">pwd</button>
+              <button type="button" class="btn btn-sm py-0 px-2" style="background:#27272a;color:#e5e7eb;border:1px solid #3f3f46;font-size:0.72rem;font-family:monospace;" onclick="runTermCmd('ls -la')">ls -la</button>
+              <button type="button" class="btn btn-sm py-0 px-2" style="background:#27272a;color:#e5e7eb;border:1px solid #3f3f46;font-size:0.72rem;font-family:monospace;" onclick="runTermCmd('tail -n 35 bot.log')">tail -n 35 bot.log</button>
+              <button type="button" class="btn btn-sm py-0 px-2" style="background:#27272a;color:#e5e7eb;border:1px solid #3f3f46;font-size:0.72rem;font-family:monospace;" onclick="runTermCmd('du -sh .')">du -sh .</button>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <span style="color:#facc15;font-size:0.7rem;">PS Read-only Sandbox</span>
+              <button type="button" class="btn btn-sm py-0 px-2" style="background:#27272a;color:#e5e7eb;border:1px solid #3f3f46;font-size:0.72rem;" onclick="clearTvTerm()">
+                <i class="fa-solid fa-eraser me-1"></i>Clear
+              </button>
+            </div>
+          </div>
+          <div id="tv-term-screen" onclick="focusTvPrompt()"
+               style="background:#0c0c0c;color:#d4d4d8;height:360px;overflow-y:auto;padding:14px 16px;font-family:'Cascadia Mono','Cascadia Code',Consolas,monospace;font-size:0.82rem;line-height:1.5;cursor:text;">
+            <div id="tv-term-output" style="white-space:pre-wrap;"></div>
+            <div class="d-flex align-items-center gap-2 mt-1">
+              <span style="white-space:nowrap;flex-shrink:0;"><span style="color:#facc15;">PS</span> <span id="tv-term-cwd" style="color:#38bdf8;">~</span><span style="color:#e5e7eb;">&gt;</span></span>
+              <input type="text" id="tv-term-input" autocomplete="off" spellcheck="false" autocapitalize="off"
+                     style="background:transparent;border:0;outline:none;color:#ffffff;font-family:inherit;font-size:inherit;flex:1;min-width:80px;padding:0;caret-color:#fff;"
+                     onkeydown="tvTermKeyDown(event)">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<script>
+let TENANTS = [];
+let PLANS = [];
+let NODES = [];
+let EDITING_ID = null;
+let VIEW_ID = null;
+let ACTIVE_FILTER = 'all';
+let LAST_CREDS_TEXT = '';
+let TV_TERM_CWD = '';
+
+function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmtDate(ts){if(!ts)return '—';try{return new Date(ts*1000).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});}catch(e){return '—';}}
+function fmtUptime(sec){if(!sec)return '—';const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);if(d)return d+'d '+h+'h';if(h)return h+'h '+m+'m';return m+'m';}
+function daysLeft(ts){if(!ts)return null;return Math.ceil((ts*1000-Date.now())/86400000);}
+
+function showAlert(msg,type='danger'){
+  const el=document.getElementById('tn-alert');
+  if(el){
+    el.className='alert alert-'+type+' py-2 mb-3';
+    el.textContent=msg;el.style.display='block';
+    setTimeout(()=>el.style.display='none',7000);
+  }
+}
+
+function showModalAlert(msg,type='danger'){
+  const el=document.getElementById('tn-modal-alert');
+  if(!el){ showAlert(msg,type); return; }
+  if(!msg){ el.style.display='none'; el.textContent=''; return; }
+  el.className='alert alert-'+type+' py-2 mb-3';
+  el.textContent=msg;
+  el.style.display='block';
+  try{ el.scrollIntoView({behavior:'smooth', block:'nearest'}); }catch(_e){}
+}
+
+async function copyText(txt, btn){
+  if(!txt) return;
+  try{
+    await navigator.clipboard.writeText(txt);
+    if(btn){
+      const orig=btn.innerHTML;
+      btn.innerHTML='<i class="fa-solid fa-check text-success"></i> Copied';
+      setTimeout(()=>btn.innerHTML=orig, 1400);
+    } else {
+      showAlert('Copied to clipboard','success');
+    }
+  }catch(e){ showAlert('Clipboard blocked — copy manually: '+txt,'warning'); }
+}
+
+function setFilter(f, btn){
+  ACTIVE_FILTER = f;
+  document.querySelectorAll('#tn-filter-tabs .tn-tab').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  renderTenants();
+}
+
+function toggleTokReveal(id){
+  const el=document.getElementById('tok-vis-'+id);
+  const t=TENANTS.find(x=>x.id===id);
+  if(!el||!t) return;
+  const shown=el.dataset.shown==='1';
+  el.textContent = shown ? ('••••••••' + String(t.admin_token||'').slice(-4)) : (t.admin_token||'—');
+  el.dataset.shown = shown ? '0' : '1';
+}
+
+function quotaBar(used_val, limit_val, label, color, unit){
+  const u = unit || '%';
+  const ratio = limit_val > 0 ? Math.min(999, Math.round(used_val / limit_val * 100)) : null;
+  const display = limit_val > 0 ? limit_val + u + ' quota' : 'unlimited';
+  const barW = ratio != null ? Math.min(100, ratio) : 0;
+  const barColor = ratio != null && ratio > 100 ? '#dc2626' : color;
+  return '<div class="mb-2">'
+    + '<div class="d-flex justify-content-between" style="font-size:0.74rem;">'
+    + '<span class="fw-semibold">'+label+'</span>'
+    + '<span class="text-muted tabular">'+display+(ratio!=null?' · <b style="color:'+barColor+'">'+ratio+'%</b> used':'')+'</span>'
+    + '</div>'
+    + '<div class="progress" style="height:5px;">'
+    + '<div class="progress-bar" style="width:'+barW+'%;background:'+barColor+';transition:width .6s;"></div>'
+    + '</div></div>';
+}
+
+function tenantRow(t){
+  const live = t.running;
+  const suspended = t.sub_status === 'suspended';
+  const expired = !!t.expired;
+  const isWeb = (t.kind || 'web') === 'web';
+  const exLeft = daysLeft(t.expires_at);
+  const exClass = exLeft!==null&&exLeft<=3?'text-danger fw-bold':(exLeft!==null&&exLeft<=7?'text-warning fw-semibold':'text-muted');
+  const origin = window.location.origin;
+  const adminSsoPath = t.admin_sso_url || ('/t/' + encodeURIComponent(t.id) + '/admin/dashboard?sso=1');
+  const storePath = t.store_url || ('/t/' + encodeURIComponent(t.id) + '/store/');
+  const shareAdminUrl = t.share_admin_url || (origin + (t.admin_url || ('/t/'+t.id+'/admin/login')));
+  const shareStoreUrl = t.share_store_url || (origin + storePath);
+  const supportPath = '/super/support?ticket=' + encodeURIComponent(t.support_key || ('tenant_' + t.id));
+  const maskedTok = t.admin_token ? ('••••••••' + String(t.admin_token).slice(-4)) : '—';
+
+  const statusHtml = suspended
+    ? '<span class="badge bg-danger">SUSPENDED</span>'
+    : expired
+      ? '<span class="badge bg-warning">EXPIRED</span>'
+      : (live ? '<span class="badge bg-success">LIVE</span>' : '<span class="badge bg-secondary">STOPPED</span>');
+
+  const st = t.stats || {};
+  const subLabel = isWeb ? 'Web + Bot' : 'Bot Only';
+  const cpuTxt = Number(t.cpu_percent||0).toFixed(1) + (t.cpu_limit_pct ? '/' + t.cpu_limit_pct + '%' : '%');
+  const ramTxt = Math.round(t.ram_mb||0) + (t.ram_limit_mb ? '/' + Math.round(t.ram_limit_mb) + ' MB' : ' MB');
+  const storTxt = Number(t.storage_mb||0).toFixed(1) + (t.storage_limit_mb ? '/' + Math.round(t.storage_limit_mb) + ' MB' : ' MB');
+  const overBadge = (t.quota && t.quota.over) ? ' <span class="badge bg-danger">OVER QUOTA</span>' : '';
+
+  return '<div class="card saas-card mb-3">'
+    + '<div class="card-body py-3 px-4">'
+    + '<div class="d-flex align-items-start justify-content-between flex-wrap gap-3">'
+    + '  <div class="min-w-0">'
+    + '    <div class="d-flex align-items-center gap-2 flex-wrap">'
+    + '      <span class="fw-bold fs-6">' + esc(t.name || t.admin_name || 'Client') + '</span>'
+    + statusHtml + overBadge
+    + '    </div>'
+    + '    <div class="text-muted mt-1" style="font-size:0.78rem;">'
+    + '      <span>Owner: <b class="text-dark">' + esc(t.admin_name || '—') + '</b></span>'
+    + (t.admin_telegram_id ? ' · <span class="mono-code">TG ' + esc(t.admin_telegram_id) + '</span>' : '')
+    + ' · <span>' + esc(t.plan_name || 'Custom') + ' (' + subLabel + (t.plan_price ? ' · $' + Number(t.plan_price).toFixed(2) : '') + ')</span>'
+    + ' · <span class="' + exClass + ' tabular">' + (t.expires_at ? ('Expires ' + fmtDate(t.expires_at) + ' (' + exLeft + 'd)') : 'No expiry') + '</span>'
+    + '    </div>'
+    + '    <div class="text-muted mt-1 tabular" style="font-size:0.75rem;">'
+    + '      <span>Users: <b>' + Number(st.users||0).toLocaleString() + '</b></span>'
+    + ' · <span>Orders: <b>' + Number(st.orders||0).toLocaleString() + '</b></span>'
+    + ' · <span>Sales: <b>' + Number(st.revenue||0).toFixed(2) + '</b></span>'
+    + ' · <span>CPU ' + cpuTxt + ' · RAM ' + ramTxt + ' · Disk ' + storTxt + '</span>'
+    + '    </div>'
+    + '  </div>'
+
+    + '  <div class="d-flex gap-1 flex-wrap align-items-center flex-shrink-0">'
+    + (live
+      ? '<button class="btn btn-sm btn-outline-danger" onclick="quickAct(\''+escJs(t.id)+'\',\'stop\')" title="Stop Bot"><i class="fa-solid fa-stop"></i> Stop</button>'
+      : '<button class="btn btn-sm btn-success" onclick="quickAct(\''+escJs(t.id)+'\',\'start\')" title="Start Bot"><i class="fa-solid fa-play"></i> Start</button>')
+    + '    <button class="btn btn-sm btn-outline-secondary" onclick="renewTenant(\''+escJs(t.id)+'\')" title="Extend subscription by 30 days"><i class="fa-solid fa-calendar-plus"></i> +30d</button>'
+    + '    <button class="btn btn-sm ' + (suspended ? 'btn-outline-success' : 'btn-outline-warning') + '" onclick="toggleSuspend(\''+escJs(t.id)+'\',' + (suspended?'false':'true') + ')" title="' + (suspended?'Activate':'Suspend') + '">'
+    + (suspended ? '<i class="fa-solid fa-circle-check"></i> Activate' : '<i class="fa-solid fa-ban"></i> Suspend') + '</button>'
+    + '    <a href="'+supportPath+'" class="btn btn-sm btn-outline-primary" title="Message this client"><i class="fa-solid fa-comments"></i> Message</a>'
+    + '    <button class="btn btn-sm btn-outline-secondary" onclick="openView(\''+escJs(t.id)+'\')" title="Stats, Logs &amp; Terminal"><i class="fa-solid fa-chart-simple"></i></button>'
+    + '    <button class="btn btn-sm btn-outline-secondary" onclick="openEdit(\''+escJs(t.id)+'\')" title="Edit Client"><i class="fa-solid fa-pen"></i></button>'
+    + '    <button class="btn btn-sm btn-outline-danger" onclick="deleteTenant(\''+escJs(t.id)+'\')" title="Delete Client"><i class="fa-solid fa-trash"></i></button>'
+    + '  </div>'
+    + '</div>'
+
+    + '<div class="tn-access-grid">'
+    + '  <div class="tn-access-box">'
+    + '    <div class="fw-semibold" style="font-size:0.78rem;color:#0f172a;margin-bottom:4px;"><i class="fa-solid fa-gauge-high me-1" style="color:#673de6;"></i>1. Client Admin Panel</div>'
+    + (isWeb ? (
+        '    <div class="tn-link-row">'
+      + '      <span class="tn-url">' + esc(shareAdminUrl) + '</span>'
+      + '      <div class="d-flex gap-1 flex-shrink-0">'
+      + '        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="copyText(\''+escJs(shareAdminUrl)+'\', this)"><i class="fa-regular fa-copy"></i> Copy URL</button>'
+      + '        <button type="button" class="btn btn-sm btn-primary py-0 px-2" style="background:#673de6;border:none;" onclick="window.openWorkspacePreview(\''+escJs(adminSsoPath)+'\', \''+escJs((t.name||'Client')+' — Admin Panel')+'\', \''+escJs(shareAdminUrl)+'\')"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open Admin</button>'
+      + '      </div>'
+      + '    </div>'
+      + '    <div class="tn-cred-row">'
+      + '      <span>Admin Token:</span>'
+      + '      <code class="mono-code text-dark fw-semibold" id="tok-vis-'+esc(t.id)+'" data-shown="0">' + esc(maskedTok) + '</code>'
+      + '      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleTokReveal(\''+escJs(t.id)+'\')" title="Show/Hide token"><i class="fa-regular fa-eye"></i></button>'
+      + '      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="copyText(\''+escJs(t.admin_token||'')+'\', this)"><i class="fa-regular fa-copy"></i> Copy</button>'
+      + '      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="regenToken(\''+escJs(t.id)+'\')" title="Regenerate login token"><i class="fa-solid fa-rotate"></i></button>'
+      + '    </div>'
+    ) : '<div class="text-muted" style="font-size:0.78rem;">Web Admin disabled — Bot Only package.</div>')
+    + '  </div>'
+
+    + '  <div class="tn-access-box">'
+    + '    <div class="fw-semibold" style="font-size:0.78rem;color:#0f172a;margin-bottom:4px;"><i class="fa-solid fa-bag-shopping me-1" style="color:#059669;"></i>2. User Storefront (Mini App)</div>'
+    + (isWeb ? (
+        '    <div class="tn-link-row">'
+      + '      <span class="tn-url">' + esc(shareStoreUrl) + '</span>'
+      + '      <div class="d-flex gap-1 flex-shrink-0">'
+      + '        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="copyText(\''+escJs(shareStoreUrl)+'\', this)"><i class="fa-regular fa-copy"></i> Copy URL</button>'
+      + '        <button type="button" class="btn btn-sm btn-outline-success py-0 px-2" onclick="window.openWorkspacePreview(\''+escJs(storePath)+'\', \''+escJs((t.name||'Client')+' — User Storefront')+'\', \''+escJs(shareStoreUrl)+'\')"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open Store</button>'
+      + '      </div>'
+      + '    </div>'
+      + '    <div class="tn-cred-row"><span>Share this URL with customers or attach it to the Telegram Bot WebApp menu button.</span></div>'
+    ) : '<div class="text-muted" style="font-size:0.78rem;">User Storefront disabled — switch package or service mode to <b>Web + Bot</b> to enable.</div>')
+    + '  </div>'
+
+    + '  <div class="tn-access-box">'
+    + '    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">'
+    + '      <span class="fw-semibold" style="font-size:0.78rem;color:#0f172a;"><i class="fa-solid fa-terminal me-1" style="color:#0f172a;"></i>3. Client Terminal</span>'
+    + (t.allow_terminal
+        ? '<span class="badge bg-success" style="font-size:0.65rem;">ALLOWED</span>'
+        : '<span class="badge bg-secondary" style="font-size:0.65rem;">LOCKED</span>')
+    + '    </div>'
+    + '    <div class="d-flex align-items-center gap-1 flex-wrap mt-2">'
+    + '      <button type="button" class="btn btn-sm ' + (t.allow_terminal ? 'btn-outline-warning' : 'btn-outline-success') + ' py-0 px-2" onclick="toggleTerminalAccess(\''+escJs(t.id)+'\',' + (t.allow_terminal ? 'false' : 'true') + ')">'
+    + (t.allow_terminal ? '<i class="fa-solid fa-lock"></i> Lock' : '<i class="fa-solid fa-unlock"></i> Allow')
+    + '      </button>'
+    + (t.allow_terminal
+        ? ('<button type="button" class="btn btn-sm btn-dark py-0 px-2" onclick="openClientTerminal(\''+escJs(t.id)+'\')"><i class="fa-solid fa-terminal"></i> Open Terminal</button>')
+        : '<span class="text-muted" style="font-size:0.72rem;">Hidden from client panel</span>')
+    + '    </div>'
+    + '    <div class="tn-cred-row"><span>' + (t.allow_terminal ? 'Client can inspect their own shop folder &amp; logs.' : 'Enable above to grant read-only shell access.') + '</span></div>'
+    + '  </div>'
+    + '</div>'
+
+    + (t.last_error ? '<div class="mt-2 text-danger" style="font-size:0.75rem;"><i class="fa-solid fa-triangle-exclamation me-1"></i>'+esc(t.last_error)+'</div>' : '')
+    + '</div></div>';
+}
+
+function updateSummary(){
+  if(!TENANTS.length){
+    document.getElementById('tnsum-live').textContent='0/0';
+    document.getElementById('tnsum-web').textContent='0';
+    document.getElementById('tnsum-users').textContent='0';
+    document.getElementById('tnsum-mrr').textContent='$0.00';
+    return;
+  }
+  document.getElementById('tnsum-live').textContent=TENANTS.filter(t=>t.running).length+'/'+TENANTS.length;
+  document.getElementById('tnsum-web').textContent=TENANTS.filter(t=>(t.kind||'web')==='web'&&t.sub_status!=='suspended').length;
+  let u=0,mrr=0;
+  TENANTS.forEach(t=>{
+    const st=t.stats||{};
+    u+=Number(st.users||0);
+    if(t.sub_status!=='suspended'&&!t.expired) mrr+=Number(t.plan_price||0);
+  });
+  document.getElementById('tnsum-users').textContent=u.toLocaleString();
+  document.getElementById('tnsum-mrr').textContent='$'+mrr.toFixed(2);
+}
+
+function renderTenants(){
+  const box=document.getElementById('tenants-list');
+  const q=(document.getElementById('tn-search').value||'').trim().toLowerCase();
+  const filtered = TENANTS.filter(t=>{
+    const k = t.kind || 'web';
+    const exLeft = daysLeft(t.expires_at);
+    if(ACTIVE_FILTER==='web' && k!=='web') return false;
+    if(ACTIVE_FILTER==='admin' && k==='web') return false;
+    if(ACTIVE_FILTER==='suspended' && t.sub_status!=='suspended') return false;
+    if(ACTIVE_FILTER==='expiring' && !(exLeft!==null && exLeft<=7)) return false;
+    if(q){
+      const hay = (t.id+' '+(t.name||'')+' '+(t.admin_name||'')+' '+(t.admin_telegram_id||'')+' '+(t.plan_name||'')).toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  if(!TENANTS.length){
+    box.innerHTML='<div class="card saas-card"><div class="card-body text-center text-muted py-5">'
+      +'No clients provisioned yet. Click <b>+ Add Client</b> to generate their Admin Panel + Storefront links and Telegram bot workspace.</div></div>';
+    return;
+  }
+  if(!filtered.length){
+    box.innerHTML='<div class="card saas-card"><div class="card-body text-center text-muted py-4">No clients match this filter.</div></div>';
+    return;
+  }
+  box.innerHTML = filtered.map(tenantRow).join('');
+}
+
+async function readJsonSafe(r){
+  const raw = await r.text();
+  try { return JSON.parse(raw); }
+  catch (_e) { return { ok: false, error: 'HTTP ' + r.status + ': ' + raw.slice(0, 180) }; }
+}
+
+async function loadTenants(){
+  try{
+    const [rT,rP,rN] = await Promise.all([
+      window.apiFetch('/admin/api/tenants'),
+      window.apiFetch('/admin/api/plans'),
+      window.apiFetch('/admin/api/nodes'),
+    ]);
+    const jT=await readJsonSafe(rT); const jP=await readJsonSafe(rP); const jN=await readJsonSafe(rN);
+    if(!rT.ok || !jT.ok){showAlert(jT.error||('HTTP '+rT.status+' — Load failed'));return;}
+    TENANTS=jT.data||[]; PLANS=jP.data||[]; NODES=jN.data||[];
+    updateSummary();
+    renderTenants();
+  }catch(e){showAlert('Network error: '+e);}
+}
+
+function fillNodeSelect(selectedId){
+  const nSel = document.getElementById('tn-node');
+  if(!nSel) return;
+  nSel.innerHTML = '<option value="">Local Host Server (Default)</option>'
+    + NODES.map(n=>'<option value="'+esc(n.id)+'">'+esc(n.name)+' ('+esc(n.host)+')</option>').join('');
+  nSel.value = selectedId || '';
+}
+
+function genClientToken(){
+  const arr=new Uint8Array(12);
+  crypto.getRandomValues(arr);
+  document.getElementById('tn-admin-token').value='cs_'+Array.from(arr).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+async function openAddModal(){
+  EDITING_ID=null;
+  showModalAlert('');
+  if(!PLANS.length){const r=await window.apiFetch('/admin/api/plans');const j=await readJsonSafe(r);PLANS=j.data||[];}
+  const sel=document.getElementById('tn-package');
+  sel.innerHTML='<option value="">— custom / no package —</option>'
+    +PLANS.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+((p.kind==='admin'||p.kind==='bot')?'Bot Only':'Web + Bot')+' ($'+Number(p.price||0)+')</option>').join('');
+  if(PLANS.length){const f=PLANS.find(p=>p.active!==false);if(f)sel.value=f.id;}
+  fillNodeSelect('');
+  document.getElementById('tenantModalTitle').textContent='Add Client Workspace';
+  ['tn-name','tn-admin-name','tn-token','tn-admin-id','tn-admin-token','tn-note'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('tn-kind').value='web';
+  document.getElementById('tn-sub-status').value='active';
+  document.getElementById('tn-terminal').checked=false;
+  document.getElementById('tn-expires').value='';
+  onPackageChange();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('tenantModal')).show();
+}
+
+async function openEdit(id){
+  EDITING_ID=id;
+  showModalAlert('');
+  if(!PLANS.length){const r=await window.apiFetch('/admin/api/plans');const j=await readJsonSafe(r);PLANS=j.data||[];}
+  const sel=document.getElementById('tn-package');
+  sel.innerHTML='<option value="">— custom / no package —</option>'
+    +PLANS.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+((p.kind==='admin'||p.kind==='bot')?'Bot Only':'Web + Bot')+' ($'+Number(p.price||0)+')</option>').join('');
+  const t=TENANTS.find(x=>x.id===id);
+  if(!t){showAlert('Client workspace not found');return;}
+  fillNodeSelect(t.node_id || '');
+  document.getElementById('tenantModalTitle').textContent='Edit — '+(t.name||t.admin_name||'Client');
+  document.getElementById('tn-name').value=t.name||'';
+  document.getElementById('tn-admin-name').value=t.admin_name||'';
+  document.getElementById('tn-package').value=t.package_id||'';
+  document.getElementById('tn-kind').value=t.kind||'web';
+  document.getElementById('tn-sub-status').value=t.sub_status||'active';
+  document.getElementById('tn-token').value=t.telegram_token||'';
+  document.getElementById('tn-admin-id').value=t.admin_telegram_id||'';
+  document.getElementById('tn-admin-token').value=t.admin_token||'';
+  document.getElementById('tn-note').value=t.note||'';
+  document.getElementById('tn-terminal').checked=!!t.allow_terminal;
+  if(t.expires_at) document.getElementById('tn-expires').value=new Date(t.expires_at*1000).toISOString().split('T')[0];
+  else document.getElementById('tn-expires').value='';
+  onPackageChange(true);
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('tenantModal')).show();
+}
+
+function onPackageChange(keepKind){
+  const pid=document.getElementById('tn-package').value;
+  const info=document.getElementById('tn-package-info');
+  if(!pid){info.textContent='';return;}
+  const plan=PLANS.find(p=>p.id===pid);
+  if(!plan){info.textContent='';return;}
+  const days=parseInt(plan.duration_days||30, 10);
+  const expDate=new Date(Date.now()+days*86400000);
+  if(!EDITING_ID||!document.getElementById('tn-expires').value){
+    document.getElementById('tn-expires').value=expDate.toISOString().split('T')[0];
+  }
+  if(!keepKind){
+    const pk=(plan.kind==='admin'||plan.kind==='bot')?'admin':'web';
+    document.getElementById('tn-kind').value=pk;
+  }
+  info.textContent='$'+Number(plan.price||0).toFixed(2)+' · '+days+' days ('+expDate.toLocaleDateString()+')';
+}
+
+function showProvisionedModal(t){
+  const origin=window.location.origin;
+  const adminSso=t.admin_sso_url||('/t/'+t.id+'/admin/dashboard?sso=1');
+  const storePath=t.store_url||('/t/'+t.id+'/store/');
+  const shareAdmin=t.share_admin_url||(origin+(t.admin_url||('/t/'+t.id+'/admin/login')));
+  const shareStore=t.share_store_url||(origin+storePath);
+  const isWeb=(t.kind||'web')==='web';
+  LAST_CREDS_TEXT =
+    'Shop: '+(t.name||t.admin_name)+'\n'
+    +(isWeb ? ('Admin Panel: '+shareAdmin+'\nAdmin Token: '+(t.admin_token||'')+'\nUser Storefront: '+shareStore+'\n')
+            : ('Package: Telegram Bot Only\n'))
+    +'Expires: '+fmtDate(t.expires_at);
+
+  document.getElementById('creds-modal-body').innerHTML =
+    '<div class="mb-3">'
+    +'  <div class="fw-bold fs-6">'+esc(t.name||t.admin_name)+'</div>'
+    +'  <div class="text-muted small">Package: '+esc(t.plan_name||'Custom')+' · Mode: '+(isWeb?'Web + Bot':'Bot Only')+'</div>'
+    +'</div>'
+    +(isWeb ? (
+      '<div class="p-3 rounded-3 border mb-3" style="background:#f8fafc;">'
+      +'  <div class="fw-semibold small mb-1">1. Client Admin Panel Link &amp; Token</div>'
+      +'  <div class="mono-code small text-dark mb-1">'+esc(shareAdmin)+'</div>'
+      +'  <div class="small mb-2">Login Token: <code class="mono-code fw-bold" style="font-size:0.88rem;color:#673de6;">'+esc(t.admin_token||'')+'</code></div>'
+      +'  <div class="d-flex gap-2 flex-wrap">'
+      +'    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copyText(\''+escJs(shareAdmin)+'\', this)">Copy Admin Link</button>'
+      +'    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copyText(\''+escJs(t.admin_token||'')+'\', this)">Copy Token</button>'
+      +'    <button type="button" class="btn btn-sm btn-primary" style="background:#673de6;border:none;" onclick="window.openWorkspacePreview(\''+escJs(adminSso)+'\', \''+escJs((t.name||'Client')+' — Admin Panel')+'\', \''+escJs(shareAdmin)+'\')">Open Admin Panel</button>'
+      +'  </div>'
+      +'</div>'
+      +'<div class="p-3 rounded-3 border" style="background:#f8fafc;">'
+      +'  <div class="fw-semibold small mb-1">2. User Storefront Link</div>'
+      +'  <div class="mono-code small text-dark mb-2">'+esc(shareStore)+'</div>'
+      +'  <div class="d-flex gap-2 flex-wrap">'
+      +'    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copyText(\''+escJs(shareStore)+'\', this)">Copy Store Link</button>'
+      +'    <button type="button" class="btn btn-sm btn-outline-success" onclick="window.openWorkspacePreview(\''+escJs(storePath)+'\', \''+escJs((t.name||'Client')+' — User Storefront')+'\', \''+escJs(shareStore)+'\')">Open Storefront</button>'
+      +'  </div>'
+      +'</div>'
+    ) : '<div class="alert alert-info mb-0">This client is set to <b>Bot Only</b>. Telegram bot credentials are active.</div>');
+
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('credsModal')).show();
+}
+
+function copyAllCreds(){
+  copyText(LAST_CREDS_TEXT, document.getElementById('creds-copy-all-btn'));
+}
+
+async function saveTenant(){
+  showModalAlert('');
+  const shopName = document.getElementById('tn-name').value.trim();
+  const adminName = document.getElementById('tn-admin-name').value.trim();
+  const body={
+    name:              shopName || adminName,
+    admin_name:        adminName,
+    package_id:        document.getElementById('tn-package').value,
+    node_id:           document.getElementById('tn-node').value,
+    category:          'autostore',
+    kind:              document.getElementById('tn-kind').value,
+    sub_status:        document.getElementById('tn-sub-status').value,
+    telegram_token:    document.getElementById('tn-token').value.trim(),
+    admin_telegram_id: document.getElementById('tn-admin-id').value.trim(),
+    admin_token:       document.getElementById('tn-admin-token').value.trim(),
+    note:              document.getElementById('tn-note').value.trim(),
+    allow_terminal:    document.getElementById('tn-terminal').checked,
+  };
+  const expVal=document.getElementById('tn-expires').value;
+  if(expVal) body.expires_at=new Date(expVal+'T23:59:59').getTime()/1000;
+  else if(EDITING_ID) body.expires_at=0;
+  if(!body.name){showModalAlert('Shop / Client Name or Owner Name is required.','warning');return;}
+  if(body.telegram_token && !body.telegram_token.includes(':')){
+    showModalAlert('Invalid Telegram Bot Token format (must contain ":").','warning');return;
+  }
+  const btn=document.getElementById('tn-save-btn');btn.disabled=true;
+  const isCreate = !EDITING_ID;
+  try{
+    const url=EDITING_ID?('/admin/api/tenants/'+EDITING_ID):'/admin/api/tenants';
+    const r=await window.apiFetch(url,{method:EDITING_ID?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const j=await readJsonSafe(r);
+    if(!r.ok || !j.ok){showModalAlert(j.error||('HTTP '+r.status+' — Save failed'),'danger');return;}
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('tenantModal')).hide();
+    await loadTenants();
+    if(isCreate && j.data){
+      showProvisionedModal(j.data);
+    } else {
+      showAlert('Workspace updated.' + (j.restarting ? ' Running bot is restarting to apply changes.' : ''), 'success');
+    }
+  }catch(e){showModalAlert('Network error: '+e,'danger');}
+  finally{btn.disabled=false;}
+}
+
+async function renewTenant(id){
+  try{
+    const r=await window.apiFetch('/admin/api/tenants/'+id+'/renew',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({days:30})
+    });
+    const j=await readJsonSafe(r);
+    if(!r.ok || !j.ok){showAlert(j.error||'Renew failed');return;}
+    showAlert('Extended subscription by 30 days.','success');
+    await loadTenants();
+  }catch(e){showAlert('Network error: '+e);}
+}
+
+async function toggleSuspend(id, suspend){
+  const msg = suspend ? 'Suspend this client workspace? Both their Admin Panel and Storefront will be blocked immediately.' : 'Reactivate this client workspace?';
+  if(!confirm(msg)) return;
+  try{
+    const r=await window.apiFetch('/admin/api/tenants/'+id,{
+      method:'PUT',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({sub_status: suspend ? 'suspended' : 'active'})
+    });
+    const j=await readJsonSafe(r);
+    if(!r.ok || !j.ok){showAlert(j.error||'Update failed');return;}
+    if(suspend){
+      await window.apiFetch('/admin/api/tenants/'+id+'/stop',{method:'POST'}).catch(()=>{});
+    }
+    showAlert(suspend ? 'Client suspended.' : 'Client reactivated.', suspend ? 'warning' : 'success');
+    await loadTenants();
+  }catch(e){showAlert('Network error: '+e);}
+}
+
+async function regenToken(id){
+  if(!confirm('Generate a new login token for this client? The old token will stop working immediately.')) return;
+  try{
+    const r=await window.apiFetch('/admin/api/tenants/'+id+'/regenerate-token',{method:'POST'});
+    const j=await readJsonSafe(r);
+    if(!r.ok || !j.ok){showAlert(j.error||'Failed');return;}
+    showAlert('New client admin token generated.','success');
+    await loadTenants();
+  }catch(e){showAlert('Network error: '+e);}
+}
+
+async function quickAct(id,act){
+  if(act==='stop'&&!confirm('Stop this bot?'))return;
+  try{
+    const r=await window.apiFetch('/admin/api/tenants/'+id+'/'+act,{method:'POST'});
+    const j=await readJsonSafe(r);
+    if(!r.ok || !j.ok)showAlert(j.error||'Failed');
+    await loadTenants();
+    if(VIEW_ID===id) refreshView();
+  }catch(e){showAlert('Network error: '+e);}
+}
+
+async function deleteTenant(id){
+  if(!confirm('Delete this client? Bot stops and ALL data is permanently removed.'))return;
+  try{
+    const r=await window.apiFetch('/admin/api/tenants/'+id,{method:'DELETE'});
+    const j=await readJsonSafe(r);
+    if(!r.ok || !j.ok){showAlert(j.error||'Delete failed');return;}
+    await loadTenants();
+  }catch(e){showAlert('Network error: '+e);}
+}
+
+async function toggleTerminalAccess(id, enable){
+  try{
+    const r=await window.apiFetch('/admin/api/tenants/'+id,{
+      method:'PUT',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({allow_terminal: !!enable})
+    });
+    const j=await readJsonSafe(r);
+    if(!r.ok || !j.ok){showAlert(j.error||'Update failed');return;}
+    showAlert(enable ? 'Client terminal enabled.' : 'Client terminal locked.', enable ? 'success' : 'warning');
+    await loadTenants();
+  }catch(e){showAlert('Network error: '+e);}
+}
+
+function openClientTerminal(id){
+  openView(id, 'terminal');
+}
+
+function switchViewTab(name){
+  document.querySelectorAll('.tv-tab').forEach(b=>{
+    const on=b.dataset.tab===name;
+    b.style.borderBottomColor=on?'#673de6':'transparent';
+    b.style.color=on?'#673de6':'';
+    b.classList.toggle('active',on);
+  });
+  document.querySelectorAll('.tv-panel').forEach(p=>p.style.display='none');
+  document.getElementById('tv-tab-'+name).style.display='';
+  if(name==='log') loadLog();
+  if(name==='terminal'){
+    const out=document.getElementById('tv-term-output');
+    if(out && !out.childNodes.length){
+      appendTvLine('Windows Terminal PowerShell — Isolated Client Workspace', '#4ade80');
+      appendTvLine('Type a command after PS > and press Enter.', '#9ca3af');
+      runTermCmd('pwd');
+    }
+    setTimeout(focusTvPrompt, 80);
+  }
+}
+
+async function openView(id, initialTab){
+  VIEW_ID=id;
+  TV_TERM_CWD='';
+  const tOut=document.getElementById('tv-term-output');
+  if(tOut) tOut.innerHTML='';
+  const tCwd=document.getElementById('tv-term-cwd');
+  if(tCwd) tCwd.textContent='~';
+  const t=TENANTS.find(x=>x.id===id)||{};
+  document.getElementById('tv-title').textContent=(t.name||t.admin_name||'Client');
+  document.getElementById('tv-sub').textContent=(t.admin_name||'')+(t.plan_name?' · '+t.plan_name:'');
+  const hasTerm=!!t.allow_terminal;
+  document.getElementById('tv-terminal-btn').style.display=hasTerm?'':'none';
+  document.getElementById('tv-terminal-tab').style.display=hasTerm?'':'none';
+  switchViewTab(initialTab && hasTerm ? initialTab : 'stats');
+  refreshView();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('tnViewModal')).show();
+}
+
+async function refreshView(){
+  if(!VIEW_ID)return;
+  const t=TENANTS.find(x=>x.id===VIEW_ID)||{};
+  const live=t.running;
+  document.getElementById('tv-status-badge').innerHTML=live
+    ?'<span class="badge bg-success">LIVE · PID '+t.pid+'</span>'
+    :'<span class="badge bg-secondary">STOPPED</span>';
+  document.getElementById('tv-btn-start').style.display=live?'none':'';
+  document.getElementById('tv-btn-stop').style.display=live?'':'none';
+
+  const st=t.stats||{};
+  const plan=PLANS.find(p=>p.id===t.package_id)||{};
+  const exLeft=daysLeft(t.expires_at);
+  const statGrid=document.getElementById('tv-stats-grid');
+  const rows=[
+    ['Users',       st.users,          '#4361ee'],
+    ['Active',      st.active_users,   '#059669'],
+    ['Blocked',     st.blocked_users,  '#dc2626'],
+    ['Orders',      st.orders,         '#059669'],
+    ['Pending',     st.pending_orders, '#d97706'],
+    ['Delivered',   st.delivered_orders,'#059669'],
+    ['Deposits',    st.deposits,       '#e63946'],
+    ['Dep Pending', st.pending_deposits,'#d97706'],
+    ['Revenue',     (st.revenue||0).toFixed(2),'#673de6'],
+    ['Wallets',     (st.wallet_total||0).toFixed(2),'#4361ee'],
+    ['Products',    st.products,       '#64748b'],
+    ['Stock',       st.stock,          '#059669'],
+  ];
+  statGrid.innerHTML='<div class="col-12 mb-2">'
+    +'<div class="row g-2 mb-2">'
+    +'<div class="col-md-4"><div class="p-2 rounded-2 border" style="background:#f8fafc;">'
+    +'<div class="text-muted" style="font-size:0.68rem;">Package</div>'
+    +'<div class="fw-bold">'+esc(t.plan_name||'—')+'</div>'
+    +'</div></div>'
+    +'<div class="col-md-4"><div class="p-2 rounded-2 border" style="background:#f8fafc;">'
+    +'<div class="text-muted" style="font-size:0.68rem;">Expires</div>'
+    +'<div class="fw-bold tabular '+(exLeft!==null&&exLeft<=3?'text-danger':'')+'">'+fmtDate(t.expires_at)+(exLeft!==null?' ('+exLeft+'d)':'')+'</div>'
+    +'</div></div>'
+    +'<div class="col-md-4"><div class="p-2 rounded-2 border" style="background:#f8fafc;">'
+    +'<div class="text-muted" style="font-size:0.68rem;">Uptime</div>'
+    +'<div class="fw-bold tabular">'+fmtUptime(t.uptime)+'</div>'
+    +'</div></div>'
+    +'</div></div>'
+    +rows.map(([lbl,val,c])=>'<div class="col-6 col-md-3 col-lg-2">'
+      +'<div class="card saas-card py-2 px-2 text-center">'
+      +'<div class="fw-bold tabular" style="font-size:1.1rem;color:'+c+';">'+(val!=null?val:'—')+'</div>'
+      +'<div class="text-muted" style="font-size:0.68rem;">'+esc(lbl)+'</div>'
+      +'</div></div>').join('');
+
+  const cpuLimit=Number(t.cpu_limit_pct || plan.cpu_pct || 0);
+  const ramLimit=Number(t.ram_limit_mb || plan.ram_mb || 0);
+  const storLimit=Number(t.storage_limit_mb || plan.storage_mb || 0);
+  const cpuUsed=Number(t.cpu_percent||0);
+  const ramUsed=Number(t.ram_mb||0);
+  const storUsed=Number(t.storage_mb||0);
+  document.getElementById('tv-server-body').innerHTML=
+    '<div class="mb-3">'
+    +quotaBar(cpuUsed, cpuLimit, 'CPU ('+cpuUsed.toFixed(1)+'% used)', '#e63946', '%')
+    +quotaBar(ramUsed, ramLimit, 'RAM ('+ramUsed+' MB used)', '#4361ee', ' MB')
+    +quotaBar(storUsed, storLimit, 'Disk Storage ('+storUsed.toFixed(2)+' MB used)', '#059669', ' MB')
+    +'</div>'
+    +'<div class="row g-2">'
+    +'<div class="col-md-3"><div class="text-muted" style="font-size:0.68rem;">PID</div><div class="fw-bold tabular">'+(t.pid||'—')+'</div></div>'
+    +'<div class="col-md-3"><div class="text-muted" style="font-size:0.68rem;">CPU</div><div class="fw-bold tabular">'+cpuUsed.toFixed(1)+'%</div></div>'
+    +'<div class="col-md-3"><div class="text-muted" style="font-size:0.68rem;">RAM</div><div class="fw-bold tabular">'+ramUsed+' MB</div></div>'
+    +'<div class="col-md-3"><div class="text-muted" style="font-size:0.68rem;">Disk / DB</div><div class="fw-bold tabular">'+storUsed.toFixed(2)+' MB ('+(t.db_size_kb||'—')+' KB DB)</div></div>'
+    +'</div>';
+}
+
+async function tvAct(act){
+  if(act==='stop'&&!confirm('Stop this bot?'))return;
+  if(act==='restart'&&!confirm('Restart this bot?'))return;
+  try{
+    const r=await window.apiFetch('/admin/api/tenants/'+VIEW_ID+'/'+act,{method:'POST'});
+    const j=await readJsonSafe(r);
+    if(!r.ok || !j.ok){showAlert(j.error||'Failed');return;}
+    await loadTenants();
+    refreshView();
+  }catch(e){showAlert('Network error: '+e);}
+}
+
+async function loadLog(){
+  document.getElementById('tv-log').textContent='Loading…';
+  try{
+    const r=await window.apiFetch('/admin/api/tenants/'+VIEW_ID+'/log?lines=120');
+    const j=await readJsonSafe(r);
+    document.getElementById('tv-log').textContent=(j.data||[]).join('')||'(log is empty)';
+    document.getElementById('tv-log').scrollTop=99999;
+  }catch(e){document.getElementById('tv-log').textContent='Error: '+e;}
+}
+
+async function tvDownloadDB(){
+  try{
+    const r=await window.apiFetch('/admin/api/tenants/'+VIEW_ID+'/db-download', {responseType:'blob'});
+    if(!r.ok){showAlert('Download failed: '+r.status);return;}
+    const blob=await r.blob();
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url; a.download='database_'+VIEW_ID+'.json'; a.click();
+    URL.revokeObjectURL(url);
+  }catch(e){showAlert('Download error: '+e);}
+}
+
+let TV_TERM_HIST = [];
+let TV_HIST_IDX = -1;
+
+function focusTvPrompt(){
+  if(window.getSelection && String(window.getSelection()).length > 0) return;
+  const inp=document.getElementById('tv-term-input');
+  if(inp) inp.focus();
+}
+
+function appendTvLine(txt, color){
+  const out=document.getElementById('tv-term-output');
+  if(!out) return;
+  const d=document.createElement('div');
+  if(color) d.style.color=color;
+  d.textContent=txt;
+  out.appendChild(d);
+  const scr=document.getElementById('tv-term-screen');
+  if(scr) scr.scrollTop=scr.scrollHeight;
+}
+
+function appendTvEcho(cwd, cmd){
+  const out=document.getElementById('tv-term-output');
+  if(!out) return;
+  const d=document.createElement('div');
+  const s1=document.createElement('span'); s1.style.color='#facc15'; s1.textContent='PS ';
+  const s2=document.createElement('span'); s2.style.color='#38bdf8'; s2.textContent=cwd||'~';
+  const s3=document.createElement('span'); s3.textContent='> '+cmd;
+  d.appendChild(s1); d.appendChild(s2); d.appendChild(s3);
+  out.appendChild(d);
+}
+
+function clearTvTerm(){
+  const out=document.getElementById('tv-term-output');
+  if(out) out.innerHTML='';
+  appendTvLine('Screen cleared.', '#9ca3af');
+  focusTvPrompt();
+}
+
+function tvTermKeyDown(e){
+  const inp=document.getElementById('tv-term-input');
+  if(e.ctrlKey && e.key.toLowerCase()==='l'){e.preventDefault();clearTvTerm();return;}
+  if(e.key==='Enter'){
+    e.preventDefault();
+    const v=(inp.value||'').trim();
+    inp.value='';
+    if(v) runTermCmd(v);
+    else appendTvEcho(document.getElementById('tv-term-cwd').textContent, '');
+    return;
+  }
+  if(e.key==='ArrowUp'){
+    if(TV_HIST_IDX < TV_TERM_HIST.length - 1){ TV_HIST_IDX++; inp.value = TV_TERM_HIST[TV_HIST_IDX]; }
+    e.preventDefault(); return;
+  }
+  if(e.key==='ArrowDown'){
+    if(TV_HIST_IDX > 0){ TV_HIST_IDX--; inp.value = TV_TERM_HIST[TV_HIST_IDX]; }
+    else { TV_HIST_IDX = -1; inp.value = ''; }
+    e.preventDefault();
+  }
+}
+
+async function runTermCmd(overrideCmd){
+  const inp=document.getElementById('tv-term-input');
+  const cmd=(overrideCmd !== undefined ? String(overrideCmd) : (inp.value||'')).trim();
+  if(!cmd) return;
+  if(cmd.toLowerCase()==='cls' || cmd.toLowerCase()==='clear'){clearTvTerm();return;}
+  if(overrideCmd === undefined) inp.value='';
+  TV_TERM_HIST.unshift(cmd); TV_HIST_IDX = -1;
+  const cwdTxt=document.getElementById('tv-term-cwd').textContent || '~';
+  appendTvEcho(cwdTxt, cmd);
+  try{
+    const r=await window.apiFetch('/admin/api/tenants/'+VIEW_ID+'/terminal',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({cmd, cwd: TV_TERM_CWD}),
+    });
+    const j=await readJsonSafe(r);
+    if(j.cwd){
+      TV_TERM_CWD=j.cwd;
+      const lbl=document.getElementById('tv-term-cwd');
+      if(lbl) lbl.textContent=j.cwd;
+    }
+    if(j.ok){
+      const txt=(j.output||'').replace(/\n+$/,'');
+      if(txt) appendTvLine(txt, '#e5e7eb');
+    } else {
+      appendTvLine('[BLOCKED/ERROR] '+(j.error||'Failed'), '#f87171');
+    }
+  }catch(e){
+    appendTvLine('Error: '+e, '#f87171');
+  }
+  focusTvPrompt();
+}
+
+window.onReady(function () {
+  loadTenants();
+  setInterval(loadTenants, 12000);
+});
+</script>
+{% endblock %}

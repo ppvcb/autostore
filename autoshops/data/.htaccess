@@ -1,0 +1,9 @@
+# cPanel — data folder access block (shared hosting)
+# Nothing in data/ is public: database.json, bot.log, cron.log, bot.pid…
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order deny,allow
+    Deny from all
+</IfModule>

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <script>
+    (function () {
+      try {
+        var d = Object.getOwnPropertyDescriptor(window, 'fetch');
+        if (d && d.configurable && !d.writable && typeof d.get === 'function' && !d.set) {
+          var _f = window.fetch;
+          Object.defineProperty(window, 'fetch', { value: _f, writable: true, configurable: true, enumerable: true });
+        }
+      } catch (_e) {}
+      window.addEventListener('error', function (ev) {
+        if (ev && typeof ev.filename === 'string' && ev.filename.indexOf('chrome-extension://') === 0) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+        }
+      }, true);
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoStore — Platform Preview Hub</title>
+  <link rel="icon" type="image/png" href="/static/logo.png">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css-all.min.css') }}?v=1">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: #0f172a; color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    .hub-bar {
+      height: 54px;
+      background: #14112e;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 14px; gap: 10px;
+    }
+    .hub-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .hub-brand {
+      display: flex; align-items: center; gap: 8px;
+      font-weight: 700; font-size: 0.9rem; color: #fff; white-space: nowrap;
+    }
+    .hub-brand img { width: 26px; height: 26px; border-radius: 7px; object-fit: cover; }
+    .ws-select {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      outline: none;
+      max-width: 210px;
+      cursor: pointer;
+    }
+    .ws-select option { background: #1e1b4b; color: #fff; }
+    .hub-tabs { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
+    .hub-tab {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(255, 255, 255, 0.8);
+      border-radius: 8px; padding: 6px 12px;
+      font-size: 0.79rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .hub-tab:hover { background: rgba(103, 61, 230, 0.28); color: #fff; }
+    .hub-tab.active {
+      background: #673de6; color: #fff; border-color: rgba(196, 181, 253, 0.45);
+    }
+    .hub-actions { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .token-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px; padding: 4px 9px; font-size: 0.74rem; color: #e2e8f0;
+    }
+    .token-pill code { color: #fbbf24; font-family: ui-monospace, monospace; font-size: 0.75rem; }
+    .copy-btn, .icon-btn {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0; border-radius: 7px; padding: 5px 8px;
+      font-size: 0.74rem; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .copy-btn:hover, .icon-btn:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+    .hub-frame-wrap {
+      width: 100%; height: calc(100vh - 54px);
+      background: #0a0705;
+      display: flex; justify-content: center; align-items: stretch;
+    }
+    iframe#panel-frame {
+      width: 100%; height: 100%; border: 0; display: block;
+      transition: width 0.2s ease;
+    }
+    @media (max-width: 860px) { .hub-brand span, .token-label { display: none; } }
+  </style>
+</head>
+<body>
+  <header class="hub-bar">
+    <div class="hub-left">
+      <div class="hub-brand">
+        <img src="/static/logo.png" alt="AutoStore" onerror="this.style.display='none'">
+        <span>AutoStore</span>
+      </div>
+      <select id="workspace-select" class="ws-select" onchange="onWorkspaceChange(this.value)" title="Select workspace (Root or Provisioned Client)">
+        <option value="">Platform Root (Owner)</option>
+      </select>
+    </div>
+
+    <div class="hub-tabs">
+      <button type="button" class="hub-tab active" data-panel="store" onclick="openPanel('store')">
+        <i class="fa-solid fa-bag-shopping"></i> Store (User)
+      </button>
+      <button type="button" class="hub-tab" data-panel="admin" onclick="openPanel('admin')">
+        <i class="fa-solid fa-store"></i> Shop / Client Admin
+      </button>
+      <button type="button" class="hub-tab" data-panel="super" onclick="openPanel('super')">
+        <i class="fa-solid fa-crown"></i> Super Admin
+      </button>
+    </div>
+
+    <div class="hub-actions">
+      <div class="token-pill" id="token-hint" style="display:none;">
+        <span class="token-label" id="token-label">Token:</span>
+        <code id="token-value">autostores</code>
+        <button type="button" class="copy-btn" onclick="copyCurrentToken()" title="Copy token">
+          <i class="fa-regular fa-copy"></i>
+          <span id="copy-label">Copy</span>
+        </button>
+      </div>
+      <button type="button" class="icon-btn" onclick="switchLogin()" title="Open Login Page">
+        <i class="fa-solid fa-right-to-bracket"></i>
+      </button>
+      <button type="button" class="icon-btn" onclick="reloadFrame()" title="Reload current panel">
+        <i class="fa-solid fa-rotate-right"></i>
+      </button>
+    </div>
+  </header>
+
+  <main class="hub-frame-wrap">
+    <iframe id="panel-frame" src="/store/" title="AutoStore Panel"></iframe>
+  </main>
+
+  <script>
+    const TOKENS = {
+      admin: '{{ admin_token_hint }}',
+      super: '{{ super_token_hint }}'
+    };
+    let TENANT_LIST = [];
+    let activeTenantId = '';
+    let activePanel = 'store';
+
+    function prefixFor(tid) {
+      return tid ? ('/t/' + encodeURIComponent(tid)) : '';
+    }
+
+    function activeTokenValue() {
+      if (activePanel === 'super') return TOKENS.super || '';
+      if (activePanel === 'admin') {
+        if (activeTenantId) {
+          const t = TENANT_LIST.find(x => x.id === activeTenantId);
+          return (t && t.admin_token) ? t.admin_token : 'Client Token';
+        }
+        return TOKENS.admin || '';
+      }
+      return '';
+    }
+
+    function setActiveTab(panel) {
+      activePanel = panel;
+      document.querySelectorAll('.hub-tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.panel === panel);
+      });
+      const hint = document.getElementById('token-hint');
+      const val = document.getElementById('token-value');
+      const lbl = document.getElementById('token-label');
+      if (panel === 'admin' || panel === 'super') {
+        hint.style.display = 'inline-flex';
+        lbl.textContent = panel === 'super' ? 'Super Token:' : (activeTenantId ? 'Client Token:' : 'Admin Token:');
+        val.textContent = activeTokenValue();
+      } else {
+        hint.style.display = 'none';
+      }
+    }
+
+    function escHtml(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    async function refreshWorkspaces() {
+      try {
+        const res = await fetch('/hub/status', { cache: 'no-store' });
+        const data = await res.json();
+        TENANT_LIST = Array.isArray(data.tenants) ? data.tenants : [];
+        const sel = document.getElementById('workspace-select');
+        const prev = sel.value;
+        sel.innerHTML = '<option value="">Platform Root (Owner)</option>'
+          + TENANT_LIST.map(t => {
+            const k = (t.kind === 'admin' || t.kind === 'bot') ? 'Bot Only' : 'Web+Bot';
+            const st = t.sub_status === 'suspended' ? ' [Suspended]' : (t.expired ? ' [Expired]' : '');
+            return '<option value="' + escHtml(t.id) + '">' + escHtml(t.name) + ' (' + k + ')' + st + '</option>';
+          }).join('');
+        if (prev && TENANT_LIST.some(t => t.id === prev)) sel.value = prev;
+        return data;
+      } catch (e) { return {}; }
+    }
+
+    function onWorkspaceChange(tid) {
+      activeTenantId = tid || '';
+      openPanel(activePanel);
+    }
+
+    async function openPanel(panel) {
+      setActiveTab(panel);
+      const frame = document.getElementById('panel-frame');
+      const pre = prefixFor(activeTenantId);
+      if (panel === 'store') {
+        frame.src = pre + '/store/';
+        return;
+      }
+      const data = await refreshWorkspaces();
+      setActiveTab(panel);
+      if (panel === 'admin') {
+        if (activeTenantId) {
+          if (data.logged_in && data.role === 'super') {
+            frame.src = pre + '/admin/dashboard?sso=1';
+          } else {
+            frame.src = pre + '/admin/login?panel=admin';
+          }
+          return;
+        }
+        if (data.logged_in && data.role === 'admin') {
+          frame.src = '/admin/dashboard';
+        } else {
+          frame.src = '/admin/login?panel=admin';
+        }
+        return;
+      }
+      if (panel === 'super') {
+        if (data.logged_in && data.role === 'super') {
+          frame.src = '/super/dashboard';
+        } else {
+          frame.src = '/admin/login?panel=super';
+        }
+      }
+    }
+
+    function switchLogin() {
+      const frame = document.getElementById('panel-frame');
+      const pre = (activePanel === 'super') ? '' : prefixFor(activeTenantId);
+      const qp = (activePanel === 'super') ? '?panel=super' : '?panel=admin';
+      frame.src = pre + '/admin/login' + qp;
+    }
+
+    function reloadFrame() {
+      const frame = document.getElementById('panel-frame');
+      try { frame.contentWindow.location.reload(); }
+      catch (e) { frame.src = frame.src; }
+    }
+
+    async function copyCurrentToken() {
+      const tok = document.getElementById('token-value').textContent || '';
+      if (!tok) return;
+      try {
+        await navigator.clipboard.writeText(tok);
+        const lbl = document.getElementById('copy-label');
+        lbl.textContent = 'Copied';
+        setTimeout(() => { lbl.textContent = 'Copy'; }, 1500);
+      } catch (e) {}
+    }
+
+    refreshWorkspaces();
+  </script>
+</body>
+</html>

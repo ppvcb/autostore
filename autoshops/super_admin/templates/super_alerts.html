@@ -1,0 +1,326 @@
+{% extends "super_base.html" %}
+{% block title %}Server Alerts — Auto Store SaaS{% endblock %}
+{% block page_title %}Server Alerts &amp; Auto-Remediation{% endblock %}
+
+{% block extra_css %}
+{{ super() }}
+<style>
+  .al-filter-btn {
+    border: 1px solid #e2e8f0; background: #fff; color: #475569;
+    border-radius: 8px; padding: 5px 12px; font-size: 0.78rem; font-weight: 600;
+    cursor: pointer; transition: all .15s;
+  }
+  .al-filter-btn:hover { border-color: #673de6; color: #673de6; }
+  .al-filter-btn.active { background: #673de6; border-color: #673de6; color: #fff; }
+  .al-item {
+    border: 1px solid #e2e8f0; border-left: 4px solid #d97706; border-radius: 12px;
+    padding: 14px 16px; background: #fff; transition: box-shadow .15s;
+  }
+  .al-item:hover { box-shadow: 0 4px 14px rgba(15, 23, 42, .06); }
+  .al-item.critical { border-left-color: #dc2626; background: #fffdfd; }
+  .al-item.resolved { border-left-color: #10b981; opacity: 0.78; background: #f8fafc; }
+  .al-badge {
+    font-size: 0.68rem; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+    text-transform: uppercase; letter-spacing: 0.04em; display: inline-block;
+  }
+  .al-sev-critical { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+  .al-sev-warning  { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+  .al-sev-resolved { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h5 class="mb-0 fw-bold">Server Alerts &amp; Diagnostics Center</h5>
+    <p class="text-muted small mb-0">
+      Monitors over-quota auto-stopped client bots, offline VPS nodes, expired locks, and host load with 1-click fixes.
+    </p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <button class="btn btn-sm btn-outline-danger" onclick="enforceAllNow()">
+      <i class="fa-solid fa-gavel me-1"></i>Enforce Quotas
+    </button>
+    <button class="btn btn-sm btn-outline-secondary" onclick="clearResolvedAlerts()">
+      <i class="fa-solid fa-broom me-1"></i>Clear Resolved
+    </button>
+    <button class="btn btn-sm btn-primary" id="btn-scan-alerts" onclick="scanAlertsNow()" style="background:#673de6;border:none;">
+      <i class="fa-solid fa-radar me-1"></i>Scan All Systems
+    </button>
+  </div>
+</div>
+
+<div id="al-toast" class="alert py-2 mb-3" style="display:none;font-size:0.84rem;"></div>
+
+<!-- Row 1: Alert KPIs -->
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:42px;height:42px;background:#fef2f2;">
+          <i class="fa-solid fa-circle-exclamation" style="color:#dc2626;font-size:1.1rem;"></i>
+        </div>
+        <div>
+          <div class="text-muted" style="font-size:0.74rem;">Critical Issues</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="al-st-crit">0</div>
+          <div class="text-muted" style="font-size:0.7rem;">immediate attention</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:42px;height:42px;background:#fffbeb;">
+          <i class="fa-solid fa-triangle-exclamation" style="color:#d97706;font-size:1.1rem;"></i>
+        </div>
+        <div>
+          <div class="text-muted" style="font-size:0.74rem;">Warnings</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="al-st-warn">0</div>
+          <div class="text-muted" style="font-size:0.7rem;">expiry &amp; node checks</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:42px;height:42px;background:#f0ebff;">
+          <i class="fa-solid fa-robot" style="color:#673de6;font-size:1.1rem;"></i>
+        </div>
+        <div>
+          <div class="text-muted" style="font-size:0.74rem;">Quota / Bot Halts</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="al-st-qb">0</div>
+          <div class="text-muted" style="font-size:0.7rem;">resource &amp; bot faults</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:42px;height:42px;background:#ecfdf5;">
+          <i class="fa-solid fa-check-double" style="color:#059669;font-size:1.1rem;"></i>
+        </div>
+        <div>
+          <div class="text-muted" style="font-size:0.74rem;">Resolved History</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="al-st-res">0</div>
+          <div class="text-muted" style="font-size:0.7rem;">fixed &amp; verified</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Filter & Alerts Feed -->
+<div class="card saas-card">
+  <div class="card-body p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+      <div class="d-flex gap-2 flex-wrap">
+        <button class="al-filter-btn active" onclick="setAlertFilter('active', this)">Active Issues</button>
+        <button class="al-filter-btn" onclick="setAlertFilter('critical', this)">Critical Only</button>
+        <button class="al-filter-btn" onclick="setAlertFilter('quota', this)">Quota &amp; Bots</button>
+        <button class="al-filter-btn" onclick="setAlertFilter('resolved', this)">Resolved</button>
+      </div>
+      <div style="min-width:220px;">
+        <input type="search" class="form-control form-control-sm" id="al-search" placeholder="Filter alerts…" oninput="renderAlerts()">
+      </div>
+    </div>
+
+    <div id="al-feed" class="d-flex flex-column gap-3">
+      <div class="text-center text-muted py-4">Scanning platform health…</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<script>
+let _alertsPayload = null;
+let _alertFilter = 'active';
+
+function showAlToast(msg, kind) {
+  const el = document.getElementById('al-toast');
+  if (!el) return;
+  el.className = 'alert py-2 mb-3 alert-' + (kind || 'info');
+  el.textContent = msg;
+  el.style.display = '';
+  clearTimeout(window._alToastTimer);
+  window._alToastTimer = setTimeout(function () { el.style.display = 'none'; }, 4500);
+}
+
+function fmtAlTime(ts) {
+  if (!ts) return '—';
+  try { return new Date(Number(ts) * 1000).toLocaleString(); } catch (_e) { return '—'; }
+}
+
+function setAlertFilter(f, btn) {
+  _alertFilter = f;
+  document.querySelectorAll('.al-filter-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderAlerts();
+}
+
+function actionButtonHtml(alertId, act) {
+  if (act === 'enforce_stop') {
+    return '<button class="btn btn-xs btn-outline-danger py-1 px-2" style="font-size:0.74rem;" onclick="fixAlert(\'' + escJs(alertId) + '\',\'enforce_stop\')"><i class="fa-solid fa-stop me-1"></i>Stop Bot</button>';
+  }
+  if (act === 'restart_bot') {
+    return '<button class="btn btn-xs btn-outline-primary py-1 px-2" style="font-size:0.74rem;" onclick="fixAlert(\'' + escJs(alertId) + '\',\'restart_bot\')"><i class="fa-solid fa-rotate me-1"></i>Restart Bot</button>';
+  }
+  if (act === 'trim_logs') {
+    return '<button class="btn btn-xs btn-outline-warning text-dark py-1 px-2" style="font-size:0.74rem;" onclick="fixAlert(\'' + escJs(alertId) + '\',\'trim_logs\')"><i class="fa-solid fa-broom me-1"></i>Trim Logs &amp; Free Space</button>';
+  }
+  if (act === 'renew_30d') {
+    return '<button class="btn btn-xs btn-outline-success py-1 px-2" style="font-size:0.74rem;" onclick="fixAlert(\'' + escJs(alertId) + '\',\'renew_30d\')"><i class="fa-solid fa-calendar-plus me-1"></i>+30d Renew &amp; Unlock</button>';
+  }
+  if (act === 'test_node') {
+    return '<button class="btn btn-xs btn-outline-primary py-1 px-2" style="font-size:0.74rem;" onclick="fixAlert(\'' + escJs(alertId) + '\',\'test_node\')"><i class="fa-solid fa-plug me-1"></i>Test Node</button>';
+  }
+  if (act === 'enforce_all_quotas') {
+    return '<button class="btn btn-xs btn-outline-danger py-1 px-2" style="font-size:0.74rem;" onclick="fixAlert(\'' + escJs(alertId) + '\',\'enforce_all_quotas\')"><i class="fa-solid fa-gavel me-1"></i>Enforce Quotas</button>';
+  }
+  if (act === 'open_tenant') {
+    return '<a href="/super/client-bots" class="btn btn-xs btn-outline-secondary py-1 px-2" style="font-size:0.74rem;"><i class="fa-solid fa-up-right-from-square me-1"></i>Open Client</a>';
+  }
+  return '';
+}
+
+function renderAlerts() {
+  const box = document.getElementById('al-feed');
+  const rows = (_alertsPayload && _alertsPayload.alerts) ? _alertsPayload.alerts.slice() : [];
+  const q = (document.getElementById('al-search').value || '').trim().toLowerCase();
+
+  const filtered = rows.filter(a => {
+    if (_alertFilter === 'active' && a.status !== 'active') return false;
+    if (_alertFilter === 'critical' && (a.status !== 'active' || a.severity !== 'critical')) return false;
+    if (_alertFilter === 'quota' && (a.status !== 'active' || (a.category !== 'quota' && a.category !== 'bot'))) return false;
+    if (_alertFilter === 'resolved' && a.status !== 'resolved') return false;
+    if (q) {
+      const hay = ((a.title || '') + ' ' + (a.detail || '') + ' ' + (a.target_name || '') + ' ' + (a.category || '')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (!filtered.length) {
+    box.innerHTML = '<div class="text-center text-muted py-5">'
+      + '<i class="fa-solid fa-circle-check text-success fs-3 mb-2 d-block"></i>'
+      + (_alertFilter === 'resolved' ? 'No resolved alerts in history.' : 'All systems healthy — no active alerts in this view.')
+      + '</div>';
+    return;
+  }
+
+  box.innerHTML = filtered.map(a => {
+    const isRes = a.status === 'resolved';
+    const sevCls = isRes ? 'al-sev-resolved' : (a.severity === 'critical' ? 'al-sev-critical' : 'al-sev-warning');
+    const sevTxt = isRes ? 'RESOLVED' : (a.severity || 'WARNING').toUpperCase();
+    const itemCls = isRes ? 'resolved' : (a.severity === 'critical' ? 'critical' : '');
+    const acts = isRes ? [] : (a.actions || []);
+    const actBtns = acts.map(act => actionButtonHtml(a.id, act)).join('')
+      + (!isRes ? '<button class="btn btn-xs btn-light border py-1 px-2" style="font-size:0.74rem;" onclick="fixAlert(\'' + escJs(a.id) + '\',\'resolve\')"><i class="fa-solid fa-check me-1"></i>Mark Resolved</button>' : '');
+
+    return '<div class="al-item ' + itemCls + '">'
+      + '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-1">'
+      + '  <div class="d-flex align-items-center gap-2 flex-wrap">'
+      + '    <span class="al-badge ' + sevCls + '">' + sevTxt + '</span>'
+      + '    <span class="badge bg-light text-dark border" style="font-size:0.68rem;">' + escHtml((a.category || 'system').toUpperCase()) + '</span>'
+      + (a.count > 1 ? '<span class="badge bg-secondary-subtle text-dark tabular" style="font-size:0.68rem;">×' + a.count + '</span>' : '')
+      + '    <strong style="font-size:0.93rem;">' + escHtml(a.title) + '</strong>'
+      + '  </div>'
+      + '  <span class="text-muted tabular" style="font-size:0.73rem;">' + escHtml(fmtAlTime(a.updated_at || a.created_at)) + '</span>'
+      + '</div>'
+      + '<div class="text-muted mb-2" style="font-size:0.82rem;line-height:1.45;">' + escHtml(a.detail) + '</div>'
+      + (actBtns ? '<div class="d-flex gap-2 flex-wrap pt-2 border-top">' + actBtns + '</div>' : '')
+      + '</div>';
+  }).join('');
+}
+
+function paintAlertsSummary(j) {
+  _alertsPayload = j;
+  const s = j.stats || {};
+  document.getElementById('al-st-crit').textContent = Number(s.critical || 0);
+  document.getElementById('al-st-warn').textContent = Number(s.warning || 0);
+  document.getElementById('al-st-qb').textContent = Number(s.quota_bot || 0);
+  document.getElementById('al-st-res').textContent = Number(s.resolved || 0);
+  const b = document.getElementById('sb-alerts-badge');
+  if (b) {
+    const cnt = Number(s.active_total || 0);
+    b.textContent = cnt || '';
+    b.style.display = cnt ? '' : 'none';
+  }
+  renderAlerts();
+}
+
+async function loadAlerts(withScan) {
+  try {
+    const r = await window.apiFetch('/admin/api/super/alerts' + (withScan ? '?scan=1' : ''));
+    const j = await r.json();
+    if (j.ok) paintAlertsSummary(j);
+  } catch (_e) {
+    showAlToast('Failed to load server alerts', 'danger');
+  }
+}
+
+async function scanAlertsNow() {
+  const btn = document.getElementById('btn-scan-alerts');
+  if (btn) btn.disabled = true;
+  try {
+    const r = await window.apiFetch('/admin/api/super/alerts/scan', { method: 'POST' });
+    const j = await r.json();
+    if (j.ok) {
+      paintAlertsSummary(j);
+      showAlToast('Full system & quota health scan complete.', 'success');
+    } else {
+      showAlToast(j.error || 'Scan failed', 'danger');
+    }
+  } catch (e) {
+    showAlToast('Scan network error', 'danger');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function fixAlert(id, action) {
+  try {
+    const r = await window.apiFetch('/admin/api/super/alerts/' + encodeURIComponent(id) + '/fix', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: action }),
+    });
+    const j = await r.json();
+    if (!j.ok) {
+      showAlToast(j.error || 'Action could not resolve issue', 'danger');
+      return;
+    }
+    paintAlertsSummary(j);
+    showAlToast(j.message || 'Action completed!', 'success');
+  } catch (_e) {
+    showAlToast('Fix action network error', 'danger');
+  }
+}
+
+async function enforceAllNow() {
+  try {
+    const r = await window.apiFetch('/admin/api/quota/enforce-now', { method: 'POST' });
+    const j = await r.json();
+    showAlToast('Checked ' + (j.checked || 0) + ' clients; stopped ' + ((j.stopped || []).length) + ' over-quota bot(s).', 'info');
+    loadAlerts(true);
+  } catch (_e) {}
+}
+
+async function clearResolvedAlerts() {
+  try {
+    const r = await window.apiFetch('/admin/api/super/alerts/clear-resolved', { method: 'POST' });
+    const j = await r.json();
+    if (j.ok) {
+      paintAlertsSummary(j);
+      showAlToast('Cleared ' + (j.removed || 0) + ' resolved alert(s).', 'info');
+    }
+  } catch (_e) {}
+}
+
+window.onReady(function () { loadAlerts(true); });
+</script>
+{% endblock %}

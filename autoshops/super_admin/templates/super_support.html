@@ -1,0 +1,14 @@
+{% extends "super_base.html" %}
+{% block title %}Support Inbox — Admin{% endblock %}
+{% block page_title %}Support Inbox{% endblock %}
+
+{% block content %}
+{% include "support_body.html" %}
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<script>
+{% include "support_js.html" %}
+</script>
+{% endblock %}

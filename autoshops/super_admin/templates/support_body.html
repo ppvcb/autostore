@@ -1,0 +1,77 @@
+{% set IS_SUPER = admin_role() == 'super' %}
+
+<div class="mb-3">
+  <h5 class="mb-0 fw-bold">Support Messaging</h5>
+  <p class="text-muted small mb-0">
+    {% if IS_SUPER %}
+      Direct conversations with provisioned client shop admins. Text, images, videos and files all work.
+    {% else %}
+      Direct line to the Platform Super Admin. Text, images, videos and files all work.
+    {% endif %}
+  </p>
+</div>
+
+<div id="sup-alert" class="alert alert-danger py-2 mb-3" style="display:none;font-size:0.85rem;"></div>
+
+<div class="row g-3">
+  {% if IS_SUPER %}
+  <div class="col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body p-0">
+        <div class="px-3 py-2 border-bottom d-flex align-items-center justify-content-between">
+          <span class="fw-semibold" style="font-size:0.85rem;">Client Threads</span>
+          <span class="badge rounded-pill" id="sup-thread-count"
+                style="background:#673de6;color:#fff;font-size:0.65rem;padding:2px 8px;">0</span>
+        </div>
+        <div id="sup-threads" style="max-height:540px;overflow-y:auto;">
+          <div class="text-center text-muted py-4" style="font-size:0.82rem;">Loading…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="{% if IS_SUPER %}col-lg-9{% else %}col-12{% endif %}">
+    <div class="card saas-card">
+      <div class="card-body p-0 d-flex flex-column" style="min-height:540px;">
+
+        <div class="px-3 py-2 border-bottom d-flex align-items-center justify-content-between gap-2">
+          <span class="fw-semibold" style="font-size:0.9rem;">
+            <i class="fa-solid fa-headset me-1" style="color:#673de6;"></i>
+            <span id="sup-title">{% if IS_SUPER %}Select a client thread{% else %}Platform Super Admin{% endif %}</span>
+          </span>
+          <span class="text-muted tabular" style="font-size:0.75rem;" id="sup-count">—</span>
+        </div>
+
+        <div id="sup-messages"
+             style="flex:1;overflow-y:auto;padding:16px;background:#f8fafc;max-height:520px;">
+          <div class="text-center text-muted py-4" style="font-size:0.85rem;">
+            {% if IS_SUPER %}Pick a client conversation on the left or click "Message Client" from Clients &amp; Bots.{% else %}No messages yet. Write to the Platform Super Admin.{% endif %}
+          </div>
+        </div>
+
+        <div class="px-3 py-2 border-top" style="background:#fff;">
+          <div class="d-flex gap-2 align-items-end flex-wrap">
+            <button class="btn btn-sm btn-outline-secondary flex-shrink-0"
+                    onclick="document.getElementById('sup-file').click()"
+                    title="Attach a photo, video or file">
+              <i class="fa-solid fa-paperclip"></i>
+            </button>
+            <input type="file" id="sup-file" class="d-none"
+                   accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.mov,.mkv,.webm,.3gp,.pdf,.txt,.zip,.doc,.docx,.csv,.json,.apk">
+            <textarea id="sup-input" class="form-control" rows="1" style="resize:none;min-height:38px;"
+                      placeholder="Write a message… (Enter to send, Shift+Enter for new line)"></textarea>
+            <button class="btn btn-primary flex-shrink-0" id="sup-send-btn" onclick="sendMessage()"
+                    style="background:#673de6;border:none;">
+              <i class="fa-solid fa-paper-plane me-1"></i>Send
+            </button>
+          </div>
+          <div class="text-muted mt-1" style="font-size:0.72rem;" id="sup-hint">
+            Images, videos and documents up to 20 MB.
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>

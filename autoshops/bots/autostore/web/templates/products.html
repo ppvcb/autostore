@@ -1,0 +1,1351 @@
+{% extends "base.html" %}
+{% block title %}Products — Auto Store Admin{% endblock %}
+{% block page_title %}Products{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h5 class="mb-0">All Products</h5>
+  <div class="d-flex gap-2 flex-wrap">
+    <button class="btn btn-outline-danger" onclick="clearAllProducts()"
+            style="font-size:0.8rem;font-weight:600;letter-spacing:0.05em;padding:8px 18px;">
+      <i class="fa-solid fa-trash-can me-1"></i>Clear All
+    </button>
+    <button class="btn btn-outline-warning" onclick="repairProductKinds()"
+            title="Fix category/type mismatch on existing products"
+            style="font-size:0.8rem;font-weight:600;letter-spacing:0.05em;padding:8px 18px;">
+      <i class="fa-solid fa-wrench me-1"></i>Fix Types
+    </button>
+    <button class="btn btn-outline-success" onclick="openBulkModal(null)"
+            style="font-size:0.8rem;font-weight:600;letter-spacing:0.05em;padding:8px 18px;">
+      <i class="fa-solid fa-upload me-1"></i>Bulk Upload
+    </button>
+    <button class="btn btn-primary" onclick="openProductModal(null)"
+            style="background:linear-gradient(135deg,#4361ee,#3a0ca3);border:none;text-transform:uppercase;font-size:0.8rem;font-weight:600;letter-spacing:0.05em;padding:8px 18px;">
+      <i class="fa-solid fa-plus me-1"></i>Add Product
+    </button>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-striped table-hover align-middle mb-0" id="products-table">
+        <thead style="background:#f0f2ff;">
+          <tr style="border-bottom:2px solid #4361ee;">
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">ID</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Image</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Name</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Category</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Sub-Cat</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Price</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Stock</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Delivery</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Status</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="products-body">
+          <tr><td colspan="10" class="text-center text-muted py-4">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Product Modal -->
+<div class="modal fade" id="productModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="productModalTitle">Add Product</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="pm-id">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Name</label>
+            <input type="text" class="form-control" id="pm-name" placeholder="Product name">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Category</label>
+            <select class="form-select" id="pm-cat"
+                    onchange="toggleNewCat(this.value); toggleSizeRow(); loadSubCatsForProduct();"></select>
+            <input type="text" class="form-control mt-2" id="pm-cat-new" style="display:none;"
+        placeholder="New category name" oninput="toggleSizeRow()">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Sub-Category <span class="text-muted small">— Optional</span></label>
+            <select class="form-select" id="pm-subcat">
+              <option value="">— None (direct in category) —</option>
+            </select>
+            <div class="form-text">If this category has sub-categories, select one here.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Real Price (Cost) <span class="text-muted small">— Your purchase cost</span></label>
+            <input type="number" step="0.01" min="0" class="form-control" id="pm-cost" placeholder="0.00">
+            <div class="form-text" id="pm-profit-preview"></div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Sell Price</label>
+            <input type="number" step="0.01" class="form-control" id="pm-price" placeholder="25.00" oninput="calcProfit()">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Emoji</label>
+            <div class="input-group">
+              <!-- Shows the emoji face or premium ID — preview button always shows the face -->
+              <input type="text" class="form-control" id="pm-emoji" placeholder="📦"
+                     style="font-size:1.1rem;text-align:center;font-family:monospace;" maxlength="25"
+                     oninput="onPmEmojiInput(this.value)">
+              <button class="btn btn-outline-secondary" type="button" id="pm-emoji-preview-btn"
+                      onclick="openProductEmojiPicker()" title="Pick emoji" style="font-size:1.2rem;min-width:42px;">😀</button>
+              <button class="btn btn-outline-primary" type="button" onclick="openProductCodeBox()" title="Premium emoji code (15-25 digit ID)">🏷</button>
+            </div>
+            <div class="form-text" id="pm-emoji-hint"></div>
+          </div>
+          <div class="col-12">
+            <label class="form-label">Description</label>
+            <input type="text" class="form-control" id="pm-desc" placeholder="Short description">
+          </div>
+
+          <!-- Account Type / Item Format -->
+          <div class="col-12" id="pm-format-row">
+            <hr class="my-1">
+            <label class="form-label fw-semibold mb-1">
+              🗂 Account Type
+              <span class="text-muted small fw-normal">— delivered item format</span>
+            </label>
+            <div class="row g-2">
+              <div class="col-md-4">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="pm-fmt" id="fmt-ep" value="email_pass" checked onchange="onFmtChange()">
+                  <label class="form-check-label" for="fmt-ep">
+                    <code>email : password</code>
+                  </label>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="pm-fmt" id="fmt-ep2" value="email_pass_2fa" onchange="onFmtChange()">
+                  <label class="form-check-label" for="fmt-ep2">
+                    <code>email : password : 2FA</code>
+                  </label>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="pm-fmt" id="fmt-raw" value="raw" onchange="onFmtChange()">
+                  <label class="form-check-label" for="fmt-raw">
+                    <code>plain text</code> (key, code, etc.)
+                  </label>
+                </div>
+              </div>
+            </div>
+            <div id="fmt-hint" class="form-text mt-1"></div>
+          </div>
+          <!-- Proxy-only pack size. The old Kind select is GONE (owner's
+               call: it duplicated Category) — the server derives kind
+               from the category on save, nothing else changes. -->
+          <div class="col-12 d-none" id="pm-size-row">
+            <label class="form-label mb-1">📦 Data Size
+        <span class="text-muted small">(Proxy categories only)</span></label>
+            <div class="row g-2">
+              <div class="col-md-3">
+                <input type="number" min="0" step="any" class="form-control"
+        id="pm-size" placeholder="e.g. 100">
+              </div>
+              <div class="col-md-3">
+                <select class="form-select" id="pm-unit">
+                  <option value="MB">MB</option>
+                  <option value="GB">GB</option>
+                </select>
+              </div>
+            </div>
+        <div class="form-text">Shown in the customer list — <b>🛒 Name | 100MB - Price | Stock</b></div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Delivery Mode</label>
+            <select class="form-select" id="pm-delivery">
+              <option value="auto">Auto</option>
+              <option value="manual">Manual</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <div class="form-check mt-4">
+              <input type="checkbox" class="form-check-input" id="pm-on" checked>
+              <label class="form-check-label" for="pm-on">Active / Visible</label>
+            </div>
+          </div>
+        </div>
+        <div class="col-12">
+          <hr class="my-2">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <div>
+              <label class="form-label mb-0 fw-semibold">🎭 Fake Stock</label>
+              <div class="form-text mt-0">Display higher stock count to buyers. 0 = Disabled.</div>
+            </div>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="pm-fake-on">
+              <label class="form-check-label small" for="pm-fake-on">Enabled</label>
+            </div>
+          </div>
+          <div id="pm-fake-row" style="display:none;">
+            <input type="number" class="form-control form-control-sm" id="pm-fake-count" min="0" placeholder="e.g. 1000" style="max-width:180px;">
+            <div class="form-text">Real: 10, Fake: 1000 → Users see: 1010</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <div>
+          <button class="btn btn-outline-danger btn-sm" id="pm-erase-btn"
+                  style="display:none;" onclick="eraseProductItems()">
+            <i class="fa-solid fa-eraser me-1"></i>Erase All Items
+          </button>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" onclick="saveProduct()">Save Product</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Add Modal — Step wizard: Category → Sub-Cat → Product → Items -->
+<div class="modal fade" id="bulkModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background:linear-gradient(135deg,#4361ee,#3a0ca3);color:#fff;">
+        <h5 class="modal-title"><i class="fa-solid fa-upload me-2"></i>Bulk Add Items</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <input type="hidden" id="bulk-pid">
+
+        <!-- Step indicator -->
+        <div class="d-flex align-items-center gap-0 px-4 pt-3 pb-2" id="bulk-steps-bar" style="border-bottom:1px solid #eee;">
+          <div class="bulk-step-item d-flex align-items-center gap-1" id="bstep-1-bar">
+            <span class="badge rounded-pill" style="background:#4361ee;color:#fff;min-width:22px;">1</span>
+            <span class="small fw-semibold">Category</span>
+          </div>
+          <div class="text-muted mx-2">→</div>
+          <div class="bulk-step-item d-flex align-items-center gap-1 text-muted" id="bstep-2-bar">
+            <span class="badge rounded-pill bg-secondary" style="min-width:22px;">2</span>
+            <span class="small">Sub-Cat</span>
+          </div>
+          <div class="text-muted mx-2">→</div>
+          <div class="bulk-step-item d-flex align-items-center gap-1 text-muted" id="bstep-3-bar">
+            <span class="badge rounded-pill bg-secondary" style="min-width:22px;">3</span>
+            <span class="small">Product</span>
+          </div>
+          <div class="text-muted mx-2">→</div>
+          <div class="bulk-step-item d-flex align-items-center gap-1 text-muted" id="bstep-4-bar">
+            <span class="badge rounded-pill bg-secondary" style="min-width:22px;">4</span>
+            <span class="small">Items</span>
+          </div>
+        </div>
+
+        <!-- STEP 1: Category -->
+        <div id="bulk-step-1" class="px-4 py-3">
+          <p class="text-muted small mb-3">Which Category should receive items?</p>
+          <div id="bulk-cat-list" class="row g-2"></div>
+        </div>
+
+        <!-- STEP 2: Sub-Category (shown only if sub-cats exist) -->
+        <div id="bulk-step-2" class="px-4 py-3" style="display:none;">
+          <p class="text-muted small mb-1"><span id="bulk-cat-chosen-label"></span></p>
+          <p class="text-muted small mb-3">Which Sub-Category?</p>
+          <div id="bulk-subcat-list" class="row g-2"></div>
+        </div>
+
+        <!-- STEP 3: Product -->
+        <div id="bulk-step-3" class="px-4 py-3" style="display:none;">
+          <p class="text-muted small mb-1"><span id="bulk-breadcrumb"></span></p>
+          <p class="text-muted small mb-3">Which Product should receive items?</p>
+          <div id="bulk-prod-list" class="row g-2"></div>
+        </div>
+
+        <!-- STEP 4: Items input -->
+        <div id="bulk-step-4" class="px-4 py-3" style="display:none;">
+          <!-- Selected product info -->
+          <div class="alert py-2 mb-3" style="background:#f0f4ff;border:1px solid #c5d0ff;">
+            <span id="bulk-selected-prod-info" class="small fw-semibold" style="color:#3a0ca3;"></span>
+          </div>
+          <p class="text-muted small mb-2">
+            Paste items (1 item per line) or <b>upload a file</b>.
+            Duplicate lines are automatically skipped.
+          </p>
+          <textarea class="form-control mb-3" id="bulk-items" rows="8"
+            placeholder="account1:pass1&#10;account2:pass2&#10;..."></textarea>
+          <div class="mb-2">
+            <label class="form-label fw-semibold small mb-1">…or upload a file (.txt / .csv)</label>
+            <input type="file" id="bulk-file" class="form-control" accept=".txt,.csv,.list,.log,text/*">
+            <div class="form-text">Each line is one item; selecting a file populates the box above.</div>
+          </div>
+          <div id="bulk-msg" class="small"></div>
+        </div>
+
+      </div>
+      <div class="modal-footer d-flex justify-content-between">
+        <button class="btn btn-outline-secondary" id="bulk-back-btn" style="display:none;" onclick="bulkGoBack()">
+          <i class="fa-solid fa-arrow-left me-1"></i>Back
+        </button>
+        <div class="ms-auto">
+          <button class="btn btn-secondary me-2" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-success" id="bulk-upload-btn" style="display:none;" onclick="saveBulk()">
+            <i class="fa-solid fa-upload me-1"></i>Upload Items
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Broadcast Confirmation Modal (shown after new product is added) -->
+<div class="modal fade" id="broadcastModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background:linear-gradient(135deg,#4361ee,#3a0ca3);color:#fff;">
+        <h5 class="modal-title"><i class="fa-solid fa-bullhorn me-2"></i>Send Broadcast?</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body text-center py-4">
+        <div style="font-size:3rem;margin-bottom:12px;">📢</div>
+        <h6 class="fw-bold mb-1" id="bc-product-name"></h6>
+        <p class="text-muted mb-0">Notify all users about this new product?</p>
+        <p class="small text-muted mt-1">The bot queues and delivers notifications to buyers automatically.</p>
+      </div>
+      <div class="modal-footer justify-content-center gap-2">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" onclick="skipBroadcast()">
+          <i class="fa-solid fa-forward-step me-1"></i>Skip
+        </button>
+        <button type="button" class="btn btn-primary" onclick="confirmBroadcast()"
+                style="background:linear-gradient(135deg,#4361ee,#3a0ca3);border:none;">
+          <i class="fa-solid fa-paper-plane me-1"></i>📢 Broadcast Now
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- View Items Modal -->
+<div class="modal fade" id="viewItemsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="vi-title">Product Items</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <div class="text-muted small">
+            <span id="vi-count">0</span> items in pool &nbsp;•&nbsp;
+            Sold: <span id="vi-sold">0</span> &nbsp;•&nbsp;
+            Stock: <span id="vi-stock">0</span>
+          </div>
+          <div class="d-flex gap-2">
+            <input type="text" id="vi-search" class="form-control form-control-sm"
+                   placeholder="Search…" style="max-width:180px;"
+                   oninput="filterViewItems()">
+            <button class="btn btn-sm btn-outline-danger" onclick="eraseAllFromView()">
+              <i class="fa-solid fa-eraser me-1"></i>Erase All
+            </button>
+          </div>
+        </div>
+        <div id="vi-list"
+             style="max-height:400px;overflow-y:auto;background:#f8f9fa;
+                    border-radius:8px;padding:12px;font-family:monospace;
+                    font-size:0.82rem;line-height:1.8;white-space:pre-wrap;
+                    word-break:break-all;">
+          Loading…
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function getProductModal() {
+  return bootstrap.Modal.getOrCreateInstance(document.getElementById('productModal'));
+}
+function getBulkModal() {
+  return bootstrap.Modal.getOrCreateInstance(document.getElementById('bulkModal'));
+}
+let productsCache = [];
+let shopCur = '';
+let catsCache = [];
+let _pendingBroadcastId = null;
+let _pendingBroadcastName = '';
+
+async function confirmBroadcast() {
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('broadcastModal')).hide();
+  if (!_pendingBroadcastId) return;
+  try {
+    const res = await window.apiFetch(`/admin/api/products/${_pendingBroadcastId}/broadcast`, {method: 'POST'});
+    const json = await res.json();
+    if (json.ok) {
+      const t = document.createElement('div');
+      t.className = 'alert alert-success position-fixed bottom-0 end-0 m-3';
+      t.style.zIndex = '9999';
+      t.innerHTML = `<i class="fa-solid fa-paper-plane me-1"></i>📢 Broadcast queued! (${json.targets || 0} users)`;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 4000);
+    } else {
+      alert('Broadcast error: ' + (json.error || 'Unknown'));
+    }
+  } catch(e) {
+    alert('Broadcast failed: ' + e);
+  }
+  _pendingBroadcastId = null;
+}
+
+function skipBroadcast() {
+  _pendingBroadcastId = null;
+  _pendingBroadcastName = '';    // FIX BUG-P3: always clear both on skip
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('broadcastModal')).hide();
+}
+
+// Categories power the Add/Edit dropdown — the form never asks for a
+// raw "category id" again; unknown names typed in the "+ New" option
+// are created automatically by the server.
+async function loadCats() {
+  try {
+    const res = await window.apiFetch('/admin/api/categories');
+    if (res.status === 401 || res.redirected) return;
+    if (!res.ok) return;
+    let j; try { j = await res.json(); } catch(_) { return; }
+    if (j && j.ok) catsCache = j.data;
+  } catch (e) { catsCache = []; }
+}
+
+async function loadSubCatsForProduct(catId, selectedSubId) {
+  const sel = document.getElementById('pm-subcat');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">— None (direct in category) —</option>';
+  if (!catId || catId === '__new__') return;
+  try {
+    const res = await window.apiFetch(`/admin/api/categories/${encodeURIComponent(catId)}/sub_categories`);
+    if (!res.ok) return;
+    const j = await res.json();
+    if (!j.ok || !j.data.length) return;
+    j.data.filter(s => s.on).forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      const face = safeEmoji(s.emoji);
+      opt.textContent = (face ? face + ' ' : '') + s.name;
+      if (s.id === selectedSubId) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  } catch(_) {}
+}
+
+function toggleNewCat(v) {
+  document.getElementById('pm-cat-new').style.display = (v === '__new__') ? '' : 'none';
+  if (v !== '__new__') {
+    loadSubCatsForProduct(v, '');
+  } else {
+    // New category won't have sub-categories yet
+    const sel = document.getElementById('pm-subcat');
+    if (sel) sel.innerHTML = '<option value="">— None (direct in category) —</option>';
+  }
+}
+
+// ---- Proxy-only Data Size row -------------------------------------
+// The number box + MB/GB dropdown only exist for Proxy products, so
+// the modal stays as small as the owner asked. `force` keeps the row
+// visible while editing something that already carries a size (or is
+// kind=proxy under a renamed category) — otherwise a price tweak on a
+// renamed category would silently wipe the size on save.
+function isProxyCat(force) {
+  if (force) return true;
+  const sel = document.getElementById('pm-cat');
+  // Check the category ID first — it is the definitive slug.
+  // Fall back to the option text for custom categories that don't
+  // contain "proxy" in their id (e.g. id="cat3" name="Proxy Pack").
+  let catId = sel.value;
+  if (catId === '__new__') {
+    const newName = (document.getElementById('pm-cat-new').value || '').toLowerCase();
+    return newName.includes('proxy');
+  }
+  if (catId.toLowerCase().includes('proxy')) return true;
+  // Also check the display label in case the id is a generic slug
+  const opt = sel.options[sel.selectedIndex];
+  const label = (opt ? opt.textContent : '').toLowerCase();
+  return label.includes('proxy');
+}
+
+function toggleSizeRow(force) {
+  const row = document.getElementById('pm-size-row');
+  if (!row) return;
+  const show = isProxyCat(force);
+  row.classList.toggle('d-none', !show);
+  if (!show) {
+    document.getElementById('pm-size').value = '';
+    document.getElementById('pm-unit').value = 'MB';
+  }
+}
+
+function fillCatSelect(selected) {
+  const sel = document.getElementById('pm-cat');
+  let html = catsCache.map(c =>
+    `<option value="${escHtml(c.id)}">${escHtml((safeEmoji(c.emoji) || '📦') + ' ' + c.name)}</option>`).join('');
+  if (selected && !catsCache.some(c => c.id === selected)) {
+    // Product sits in a category that no longer exists — keep it selectable.
+    html += `<option value="${escHtml(selected)}">${escHtml(selected)}</option>`;
+  }
+  html += '<option value="__new__">➕ New category…</option>';
+  sel.innerHTML = html;
+  if (selected) sel.value = selected;
+  document.getElementById('pm-cat-new').value = '';
+  document.getElementById('pm-cat-new').style.display = 'none';
+}
+
+async function loadProducts() {
+  document.getElementById('products-body').innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">Loading...</td></tr>';
+  let res, json;
+  try {
+    res = await window.apiFetch('/admin/api/products', {credentials: 'same-origin'});
+  } catch(netErr) {
+    document.getElementById('products-body').innerHTML = '<tr><td colspan="10" class="text-center text-danger py-4">Network error: ' + netErr + '</td></tr>';
+    return;
+  }
+  // Show exact status for debugging
+  if (res.redirected) {
+    window.location.href = (window.__PANEL_PREFIX || '') + '/admin/login'; return;
+  }
+  if (res.status === 401 || res.status === 403) {
+    window.location.href = (window.__PANEL_PREFIX || '') + '/admin/login'; return;
+  }
+  const rawText = await res.text();
+  if (!res.ok) {
+    document.getElementById('products-body').innerHTML = '<tr><td colspan="10" class="text-center text-danger py-4" style="font-size:0.8rem;word-break:break-all;">HTTP ' + res.status + ': ' + escHtml(rawText.substring(0,300)) + '</td></tr>';
+    return;
+  }
+  try { json = JSON.parse(rawText); } catch(parseErr) {
+    document.getElementById('products-body').innerHTML = '<tr><td colspan="10" class="text-center text-danger py-4" style="font-size:0.8rem;word-break:break-all;">JSON parse error. Response: ' + escHtml(rawText.substring(0,300)) + '</td></tr>';
+    return;
+  }
+  if (!json.ok) {
+    document.getElementById('products-body').innerHTML = '<tr><td colspan="10" class="text-center text-danger py-4">' + escHtml(json.error || 'API error') + '</td></tr>';
+    return;
+  }
+  if (json.currency) shopCur = json.currency;
+  productsCache = json.data;
+  renderProducts(json.data);
+}
+
+function renderProducts(list) {
+  const tbody = document.getElementById('products-body');
+  try {
+    if (!Array.isArray(catsCache)) catsCache = [];
+    if (!Array.isArray(list)) list = [];
+    if (!list.length) { tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">No products found.</td></tr>'; return; }
+    const catMap = {};
+    catsCache.forEach(c => { if (c && c.id) catMap[c.id] = (safeEmoji(c.emoji) || '📦') + ' ' + (c.name || c.id); });
+    tbody.innerHTML = list.map(p => {
+    const displayEmoji = safeEmoji(p.emoji) || '📦';
+    const thumbCell = p.image
+      ? `<img src="${escHtml(p.image)}" style="width:40px;height:40px;object-fit:cover;border-radius:6px;" alt="">`
+      : `<span style="width:40px;height:40px;background:#f0f2ff;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:1.2rem;">${escHtml(displayEmoji)}</span>`;
+    const deliveryBadge = (p.delivery_mode === 'manual')
+      ? '<span class="badge" style="background:#ff9800;color:#fff;"><i class="fa-solid fa-hand me-1"></i>Manual</span>'
+      : '<span class="badge" style="background:#06d6a0;color:#fff;"><i class="fa-solid fa-bolt me-1"></i>Auto</span>';
+    const stockBadge = (p.stock <= 0)
+      ? `<span class="badge bg-danger">0</span>`
+      : (p.stock <= 5)
+        ? `<span class="badge bg-warning text-dark">${p.stock}</span>`
+        : `<span class="badge bg-secondary">${p.stock}</span>`;
+    // Sub-cat badge
+    let subCatBadge = '<span class="text-muted">0</span>';
+    if (p.sub_cat) {
+      const cat = catsCache.find(c => c.id === p.cat);
+      const sub = cat && cat.sub_categories && cat.sub_categories.find(s => s.id === p.sub_cat);
+      subCatBadge = `<span class="badge" style="background:#e8ecff;color:#3a0ca3;border:1px solid #c5d0ff;">${escHtml(sub ? (safeEmoji(sub.emoji) ? safeEmoji(sub.emoji) + ' ' : '') + sub.name : p.sub_cat)}</span>`;
+    }
+    return `
+      <tr>
+        <td><code>${p.id}</code></td>
+        <td>${thumbCell}</td>
+        <td><strong>${escHtml(p.name)}</strong>${p.data_amount ? ` <span class="badge bg-info text-dark">📦 ${(+p.data_amount)}${escHtml(p.data_unit || 'MB')}</span>` : ''}${p.item_format && p.item_format !== 'email_pass' && p.item_format !== 'raw' ? ` <span class="badge bg-warning text-dark" title="Item format">🔐2FA</span>` : ''}${p.desc ? `<br><small class="text-muted">${escHtml(p.desc)}</small>` : ''}</td>
+        <td><span class="badge bg-secondary">${escHtml(catMap[p.cat] || p.cat)}</span></td>
+        <td>${subCatBadge}</td>
+        <td><strong>${escHtml(shopCur)} ${p.price.toFixed ? p.price.toFixed(2) : p.price}</strong></td>
+        <td>${stockBadge}</td>
+        <td>${deliveryBadge}</td>
+        <td>${p.on ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-danger">Off</span>'}</td>
+        <td>
+          <button class="btn btn-sm btn-outline-info me-1" title="View Items" onclick="viewProductItems(${p.id})"><i class="fa-solid fa-eye"></i></button>
+          <button class="btn btn-sm btn-outline-primary me-1" onclick="openProductModal(${p.id})"><i class="fa-solid fa-pen"></i></button>
+          <button class="btn btn-sm btn-outline-success me-1" onclick="openBulkModal(${p.id})"><i class="fa-solid fa-upload"></i></button>
+          <button class="btn btn-sm btn-outline-danger" onclick="deleteProduct(${p.id})"><i class="fa-solid fa-trash"></i></button>
+        </td>
+      </tr>
+    `;
+    }).join('');
+  } catch(err) {
+    console.error('renderProducts error:', err);
+    tbody.innerHTML = '<tr><td colspan="10" class="text-center text-danger py-4">Error displaying products: ' + escHtml(String(err)) + '</td></tr>';
+  }
+}
+function openProductModal(id) {
+  document.getElementById('productModalTitle').textContent = id ? 'Edit Product' : 'Add Product';
+  if (id) {
+    const p = productsCache.find(x => x.id === id);
+    if (!p) return;
+    (async () => {
+      document.getElementById('pm-id').value = id;
+      document.getElementById('pm-name').value = p.name;
+      fillCatSelect(p.cat);
+      await loadSubCatsForProduct(p.cat, p.sub_cat || '');
+      document.getElementById('pm-price').value = p.price;
+      document.getElementById('pm-cost').value = p.cost_price || '';
+      document.getElementById('pm-emoji').value = p.emoji;
+      document.getElementById('pm-desc').value = p.desc || '';
+      document.getElementById('pm-delivery').value = p.delivery_mode || 'auto';
+      document.getElementById('pm-on').checked = p.on;
+      const fakeOn = p.fake_on || false;
+      const fakeCount = p.fake_stock || 0;
+      document.getElementById('pm-fake-on').checked = fakeOn;
+      document.getElementById('pm-fake-count').value = fakeCount > 0 ? fakeCount : '';
+      document.getElementById('pm-fake-row').style.display = fakeOn ? '' : 'none';
+      document.getElementById('pm-size').value =
+        (p.data_amount === '' || p.data_amount == null) ? '' : p.data_amount;
+      document.getElementById('pm-unit').value = p.data_unit === 'GB' ? 'GB' : 'MB';
+      toggleSizeRow((p.kind || '') === 'proxy' || !!p.data_amount);
+      // item_format radio
+      const fmt = p.item_format || 'email_pass';
+      const radio = document.querySelector(`input[name="pm-fmt"][value="${fmt}"]`);
+      if (radio) radio.checked = true;
+      onFmtChange();
+      // Show Erase Items button only when editing a product with items
+      const eraseBtn = document.getElementById('pm-erase-btn');
+      if (eraseBtn) eraseBtn.style.display = (p.items_count > 0) ? '' : 'none';
+      calcProfit();
+      getProductModal().show();
+    })();
+  } else {
+    (async () => {
+      document.getElementById('pm-id').value = '';
+      document.getElementById('pm-name').value = '';
+      fillCatSelect(catsCache.length ? catsCache[0].id : '');
+      await loadSubCatsForProduct(catsCache.length ? catsCache[0].id : '', '');
+      document.getElementById('pm-price').value = '';
+      document.getElementById('pm-cost').value = '';
+      document.getElementById('pm-emoji').value = '📦';
+      document.getElementById('pm-desc').value = '';
+      document.getElementById('pm-delivery').value = 'auto';
+      document.getElementById('pm-on').checked = true;
+      document.getElementById('pm-fake-on').checked = false;
+      document.getElementById('pm-fake-count').value = '';
+      document.getElementById('pm-fake-row').style.display = 'none';
+      document.getElementById('pm-size').value = '';
+      document.getElementById('pm-unit').value = 'MB';
+      toggleSizeRow();
+      const eraseBtn = document.getElementById('pm-erase-btn');
+      if (eraseBtn) eraseBtn.style.display = 'none';
+      document.getElementById('pm-profit-preview').textContent = '';
+      const r = document.getElementById('fmt-ep');
+      if (r) { r.checked = true; onFmtChange(); }
+      getProductModal().show();
+    })();
+  }
+}
+
+async function saveProduct() {
+  const id = document.getElementById('pm-id').value;
+  let cat = document.getElementById('pm-cat').value;
+  if (cat === '__new__') cat = document.getElementById('pm-cat-new').value.trim();
+
+  // ---- validation ----
+  const name = document.getElementById('pm-name').value.trim();
+  const price = parseFloat(document.getElementById('pm-price').value);
+  if (!name) { alert('Product name is required.'); return; }
+  if (!cat || cat === '__new__') { alert('Please select or create a category.'); return; }
+  if (!isFinite(price) || price < 0) { alert('Please enter a valid sell price.'); return; }
+
+  const sizeVisible = !document.getElementById('pm-size-row').classList.contains('d-none');
+  const rawSize = parseFloat(document.getElementById('pm-size').value);
+  const body = {
+    name: name,
+    cat: cat,
+    sub_cat: document.getElementById('pm-subcat').value || '',
+    price: price,
+    cost_price: parseFloat(document.getElementById('pm-cost').value) || 0,
+    emoji: document.getElementById('pm-emoji').value || '📦',
+    desc: document.getElementById('pm-desc').value,
+    item_format: document.querySelector('input[name="pm-fmt"]:checked')?.value || 'email_pass',
+    delivery_mode: document.getElementById('pm-delivery').value,
+    on: document.getElementById('pm-on').checked,
+    data_amount: (sizeVisible && isFinite(rawSize) && rawSize > 0) ? rawSize : '',
+    data_unit: (sizeVisible && isFinite(rawSize) && rawSize > 0)
+      ? document.getElementById('pm-unit').value : '',
+    fake_on: document.getElementById('pm-fake-on').checked,
+    fake_stock: parseInt(document.getElementById('pm-fake-count').value) || 0,
+  };
+  const url = id ? `/admin/api/products/${id}` : '/admin/api/products';
+  const method = id ? 'PUT' : 'POST';
+  // Disable Save button while saving
+  const saveBtn = document.querySelector('[onclick="saveProduct()"]');
+  if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving…'; }
+  try {
+    const res = await window.apiFetch(url, {method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const raw = await res.text();
+    let json;
+    try { json = JSON.parse(raw); } catch(_) {
+      alert('Server response error: ' + raw.substring(0, 150));
+      return;
+    }
+    if (json.ok) {
+      getProductModal().hide();
+      await loadCats();
+      loadProducts();
+      // Broadcast popup is shown ONLY after items are uploaded via Bulk Add,
+      // NOT when the product is first created.
+    } else {
+      alert('Error: ' + (json.error || 'Unknown'));
+    }
+  } catch(e) {
+    alert('Network error: ' + e);
+  } finally {
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Product'; }
+  }
+}
+
+async function clearAllProducts() {
+  if (!confirm('Delete every product?\n\n🗂 Categories, 👥 users and 🧾 order history stay untouched.\n⏳ Pending orders must be approved or rejected first.')) return;
+  const res = await window.apiFetch('/admin/api/products/clear', {method: 'POST'});
+  const json = await res.json();
+  if (json.ok) {
+    alert(`✅ ${json.cleared} product(s) deleted.`);
+    loadProducts();
+  } else {
+    alert('❌ ' + (json.error || 'Failed to delete products'));
+  }
+}
+
+async function deleteProduct(id) {
+  if (!confirm('Delete this product? This cannot be undone.')) return;
+  const res = await window.apiFetch(`/admin/api/products/${id}`, {method: 'DELETE'});
+  const json = await res.json();
+  if (json.ok) loadProducts();
+  else alert('Error: ' + (json.error || 'Unknown'));
+}
+
+// ---- Account Type hint ----
+function onFmtChange() {
+  const val  = document.querySelector('input[name="pm-fmt"]:checked')?.value || 'email_pass';
+  const hint = document.getElementById('fmt-hint');
+  if (!hint) return;
+  const hints = {
+    'email_pass':     '📦 Item format: <code>user@email.com:password123</code>',
+    'email_pass_2fa': '📦 Item format: <code>user@email.com:password123:TOTP_SECRET</code> — 3rd segment is the 2FA code shown to the buyer',
+    'raw':            '📦 Item format: any single-line text (CD key, proxy, code, etc.)',
+  };
+  hint.innerHTML = hints[val] || '';
+}
+
+// ---- Profit Calculator ----
+function calcProfit() {
+  const price = parseFloat(document.getElementById('pm-price').value) || 0;
+  const cost  = parseFloat(document.getElementById('pm-cost').value)  || 0;
+  const el    = document.getElementById('pm-profit-preview');
+  if (!el) return;
+  if (price > 0 && cost > 0) {
+    const profit = price - cost;
+    const pct    = ((profit / price) * 100).toFixed(1);
+    el.innerHTML = profit >= 0
+      ? `<span class="text-success fw-semibold">✅ Profit: ${profit.toFixed(2)} ${shopCur} (${pct}%)</span>`
+      : `<span class="text-danger fw-semibold">⚠️ Loss: ${Math.abs(profit).toFixed(2)} ${shopCur}</span>`;
+  } else {
+    el.textContent = '';
+  }
+}
+
+// ---- View Items ----
+let _viewItemsPid = null;
+let _viewItemsAll = [];
+
+async function viewProductItems(id, name) {
+  _viewItemsPid = id;
+  const prod = (productsCache || []).find(x => x.id === id) || {};
+  const pName = name || prod.name || "Product";
+  document.getElementById("vi-title").textContent = "📦 Items — " + pName;
+  document.getElementById("vi-list").textContent = "Loading…";
+  document.getElementById("vi-search").value = "";
+
+  try {
+    const res = await window.apiFetch(`/admin/api/products/${id}/items`);
+    const raw = await res.text();
+    let json;
+    try { json = JSON.parse(raw); } catch(_) { alert("Server error: " + raw.substring(0, 150)); return; }
+    if (!json.ok) { alert("Error: " + (json.error || "Unknown")); return; }
+
+    _viewItemsAll = json.items || [];
+    document.getElementById("vi-count").textContent = _viewItemsAll.length;
+    document.getElementById("vi-sold").textContent  = json.sold  ?? prod.sold  ?? 0;
+    // FIX BUG-P4: use live stock from API response, not stale productsCache
+    document.getElementById("vi-stock").textContent = json.stock ?? prod.stock ?? 0;
+    filterViewItems();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("viewItemsModal")).show();
+  } catch(err) {
+    alert("Fetch items error: " + err);
+  }
+}
+
+function filterViewItems() {
+  const q   = (document.getElementById('vi-search').value || '').toLowerCase();
+  const out = q ? _viewItemsAll.filter(l => l.toLowerCase().includes(q)) : _viewItemsAll;
+  const el  = document.getElementById('vi-list');
+  if (!out.length) {
+    el.textContent = q ? 'No matching items.' : '(pool is empty)';
+  } else {
+    el.textContent = out.join('\n');
+  }
+}
+
+async function eraseProductItems() {
+  const id = parseInt(document.getElementById('pm-id').value);
+  const p  = productsCache.find(x => x.id === id) || {};
+  if (!confirm(`Erase all ${p.items_count || 0} items from "${p.name || 'this product'}"?\n\nStock will drop to 0. This cannot be undone.`)) return;
+  const res  = await window.apiFetch(`/admin/api/products/${id}/items`, {method: 'DELETE'});
+  const json = await res.json();
+  if (json.ok) {
+    alert('✅ All items erased. Stock: 0');
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('productModal')).hide();
+    loadProducts();
+  } else alert('Error: ' + (json.error || 'Unknown'));
+}
+
+async function eraseAllFromView() {
+  const id = _viewItemsPid;
+  if (!id) return;
+  const p  = productsCache.find(x => x.id === id) || {};
+  if (!confirm(`Erase all items from "${p.name || 'this product'}"?\n\nThis cannot be undone.`)) return;
+  const res  = await window.apiFetch(`/admin/api/products/${id}/items`, {method: 'DELETE'});
+  const json = await res.json();
+  if (json.ok) {
+    alert('✅ All items erased.');
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('viewItemsModal')).hide();
+    loadProducts();
+  } else alert('Error: ' + (json.error || 'Unknown'));
+}
+
+// ─── Bulk Add Wizard ────────────────────────────────────────────
+// State: which cat / subcat / product was chosen
+let _bulkState = { step: 1, catId: '', subCatId: '', prodId: null };
+
+function _bulkStepBar(active) {
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById(`bstep-${i}-bar`);
+    if (!el) continue;
+    const badge = el.querySelector('.badge');
+    const txt   = el.querySelector('span:last-child');
+    if (i < active) {
+      badge.style.background = '#198754'; badge.style.color = '#fff';
+      txt.classList.remove('text-muted'); txt.classList.add('text-success');
+    } else if (i === active) {
+      badge.style.background = '#4361ee'; badge.style.color = '#fff';
+      txt.classList.remove('text-muted'); txt.style.color = '#3a0ca3';
+    } else {
+      badge.style.background = '#6c757d'; badge.style.color = '#fff';
+      txt.classList.add('text-muted'); txt.style.color = '';
+    }
+  }
+}
+
+function _bulkShowStep(n) {
+  [1,2,3,4].forEach(i => {
+    document.getElementById(`bulk-step-${i}`).style.display = i === n ? '' : 'none';
+  });
+  _bulkStepBar(n);
+  document.getElementById('bulk-back-btn').style.display = n > 1 ? '' : 'none';
+  document.getElementById('bulk-upload-btn').style.display = n === 4 ? '' : 'none';
+}
+
+function openBulkModal(directPid) {
+  // Reset state
+  _bulkState = { step: 1, catId: '', subCatId: '', prodId: directPid || null };
+  document.getElementById('bulk-pid').value = directPid || '';
+  document.getElementById('bulk-items').value = '';
+  document.getElementById('bulk-file') && (document.getElementById('bulk-file').value = '');
+  document.getElementById('bulk-msg').textContent = '';
+
+  if (directPid) {
+    // Called from product row "upload" button — skip to step 4
+    const p = productsCache.find(x => x.id === directPid);
+    if (p) {
+      const cat = catsCache.find(c => c.id === p.cat);
+      document.getElementById('bulk-selected-prod-info').textContent =
+        `📦 ${p.name}  |  ${(cat ? (safeEmoji(cat.emoji) ? safeEmoji(cat.emoji) + ' ' : '') + cat.name : p.cat)}  |  Current stock: ${p.stock}`;
+    }
+    _bulkShowStep(4);
+  } else {
+    // Full wizard — step 1: pick category
+    _bulkRenderCatStep();
+    _bulkShowStep(1);
+  }
+  getBulkModal().show();
+}
+
+function _bulkRenderCatStep() {
+  const el = document.getElementById('bulk-cat-list');
+  const activeCats = catsCache.filter(c => c.on !== false);
+  if (!activeCats.length) {
+    el.innerHTML = '<div class="col-12 text-muted small">No active categories. Add one first.</div>';
+    return;
+  }
+  el.innerHTML = activeCats.map((c, i) => {
+    const colors = ['#4361ee','#e63946','#198754'];
+    const bg = colors[i % 3];
+    return `<div class="col-md-4 col-6">
+      <button type="button" class="btn w-100 text-white fw-semibold py-2"
+              style="background:${bg};border:none;border-radius:10px;"
+              onclick="bulkPickCat('${escJs(c.id)}','${escJs(c.name)}')">
+        <span style="font-size:1.3rem;">${escHtml(safeEmoji(c.emoji, '📁'))}</span><br>
+        <span style="font-size:0.85rem;">${escHtml(c.name)}</span>
+      </button>
+    </div>`;
+  }).join('');
+}
+
+async function bulkPickCat(catId, catName) {
+  _bulkState.catId = catId;
+  _bulkState.subCatId = '';
+
+  // Check if sub-categories exist for this cat
+  let subs = [];
+  try {
+    const res = await window.apiFetch(`/admin/api/categories/${encodeURIComponent(catId)}/sub_categories`);
+    const j = await res.json();
+    if (j.ok) subs = (j.data || []).filter(s => s.on !== false);
+  } catch(_) {}
+
+  document.getElementById('bulk-cat-chosen-label').textContent =
+    `📂 Category: ${catName}`;
+
+  if (subs.length) {
+    // Show sub-cat step
+    const el = document.getElementById('bulk-subcat-list');
+    const colors = ['#4361ee','#e63946','#198754'];
+    // Add "None — show all products" option at top
+    const allBtn = `<div class="col-md-4 col-6">
+      <button type="button" class="btn w-100 fw-semibold py-2"
+              style="background:#f0f2ff;border:2px dashed #4361ee;color:#4361ee;border-radius:10px;"
+              onclick="bulkPickSubCat('')">
+        <span style="font-size:1.3rem;">📂</span><br>
+        <span style="font-size:0.8rem;">Show All Products</span>
+      </button>
+    </div>`;
+    el.innerHTML = allBtn + subs.map((s, i) => `
+      <div class="col-md-4 col-6">
+        <button type="button" class="btn w-100 text-white fw-semibold py-2"
+                style="background:${colors[i % 3]};border:none;border-radius:10px;"
+                onclick="bulkPickSubCat('${escJs(s.id)}','${escJs(s.name)}')">
+          <span style="font-size:1.3rem;">${escHtml(safeEmoji(s.emoji, '📁'))}</span><br>
+          <span style="font-size:0.85rem;">${escHtml(s.name)}</span>
+        </button>
+      </div>`).join('');
+    _bulkShowStep(2);
+  } else {
+    // No sub-cats — go directly to product step
+    bulkPickSubCat('');
+  }
+}
+
+function bulkPickSubCat(subId, subName) {
+  _bulkState.subCatId = subId || '';
+
+  // Filter products
+  let prods = productsCache.filter(p => p.cat === _bulkState.catId && p.on);
+  if (subId) prods = prods.filter(p => (p.sub_cat || '') === subId);
+
+  const cat = catsCache.find(c => c.id === _bulkState.catId);
+  const catLabel = cat ? `${safeEmoji(cat.emoji) ? safeEmoji(cat.emoji) + ' ' : ''}${cat.name}` : _bulkState.catId;
+  const subLabel = subName ? ` › ${subName}` : '';
+  document.getElementById('bulk-breadcrumb').textContent = `📂 ${catLabel}${subLabel}`;
+
+  const el = document.getElementById('bulk-prod-list');
+  if (!prods.length) {
+    el.innerHTML = '<div class="col-12"><div class="alert alert-warning small py-2">No active products found in this category.</div></div>';
+  } else {
+    el.innerHTML = prods.map((p, i) => {
+      const colors = ['#4361ee','#e63946','#198754','#6f42c1'];
+      const bg = colors[i % 4];
+      const stockBadge = p.stock <= 0
+        ? '<span style="font-size:0.65rem;background:rgba(0,0,0,0.2);padding:1px 6px;border-radius:20px;">Out of stock</span>'
+        : `<span style="font-size:0.65rem;background:rgba(0,0,0,0.2);padding:1px 6px;border-radius:20px;">Stock: ${p.stock}</span>`;
+      return `<div class="col-md-4 col-6">
+        <button type="button" class="btn w-100 text-white fw-semibold py-2"
+                style="background:${bg};border:none;border-radius:10px;min-height:70px;"
+                onclick="bulkPickProduct(${p.id},'${escJs(p.name)}',${p.stock})">
+          <span style="font-size:1.2rem;">${escHtml(safeEmoji(p.emoji, '📦'))}</span><br>
+          <span style="font-size:0.82rem;">${escHtml(p.name)}</span><br>
+          ${stockBadge}
+        </button>
+      </div>`;
+    }).join('');
+  }
+  _bulkShowStep(3);
+}
+
+function bulkPickProduct(pid, pname, pstock) {
+  _bulkState.prodId = pid;
+  document.getElementById('bulk-pid').value = pid;
+  const cat = catsCache.find(c => c.id === _bulkState.catId);
+  // Always read fresh stock from productsCache (may have been updated by a
+  // previous bulk-add in the same session)
+  const freshProd = productsCache.find(x => x.id === pid);
+  const currentStock = freshProd ? freshProd.stock : pstock;
+  document.getElementById('bulk-selected-prod-info').textContent =
+    `📦 ${pname}  |  ${cat ? (safeEmoji(cat.emoji) ? safeEmoji(cat.emoji) + ' ' : '') + cat.name : ''}  |  Current stock: ${currentStock}`;
+  document.getElementById('bulk-items').value = '';
+  document.getElementById('bulk-msg').textContent = '';
+  _bulkShowStep(4);
+}
+
+function bulkGoBack() {
+  // FIX BUG-P5: `data-skipped` was never set — use _bulkState to navigate correctly
+  let curStep = 1;
+  for (let i = 4; i >= 1; i--) {
+    const el = document.getElementById(`bulk-step-${i}`);
+    if (el && el.style.display !== 'none') { curStep = i; break; }
+  }
+  if (curStep === 4) {
+    // Back to product step (step 3) always — sub-cat step is only shown when there are subs
+    _bulkShowStep(3);
+  } else if (curStep === 3) {
+    // If sub-cats were shown (list has items), go back to sub-cat step, else category step
+    const subList = document.getElementById('bulk-subcat-list');
+    const hasSubs = subList && subList.children.length > 0;
+    _bulkShowStep(hasSubs ? 2 : 1);
+  } else if (curStep === 2) {
+    _bulkShowStep(1);
+  }
+}
+
+// File → textarea
+window.onReady(() => {
+  const f = document.getElementById('bulk-file');
+  if (f) f.addEventListener('change', () => {
+    const file = f.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      document.getElementById('bulk-items').value = String(reader.result || '').trim();
+      document.getElementById('bulk-msg').className = 'small text-success';
+      document.getElementById('bulk-msg').textContent = 'File loaded: ' + file.name;
+    };
+    reader.onerror = () => {
+      document.getElementById('bulk-msg').className = 'small text-danger';
+      document.getElementById('bulk-msg').textContent = 'Could not read the file.';
+    };
+    reader.readAsText(file);
+  });
+});
+
+async function saveBulk() {
+  const pid = document.getElementById('bulk-pid').value;
+  const items = document.getElementById('bulk-items').value;
+  if (!pid) { alert('No product selected.'); return; }
+  if (!items.trim()) { alert('Please paste items or upload a file.'); return; }
+  const btn = document.getElementById('bulk-upload-btn');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Uploading…'; }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000); // 15s timeout
+    const res = await window.apiFetch(`/admin/api/products/${pid}/bulk-add`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({items}),
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    const json = await res.json();
+    if (json.ok) {
+      getBulkModal().hide();
+      const t = document.createElement('div');
+      t.className = 'alert alert-success position-fixed bottom-0 end-0 m-3';
+      t.style.zIndex = '9999';
+      t.innerHTML = `✅ <b>${json.added}</b> items added!` +
+        (json.skipped ? ` (${json.skipped} duplicate skipped)` : '') +
+        ` New stock: <b>${json.stock}</b>`;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 4000);
+
+      // Reload product list first, then show broadcast using fresh data
+      await loadProducts();
+
+      if (json.added > 0) {
+        // Use fresh cache after reload, fall back to stale if not found
+        const freshProd = productsCache.find(x => x.id === parseInt(pid));
+        _pendingBroadcastId = parseInt(pid);
+        _pendingBroadcastName = (freshProd && freshProd.name) || 'Product';
+        const bcNameEl = document.getElementById('bc-product-name');
+        // Use json.stock (authoritative from API) — NOT productsCache.stock
+        // which may still be stale if the reload hasn't re-rendered yet.
+        const displayStock = json.stock;
+        if (bcNameEl) bcNameEl.textContent =
+          (safeEmoji((freshProd && freshProd.emoji), '📦')) + ' ' + _pendingBroadcastName +
+          ` (${json.added} items · Stock: ${displayStock})`;
+        setTimeout(() => {
+          bootstrap.Modal.getOrCreateInstance(document.getElementById('broadcastModal')).show();
+        }, 300);
+      }
+    } else {
+      alert('❌ Error: ' + (json.error || 'Unknown'));
+    }
+  } catch(e) {
+    if (e.name === 'AbortError') {
+      alert('⏱️ Timeout — items are being processed in background. Refresh page.');
+    } else {
+      alert('❌ Network error: ' + e.message);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-upload me-1"></i>Upload Items'; }
+  }
+}
+
+
+window.onReady(async () => {
+  try {
+    await Promise.all([loadCats(), loadProducts()]);
+  } catch(_) {}
+  const _fo = document.getElementById('pm-fake-on');
+  if (_fo) _fo.addEventListener('change', function() {
+    document.getElementById('pm-fake-row').style.display = this.checked ? '' : 'none';
+  });
+
+  // Auto-refresh stock every 15s so admin sees live stock after bot delivers
+  setInterval(async () => {
+    if (document.hidden) return;
+    // Only silent background refresh — don't show loading spinner
+    try {
+      const res = await window.apiFetch('/admin/api/products', {cache: 'no-store'});
+      const json = await res.json();
+      if (!json.ok) return;
+      if (json.currency) shopCur = json.currency;
+      // Update cache and re-render only if stock changed (avoid flicker)
+      let changed = false;
+      (json.data || []).forEach(fresh => {
+        const cached = productsCache.find(p => p.id === fresh.id);
+        if (cached && (cached.stock !== fresh.stock || cached.on !== fresh.on)) {
+          changed = true;
+        }
+      });
+      if (changed || json.data.length !== productsCache.length) {
+        productsCache = json.data;
+        renderProducts(json.data);
+      }
+    } catch(_) {}
+  }, 15000);
+});
+
+const PRODUCT_EMOJIS = [
+  // Premium animated emoji IDs — Telegram custom emoji
+  // Format: [emoji_char, premium_id]
+  // These render as animated premium icons in Telegram
+  ['📦', '5924720918826848520'],
+  ['🛒', '5312361253610475399'],
+  ['🔑', '6005570495603282482'],
+  ['💻', null],
+  ['📱', '5355208818017999139'],
+  ['🌐', '5879585266426973039'],
+  ['🎮', '5471920873491496910'],
+  ['🎯', '5310278924616356636'],
+  ['💎', '5445284980978621387'],
+  ['⚡', '5366595205816398751'],
+  ['🚀', '5352597830089347330'],
+  ['🔥', '5424972470023104089'],
+  ['🛡️', '5471952986970267163'],
+  ['🔒', '5296369303661067030'],
+  ['📡', null],
+  ['🖥️', null],
+  ['🎁', '5420396762189831222'],
+  ['💰', '6235670349124477994'],
+  ['🏆', '5962891847964562880'],
+  ['✅', '5215492745900077682'],
+  ['⭐', '5438496463044752972'],
+  ['🌟', '6240272024330048999'],
+  ['🪙', null],
+  ['�', '6237797199749584348'],
+  ['�', '5409048419211682843'],
+  ['�', '5352877703043258544'],
+  ['�', '5353022963132174959'],
+  ['�', '5353001161878182134'],
+  ['🤖', '5931415565955503486'],
+  ['�', '5352861489541714456'],
+];
+
+function openProductEmojiPicker() {
+  let box = document.getElementById('product-emoji-picker');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'product-emoji-picker';
+    box.style.cssText = 'position:absolute;z-index:1060;background:#fff;border:1px solid rgba(0,0,0,.15);border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.22);padding:10px;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-width:280px;';
+    document.body.appendChild(box);
+  }
+  box.innerHTML = PRODUCT_EMOJIS.map(([e, pid]) =>
+    `<button type="button" title="${e}${pid ? ' (Premium ✨)' : ''}"
+      style="border:0;background:${pid ? 'linear-gradient(135deg,#f0f4ff,#e8edff)' : 'transparent'};font-size:22px;padding:5px;border-radius:8px;cursor:pointer;position:relative;"
+      onclick="pickProductEmoji('${pid || e}','${e}')">${e}${pid ? '<span style=\'position:absolute;top:0;right:2px;font-size:8px;color:#4361ee;\'>✨</span>' : ''}</button>`
+  ).join('');
+  const anchor = document.getElementById('pm-emoji');
+  const rect = anchor.getBoundingClientRect();
+  box.style.top = (rect.bottom + window.scrollY + 4) + 'px';
+  box.style.left = (rect.left + window.scrollX) + 'px';
+  box.style.display = 'grid';
+  setTimeout(() => {
+    document.addEventListener('click', function closePicker(e) {
+      if (!box.contains(e.target) && e.target.id !== 'pm-emoji') {
+        box.style.display = 'none';
+        document.removeEventListener('click', closePicker);
+      }
+    });
+  }, 10);
+}
+
+function pickProductEmoji(emojiOrId, emojiChar) {
+  const inp = document.getElementById('pm-emoji');
+  if (inp) inp.value = emojiOrId;
+  // Update the preview button with the actual emoji face (not the ID)
+  const previewBtn = document.getElementById('pm-emoji-preview-btn');
+  if (previewBtn && emojiChar) previewBtn.textContent = emojiChar;
+  onPmEmojiInput(emojiOrId);
+  const box = document.getElementById('product-emoji-picker');
+  if (box) box.style.display = 'none';
+}
+
+function onPmEmojiInput(val) {
+  const hint = document.getElementById('pm-emoji-hint');
+  const previewBtn = document.getElementById('pm-emoji-preview-btn');
+  const isPremiumId = val && /^\d{15,25}$/.test(val.trim());
+  if (hint) {
+    hint.innerHTML = isPremiumId
+      ? '<span class="text-success">✨ Premium ID — will show as animated emoji in Telegram</span>'
+      : '';
+  }
+  // If it's a regular emoji (not ID), update preview button too
+  if (previewBtn && val && !isPremiumId) {
+    previewBtn.textContent = val || '😀';
+  }
+}
+function openProductCodeBox() {
+  let box = document.getElementById('prod-code-box');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'prod-code-box';
+    box.style.cssText = 'position:fixed;z-index:2000;background:#fff;border:1px solid rgba(0,0,0,.15);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);padding:14px;max-width:320px;';
+    document.body.appendChild(box);
+  }
+  const current = (document.getElementById('pm-emoji') || {}).value || '';
+  box.innerHTML = `
+    <div style="font-size:.85rem;font-weight:700;margin-bottom:4px;">🏷 Premium Emoji Code</div>
+    <div style="font-size:.74rem;color:#6c757d;margin-bottom:8px;">
+      Telegram custom-emoji ID (15–25 digits). The bot shows it as a Premium icon.
+    </div>
+    <input type="text" id="prod-code-input" class="form-control form-control-sm"
+           placeholder="6030664675253820292" value="${escHtml(current)}">
+    <div id="prod-code-preview" class="d-flex align-items-center gap-2 mt-2" style="min-height:32px;"></div>
+    <div class="d-flex gap-2 mt-2">
+      <button class="btn btn-sm btn-primary" onclick="applyProductCode()">
+        <i class="fa-solid fa-check me-1"></i>Apply
+      </button>
+      <button class="btn btn-sm btn-outline-secondary" onclick="clearProductCode()">Clear</button>
+      <button class="btn btn-sm btn-outline-secondary ms-auto" onclick="closeProductCodeBox()">Close</button>
+    </div>`;
+  const anchor = document.getElementById('pm-emoji');
+  if (anchor) {
+    const rect = anchor.getBoundingClientRect();
+    box.style.top = (rect.bottom + 4) + 'px';
+    box.style.left = Math.min(rect.left, window.innerWidth - 340) + 'px';
+  } else {
+    box.style.top = '50%';
+    box.style.left = '50%';
+  }
+  box.style.display = 'block';
+  const inp = document.getElementById('prod-code-input');
+  if (inp) {
+    inp.focus();
+    inp.oninput = () => previewProductCode(inp.value.trim());
+    if (current) previewProductCode(current.trim());
+  }
+  setTimeout(() => {
+    document.addEventListener('click', function closeProdCode(e) {
+      if (box && !box.contains(e.target) && e.target.id !== 'pm-emoji') {
+        closeProductCodeBox();
+        document.removeEventListener('click', closeProdCode);
+      }
+    });
+  }, 50);
+}
+
+async function previewProductCode(id) {
+  const out = document.getElementById('prod-code-preview');
+  if (!out) return;
+  if (!id || !/^\d{15,25}$/.test(id)) {
+    out.innerHTML = id ? '<span class="text-danger small">Not a valid ID (need 15–25 digits)</span>' : '';
+    return;
+  }
+  out.innerHTML = '<span class="text-muted small">Loading preview…</span>';
+  try {
+    const res = await window.apiFetch('/admin/api/emoji/preview', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ids: [id]})
+    });
+    const json = await res.json();
+    const em = (json.ok && json.emojis && json.emojis[id]) ? json.emojis[id] : null;
+    out.innerHTML = em
+      ? `<span style="font-size:26px">${em}</span><span class="text-muted small ms-2">← This is what Telegram will draw</span>`
+      : '<span class="text-muted small">Preview not available</span>';
+  } catch(e) {
+    out.innerHTML = '<span class="text-muted small">Preview failed</span>';
+  }
+}
+
+function applyProductCode() {
+  const id = (document.getElementById('prod-code-input') || {}).value || '';
+  const code = id.trim();
+  if (code && /^\d{15,25}$/.test(code)) {
+    const inp = document.getElementById('pm-emoji');
+    if (inp) inp.value = code;
+  }
+  closeProductCodeBox();
+}
+
+function clearProductCode() {
+  const inp = document.getElementById('pm-emoji');
+  if (inp) inp.value = '';
+  closeProductCodeBox();
+}
+
+function closeProductCodeBox() {
+  const box = document.getElementById('prod-code-box');
+  if (box) box.style.display = 'none';
+}
+
+// ---- Repair Product Kinds (Fix Types button) ----------------------
+async function repairProductKinds() {
+  if (!confirm('Re-derive product types according to their categories?\n\n(Proxy category → proxy type, VPN → vpn, etc.)\n\nClick OK to proceed.')) return;
+  try {
+    const res = await window.apiFetch('/admin/api/products/repair_kinds', {method: 'POST'});
+    const json = await res.json();
+    if (json.ok) {
+      const msg = json.fixed > 0
+        ? `✅ ${json.fixed} product type(s) repaired (out of ${json.total}).`
+        : `✅ All good — no mismatches found (${json.total} products checked).`;
+      alert(msg);
+      loadProducts();
+    } else {
+      alert('Error: ' + (json.error || 'Unknown'));
+    }
+  } catch(e) {
+    alert('Network error: ' + e);
+  }
+}
+</script>
+{% endblock %}

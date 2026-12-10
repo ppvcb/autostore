@@ -1,0 +1,6 @@
+{
+  "name": "AutoStore",
+  "description": "AutoStore — Digital Shop Mini App, Shop Admin Panel, and Super Admin Control Center.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

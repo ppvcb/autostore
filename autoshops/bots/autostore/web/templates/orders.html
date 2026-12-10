@@ -1,0 +1,514 @@
+{% extends "base.html" %}
+{% block title %}Orders — Auto Store Admin{% endblock %}
+{% block page_title %}Orders <span id="ord-live-badge" style="font-size:0.72rem;background:rgba(6,214,160,0.15);color:#06d6a0;border:1px solid rgba(6,214,160,0.3);border-radius:999px;padding:2px 10px;margin-left:8px;vertical-align:middle;display:none;"><span style="width:6px;height:6px;background:#06d6a0;border-radius:50%;display:inline-block;margin-right:4px;animation:liveBlip 1.4s ease-in-out infinite;"></span>Live</span>{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
+<ul class="nav nav-tabs mb-0" id="orderTabs">
+  <li class="nav-item"><a class="nav-link" href="#" data-status="" onclick="switchTab(this,'')">All</a></li>
+  <li class="nav-item"><a class="nav-link" href="#" data-status="pending" onclick="switchTab(this,'pending')">Pending</a></li>
+  <li class="nav-item"><a class="nav-link" href="#" data-status="delivered" onclick="switchTab(this,'delivered')">Delivered</a></li>
+  <li class="nav-item"><a class="nav-link" href="#" data-status="rejected" onclick="switchTab(this,'rejected')">Rejected</a></li>
+  <button class="btn btn-sm btn-outline-danger ms-2" onclick="clearFinishedOrders()" title="Delete delivered/rejected orders">
+    <i class="fa-solid fa-trash-can me-1"></i>Clear
+  </button>
+</div>
+
+<!-- Search bar — full width, card style -->
+<div class="card border-0 shadow-sm mb-3 px-3 py-2" style="background:#f8f9ff;">
+  <div class="input-group">
+    <span class="input-group-text" style="background:#fff;border-right:0;">
+      <i class="fa-solid fa-magnifying-glass text-muted" style="font-size:0.85rem;"></i>
+    </span>
+    <input type="text" class="form-control" id="order-search"
+           style="border-left:0;box-shadow:none;"
+           placeholder="Search by Invoice, User ID, Username, Product…"
+           oninput="searchOrders(this.value)">
+    <button class="btn btn-outline-secondary" type="button"
+            onclick="document.getElementById('order-search').value='';searchOrders('');"
+            title="Clear search">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+  <div style="font-size:0.7rem;color:#888;margin-top:4px;padding-left:2px;">
+    <i class="fa-solid fa-circle-info me-1"></i>Invoice ID &nbsp;•&nbsp; User ID &nbsp;•&nbsp; Username &nbsp;•&nbsp; Product name
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-striped table-hover align-middle mb-0">
+        <thead style="background:#f0f2ff;">
+          <tr style="border-bottom:2px solid #4361ee;">
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Invoice</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Product</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">User ID</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Qty</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Total</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Status</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Time</th>
+            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="orders-body">
+          <tr><td colspan="8" class="text-center text-muted py-4">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     ORDER DETAIL — opens when the STATUS BADGE in the table is
+     clicked. Shows everything about one order: product, money,
+     customer, delivery, decision (A-to-Z).
+     ============================================================ -->
+<style>
+  .ord-status-badge { cursor: pointer; transition: filter .15s ease, transform .15s ease; }
+  .ord-status-badge:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  #ordDetailModal th { font-size: 0.78rem; text-transform: uppercase;
+                       letter-spacing: 0.03em; color: #6c7193; font-weight: 600;
+                       width: 34%; white-space: nowrap; }
+  #ordDetailModal td { font-size: 0.9rem; word-break: break-word; }
+  #ordDetailModal pre { background: #f8f9ff; border: 1px solid #e7e9f7;
+                        border-radius: 8px; padding: 8px 10px; margin: 0;
+                        font-size: 0.8rem; max-height: 200px; overflow: auto;
+                        white-space: pre-wrap; word-break: break-all; }
+</style>
+
+<div class="modal fade" id="ordDetailModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#f0f2ff;">
+        <div class="me-2">
+          <h6 class="modal-title mb-0"><code id="od-inv">—</code></h6>
+          <small class="text-muted" id="od-sub"></small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span id="od-status"></span>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+      </div>
+      <div class="modal-body" id="od-body"></div>
+      <div class="modal-footer" id="od-footer">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentStatus = '';
+let shopCur = '';
+let allOrders = [];
+let _searchTerm = '';
+
+function searchOrders(q) {
+  _searchTerm = (q || '').trim().toLowerCase();
+  renderOrders(allOrders);
+}
+
+function _filteredOrders() {
+  let list = currentStatus
+    ? allOrders.filter(o => o.status === currentStatus)
+    : allOrders;
+  if (!_searchTerm) return list;
+  return list.filter(o =>
+    String(o.invoice || '').toLowerCase().includes(_searchTerm) ||
+    String(o.id || '').toLowerCase().includes(_searchTerm) ||
+    String(o.user_id || '').toLowerCase().includes(_searchTerm) ||
+    String(o.user_name || '').toLowerCase().includes(_searchTerm) ||
+    String(o.user_username || '').toLowerCase().includes(_searchTerm) ||
+    String(o.name || '').toLowerCase().includes(_searchTerm)
+  );
+}
+
+const STATUS_BADGE = {
+  'pending':   '<span class="badge" style="background:#f59e0b;color:#fff;"><i class="fa-solid fa-clock me-1"></i>Pending</span>',
+  'delivered': '<span class="badge bg-success"><i class="fa-solid fa-truck-fast me-1"></i>Delivered</span>',
+  'rejected':  '<span class="badge bg-danger"><i class="fa-solid fa-xmark-circle me-1"></i>Rejected</span>',
+  'approved':  '<span class="badge" style="background:#0ea5e9;color:#fff;"><i class="fa-solid fa-circle-check me-1"></i>Approved</span>',
+  'cancelled': '<span class="badge bg-secondary"><i class="fa-solid fa-ban me-1"></i>Cancelled</span>',
+};
+
+// ── Toast helper (consistent with other pages) ──────────────────
+function showToast(msg, type='success') {
+  const t = document.createElement('div');
+  t.className = `alert alert-${type} position-fixed bottom-0 end-0 m-3`;
+  t.style.cssText = 'z-index:9999;min-width:260px;';
+  t.innerHTML = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
+}
+
+function switchTab(el, status) {
+  document.querySelectorAll('#orderTabs .nav-link').forEach(a => a.classList.remove('active'));
+  el.classList.add('active');
+  currentStatus = status;
+  // Re-FETCH for the new tab: allOrders only ever holds the rows of the
+  // last requested status, so rendering it directly showed "All" as just
+  // the pending subset (or an empty table) until the 5s refresh.
+  loadOrders(status);
+  window.location.hash = status || 'all';
+  return false;
+}
+
+// FIX BUG-O2: guard against concurrent auto-refresh calls
+let _loadOrdersActive = false;
+let _loadOrdersPending = null;   // newest request that arrived while busy
+async function loadOrders(status='') {
+  if (_loadOrdersActive) {
+    // Do not drop a tab switch — remember it and re-run right after.
+    _loadOrdersPending = status;
+    return;
+  }
+  _loadOrdersActive = true;
+  const url = '/admin/api/orders' + (status ? '?status=' + encodeURIComponent(status) : '');
+  const tbody = document.getElementById('orders-body');
+  try {
+    const res = await window.apiFetch(url, {cache: 'no-store'});
+    if (!res.ok) {
+      if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">HTTP ${res.status}: Failed to load orders.</td></tr>`;
+      return;
+    }
+    const json = await res.json();
+    if (json.ok) {
+      if (json.currency) shopCur = json.currency;
+      allOrders = json.data || [];
+      renderOrders(allOrders);
+      const badge = document.getElementById('ord-live-badge');
+      if (badge) badge.style.display = '';
+    } else if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">${escHtml(json.error || 'Error loading orders')}</td></tr>`;
+    }
+  } catch(e) {
+    if (tbody && !allOrders.length) {
+      tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">Network error loading orders: ${escHtml(e && e.message ? e.message : e)}</td></tr>`;
+    }
+  }
+  finally {
+    _loadOrdersActive = false;
+    if (_loadOrdersPending !== null) {
+      const next = _loadOrdersPending;
+      _loadOrdersPending = null;
+      loadOrders(next);
+    }
+  }
+}
+
+let _ordInFlight = 0;
+let _ordTimer = null;
+
+function startOrderAutoRefresh() {
+  if (_ordTimer) return;
+  _ordTimer = setInterval(async () => {
+    if (document.hidden || _ordInFlight > 0) return;
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA'
+               || ae.isContentEditable)) return;
+    try { await loadOrders(currentStatus); } catch (e) {}
+  }, 5000);
+}
+
+function renderOrders(list) {
+  const tbody = document.getElementById('orders-body');
+  const filtered = _filteredOrders();
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-4">${_searchTerm ? '🔍 No results for "'+escHtml(_searchTerm)+'"' : 'No orders found.'}</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtered.map(o => {
+    const invDisplay = escHtml(o.invoice || o.id || '—');
+    const userLine = o.user_name
+      ? `<div class="small text-muted">${escHtml(o.user_name)}${o.user_username ? ' <span class="text-muted">@'+escHtml(o.user_username)+'</span>' : ''}</div>`
+      : '';
+    const isSettled = (o.status === 'delivered' || o.status === 'rejected' || o.status === 'cancelled');
+    const actions = isSettled
+      ? (o.status === 'delivered'
+        ? '<span class="text-success" style="font-size:1.2rem;">✓</span>'
+        : (o.status === 'rejected'
+          ? '<span class="text-danger" style="font-size:1.2rem;">✗</span>'
+          : '<span class="text-muted small">—</span>'))
+      : o.status === 'pending'
+        ? `<button class="btn btn-sm btn-outline-success me-1" onclick="approveOrder('${escJs(String(o.id))}')" title="Approve & Deliver">
+             <i class="fa-solid fa-check"></i>
+           </button>
+           <button class="btn btn-sm btn-outline-danger" onclick="rejectOrder('${escJs(String(o.id))}')" title="Reject & Refund">
+             <i class="fa-solid fa-xmark"></i>
+           </button>`
+        : '<span class="text-muted small">—</span>';
+    return `
+    <tr data-order-id="${escHtml(String(o.id))}">
+      <td><code style="font-size:0.8rem;">${invDisplay}</code></td>
+      <td><strong>${escHtml(o.name)}</strong>${userLine}</td>
+      <td><code style="font-size:0.8rem;">${o.user_id || '—'}</code></td>
+      <td><span class="badge bg-secondary">${o.qty || 0}</span></td>
+      <td><strong class="text-primary">${escHtml(shopCur)}${o.total ?? 0}</strong></td>
+      <td>${orderBadge(o)}</td>
+      <td><small class="text-muted">${escHtml(o.time)}</small></td>
+      <td>${actions}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Status badge = the button into the full order detail view ──
+function orderBadge(o) {
+  let html = STATUS_BADGE[o.status] || escHtml(o.status);
+  if (!html.startsWith('<span class="badge')) return html;
+  // 1) add our class INSIDE class="..." (appending after `badge` keeps the
+  //    colour class — splicing attrs in here used to orphan bg-success as
+  //    a bare attribute and the badge rendered white).
+  html = html.replace('<span class="badge', '<span class="badge ord-status-badge');
+  // 2) put the click attrs just before the tag's closing ">".
+  const gt = html.indexOf('>');
+  if (gt < 0) return html;
+  const attrs = ' title="Click for full order details"'
+    + ' onclick="openOrderDetail(event,\'' + escJs(String(o.id)) + '\')"';
+  return html.slice(0, gt) + attrs + html.slice(gt);
+}
+
+function _odNum(n) {
+  const v = Number(n || 0);
+  return isFinite(v) ? v.toLocaleString('en-US',
+    {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '0.00';
+}
+
+function _odSection(icon, title, rows) {
+  const body = rows.filter(r => r && r[1] !== '' && r[1] != null)
+    .map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('');
+  if (!body) return '';
+  return `<div class="mb-2"><strong style="font-size:0.86rem;">${icon} ${title}</strong></div>
+    <div class="table-responsive mb-3"><table class="table table-sm align-middle mb-0">
+      <tbody>${body}</tbody></table></div>`;
+}
+
+// The whole story of ONE order: product, money, customer, delivery,
+// decision — everything the row's columns never had room for.
+function openOrderDetail(ev, id) {
+  if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+  const o = allOrders.find(x => String(x.id) === String(id));
+  if (!o) { showToast('⚠️ Order not in the loaded list — it may have been deleted.', 'warning'); return; }
+  const cur = escHtml(shopCur || '');
+  document.getElementById('od-inv').textContent = o.invoice || o.id || '—';
+  document.getElementById('od-sub').textContent =
+    'Order ID: ' + (o.id || '—') + ' • ' + (o.time || '—');
+  document.getElementById('od-status').innerHTML =
+    STATUS_BADGE[o.status] || escHtml(o.status);
+
+  const modeLabel = o.mode === 'auto' ? 'Auto — sent from the stock pool'
+    : o.mode === 'manual' ? 'Manual — admin types the content'
+    : (o.mode || '—');
+  const deliveredList = Array.isArray(o.delivered) ? o.delivered : [];
+  const more = (o.delivered_count || 0) - deliveredList.length;
+
+  const html =
+    _odSection('📦', 'Product & Money', [
+      ['Product', `<strong>${escHtml(o.emoji || '📦')} ${escHtml(o.name || '—')}</strong>`],
+      ['Category', escHtml(o.cat_name || o.cat || '—')],
+      ['Type', escHtml(o.kind || 'generic')],
+      ['Unit price', `${cur}${_odNum(o.unit)}`],
+      ['Quantity', `<span class="badge bg-secondary">${Number(o.qty || 0)}</span>`],
+      ['Total', `<strong class="text-primary">${cur}${_odNum(o.total)}</strong>`],
+      ['Delivery mode', escHtml(modeLabel)],
+      ['Product ID', o.product_id != null ? `<code>${escHtml(String(o.product_id))}</code>` : '—'],
+    ]) +
+    _odSection('👤', 'Customer', [
+      ['User ID', `<code>${escHtml(String(o.user_id ?? '—'))}</code>`],
+      ['Name', escHtml(o.user_name || '—')],
+      ['Username', o.user_username ? '@' + escHtml(o.user_username) : '—'],
+      ['Balance now', `${cur}${_odNum(o.user_balance)}`],
+      ['Member since', escHtml(o.user_joined || '—')],
+      ['Total orders', Number(o.user_total_orders || 0)],
+      ['Total spent', `${cur}${_odNum(o.user_total_spent)}`],
+    ]) +
+    _odSection('⚙️', 'Status & Decision', [
+      ['Status', STATUS_BADGE[o.status] || escHtml(o.status)],
+      ['Ordered at', escHtml(o.time || '—')],
+      ['Handled by', o.handled_by
+        ? `<code>${escHtml(String(o.handled_by))}</code>` : '—'],
+      ['Decided at', escHtml(o.handled_at || '—')],
+      ['Reject reason', o.reject_reason
+        ? `<span class="text-danger">${escHtml(o.reject_reason)}</span>` : ''],
+      ['Refunded', (o.status === 'rejected' || o.status === 'cancelled')
+        ? `yes — ${cur}${_odNum(o.total)} back to the balance` : ''],
+    ]) +
+    _odSection('🚀', 'Delivery', [
+      ['Delivered items',
+        deliveredList.length
+          ? `<pre>${escHtml(deliveredList.join('\n'))}</pre>`
+          : (Number(o.delivered_count || 0) > 0
+             ? `${Number(o.delivered_count)} item(s)` : '—')],
+      ['More items', more > 0 ? `${more} more (stored on the order row)` : ''],
+      ['Content sent (manual)',
+        o.delivery_content ? `<pre>${escHtml(o.delivery_content)}</pre>` : ''],
+    ]);
+  document.getElementById('od-body').innerHTML = html;
+
+  const footer = document.getElementById('od-footer');
+  footer.innerHTML = o.status === 'pending'
+    ? `<button type="button" class="btn btn-sm btn-success" onclick="_odAction('approve','${escJs(String(o.id))}')">
+         <i class="fa-solid fa-check me-1"></i>Approve & Deliver</button>
+       <button type="button" class="btn btn-sm btn-danger" onclick="_odAction('reject','${escJs(String(o.id))}')">
+         <i class="fa-solid fa-xmark me-1"></i>Reject & Refund</button>
+       <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>`
+    : `<button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>`;
+
+  const modalEl = document.getElementById('ordDetailModal');
+  if (window.bootstrap && bootstrap.Modal) {
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  } else {
+    modalEl.classList.add('show');
+    modalEl.style.display = 'block';
+    modalEl.removeAttribute('aria-hidden');
+  }
+}
+
+// Close the detail view, then run the SAME action as the row buttons.
+function _odAction(kind, id) {
+  const modalEl = document.getElementById('ordDetailModal');
+  const m = (window.bootstrap && bootstrap.Modal)
+    ? bootstrap.Modal.getInstance(modalEl) : null;
+  if (m) m.hide();
+  else { modalEl.classList.remove('show'); modalEl.style.display = 'none'; }
+  if (kind === 'approve') approveOrder(id); else rejectOrder(id);
+}
+
+// FIX BUG-O1: lock row immediately to prevent double-click
+function _lockOrderRow(id) {
+  const row = document.querySelector(`tr[data-order-id="${CSS.escape(String(id))}"]`);
+  if (row) {
+    const btns = row.querySelectorAll('button');
+    btns.forEach(b => { b.disabled = true; b.style.opacity = '0.5'; });
+    const lastCell = row.querySelector('td:last-child');
+    if (lastCell) lastCell.innerHTML = '<span class="spinner-border spinner-border-sm text-primary" role="status"></span>';
+  }
+}
+
+async function approveOrder(id) {
+  // FIX BUG-O1: prevent double-click by locking immediately
+  if (_ordInFlight > 0) return;
+  const o = allOrders.find(x => String(x.id) === String(id));
+  let body = {};
+
+  if (o && o.mode === 'manual') {
+    const content = prompt('📋 Manual delivery — type the content to send to the buyer:');
+    if (content === null) return;                        // user pressed Cancel
+    if (!content.trim()) { showToast('⚠️ Delivery content is required.', 'warning'); return; }
+    body.content = content;
+  } else if (!confirm('Approve & deliver this order?')) {
+    return;
+  }
+
+  _lockOrderRow(id);
+  _ordInFlight++;
+  try {
+    const res = await window.apiFetch(`/admin/api/orders/${id}/approve`, {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const json = await res.json();
+    if (json.ok) {
+      showToast('✅ Order delivered!', 'success');
+      // Optimistically update local state
+      const ord = allOrders.find(x => String(x.id) === String(id));
+      if (ord) ord.status = 'delivered';
+      renderOrders(allOrders);
+      // Then refresh from server to get accurate data
+      await loadOrders(currentStatus);
+    } else if (json.need_content) {
+      // FIX BUG-O5: safe null-check before .trim()
+      const content = prompt('📋 Manual delivery — type the content to send to the buyer:');
+      if (!content || !content.trim()) return;
+      _ordInFlight++;   // keep the guard up for the retry
+      try {
+        const r2 = await window.apiFetch(`/admin/api/orders/${id}/approve`, {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({content})
+        });
+        const j2 = await r2.json();
+        if (j2.ok) {
+          showToast('✅ Order delivered!', 'success');
+          await loadOrders(currentStatus);
+        } else {
+          showToast('❌ Error: ' + escHtml(j2.error || 'Unknown'), 'danger');
+          await loadOrders(currentStatus);
+        }
+      } finally { _ordInFlight--; }
+    } else {
+      showToast('❌ Error: ' + escHtml(json.error || 'Unknown'), 'danger');
+      await loadOrders(currentStatus);
+    }
+  } catch(e) {
+    showToast('❌ Network error: ' + escHtml(e.message), 'danger');
+    await loadOrders(currentStatus);
+  } finally {
+    _ordInFlight--;
+  }
+}
+
+async function rejectOrder(id) {
+  if (_ordInFlight > 0) return;   // FIX BUG-O1: prevent double-click
+  const reason = prompt('Reject this order and refund user balance?\n\nEnter reason (sent to customer):', 'Out of stock');
+  if (reason === null) return; // user cancelled prompt
+  _lockOrderRow(id);
+  _ordInFlight++;
+  try {
+    const res = await window.apiFetch(`/admin/api/orders/${id}/reject`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({reason: reason.trim()})
+    });
+    const json = await res.json();
+    if (json.ok) {
+      showToast('❌ Order rejected & refunded.', 'success');
+      const ord = allOrders.find(x => String(x.id) === String(id));
+      if (ord) ord.status = 'rejected';
+      renderOrders(allOrders);
+      await loadOrders(currentStatus);
+    } else {
+      showToast('❌ Error: ' + escHtml(json.error || 'Unknown'), 'danger');
+      await loadOrders(currentStatus);
+    }
+  } catch(e) {
+    showToast('❌ Network error: ' + escHtml(e.message), 'danger');
+    await loadOrders(currentStatus);
+  } finally {
+    _ordInFlight--;
+  }
+}
+
+// FIX BUG-O4: replaced alert() with toast — consistent UX
+async function clearFinishedOrders() {
+  // Only DELIVERED / REJECTED / CANCELLED rows go. Pending orders have
+  // already had their balance debited and are refunded by Reject —
+  // deleting them would destroy the only refund path. (Settings →
+  // Database offers the deeper clean-ups.)
+  if (!confirm('Clear finished orders?\n\n🗑 Delivered, rejected and cancelled records will be deleted.\n⏳ Pending orders stay untouched.\nThis cannot be undone!')) return;
+  try {
+    const res = await window.apiFetch('/admin/api/db/clear-orders', {method: 'POST'});
+    const json = await res.json();
+    if (json.ok) {
+      showToast(`✅ ${json.cleared} order(s) deleted.`, 'success');
+      await loadOrders(currentStatus);
+    } else {
+      showToast('❌ ' + escHtml(json.error || 'Failed'), 'danger');
+    }
+  } catch(e) {
+    showToast('❌ Network error: ' + escHtml(e.message), 'danger');
+  }
+}
+
+window.onReady(() => {
+  const hash = window.location.hash.replace('#','');
+  const validStatuses = ['pending','delivered','rejected',''];
+  const status = validStatuses.includes(hash) ? hash : '';
+  const tab = document.querySelector(`#orderTabs a[data-status="${status}"]`);
+  if (tab) tab.classList.add('active');
+  else document.querySelector('#orderTabs a').classList.add('active');
+  loadOrders(status);
+  startOrderAutoRefresh();
+});
+</script>
+{% endblock %}

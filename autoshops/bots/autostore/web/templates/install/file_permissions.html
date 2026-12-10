@@ -1,0 +1,59 @@
+{% extends "install/base.html" %}
+{% block title %}File Permissions{% endblock %}
+{% block content %}
+    <div class="steps-content">
+        <div class="steps-body">
+            <div class="col-lg-9 col-xl-8 col-xxl-7 mx-auto">
+                <div class="mb-4 text-center">
+                    <h2 class="fw-light mb-2">File Permissions</h2>
+                    <p class="fw-light text-muted mb-0">These folders must be writable so the bot can store data and logs.</p>
+                </div>
+
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-body p-0">
+                        <table class="table table-hover mb-0 align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Path</th>
+                                    <th class="text-center" style="width:120px">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in permissions %}
+                                <tr>
+                                    <td class="fw-semibold"><code>{{ item.path }}</code></td>
+                                    <td class="text-center">
+                                        {% if item.ok %}
+                                        <div class="req-circle" style="background:#1bb46a"><i class="fa fa-check"></i></div>
+                                        {% else %}
+                                        <div class="req-circle" style="background:#e74c3c"><i class="fa fa-xmark"></i></div>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {% if not all_ok %}
+                <div class="alert alert-warning text-center mb-4">
+                    Set the missing folders to <code>755</code> (or <code>775</code>) and retry.
+                </div>
+                {% endif %}
+
+                <div class="d-flex justify-content-center gap-2">
+                    <a href="{{ url_for('install.file_permissions') }}" class="btn btn-outline-secondary btn-md">
+                        <i class="fa-solid fa-rotate me-1"></i> Re-check
+                    </a>
+                    <form method="post" action="{{ url_for('install.file_permissions_post') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-primary btn-md" {% if not all_ok %}disabled{% endif %}>
+                            Continue <i class="fa-solid fa-arrow-right ms-1"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

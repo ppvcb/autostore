@@ -1,0 +1,500 @@
+{% extends "base.html" %}
+{% block title %}Users — Auto Store Admin{% endblock %}
+{% block page_title %}Users{% endblock %}
+
+{% block content %}
+
+<!-- Search + Sort toolbar -->
+<div class="card mb-3">
+  <div class="card-body py-2 px-3">
+    <div class="row g-2 align-items-center">
+      <!-- search -->
+      <div class="col-md-5">
+        <div class="input-group">
+          <span class="input-group-text" style="background:#f5f2ff;border-color:#dcd8f5;color:#7c3aed;">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </span>
+          <input type="text" id="search-input" class="form-control"
+                 placeholder="Name, username, or ID…"
+                 oninput="searchUsers(this.value)"
+                 style="border-left:0;border-color:#dcd8f5;">
+        </div>
+      </div>
+
+      <!-- sort buttons -->
+      <div class="col-md-7 d-flex gap-2 flex-wrap align-items-center">
+        <span class="small text-muted me-1">Sort by:</span>
+        <button id="sort-joined"  class="btn btn-sm btn-primary"         onclick="setSort('joined')">
+          <i class="fa-solid fa-clock me-1"></i>Newest
+        </button>
+        <button id="sort-balance" class="btn btn-sm btn-outline-secondary" onclick="setSort('balance')">
+          <i class="fa-solid fa-coins me-1"></i>Balance
+        </button>
+        <button id="sort-spent"   class="btn btn-sm btn-outline-secondary" onclick="setSort('spent')">
+          <i class="fa-solid fa-cart-shopping me-1"></i>Spent
+        </button>
+        <button id="sort-orders"  class="btn btn-sm btn-outline-secondary" onclick="setSort('orders')">
+          <i class="fa-solid fa-box me-1"></i>Orders
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Users table -->
+<div class="card">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th style="padding-left:18px;">#</th>
+            <th>ID</th>
+            <th>Name</th>
+            <th>@Username</th>
+            <th style="cursor:pointer;" onclick="setSort('balance')">
+              Balance <i class="fa-solid fa-sort ms-1" id="sort-icon-balance" style="opacity:.4;font-size:.7rem;"></i>
+            </th>
+            <th style="cursor:pointer;" onclick="setSort('orders')">
+              Orders <i class="fa-solid fa-sort ms-1" id="sort-icon-orders" style="opacity:.4;font-size:.7rem;"></i>
+            </th>
+            <th>Status</th>
+            <th>Joined</th>
+            <th style="padding-right:18px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="users-body">
+          <tr><td colspan="9" class="text-center text-muted py-5">
+            <i class="fa-solid fa-spinner fa-spin me-2"></i>Loading…
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="p-3 d-flex justify-content-between align-items-center border-top" id="pagination-bar"
+         style="border-color:#f0eefa !important;">
+      <span id="pagination-info" class="small text-muted"></span>
+      <div id="pagination-btns" class="d-flex gap-1"></div>
+    </div>
+  </div>
+</div>
+
+<!-- User deposit history modal -->
+<div class="modal fade" id="userDepositsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa-solid fa-receipt me-2"></i>Deposit History
+          <span id="ud-uid" class="text-muted"></span>
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="ud-fraud" class="alert alert-warning d-none small"></div>
+        <div id="ud-list"><div class="text-center text-muted py-3">Loading...</div></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-warning" onclick="unblockUserDeposits(udUid)">
+          <i class="fa-solid fa-unlock me-1"></i>Unblock all
+        </button>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Balance Modal -->
+<div class="modal fade" id="balanceModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">🪙 Adjust Balance</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="bal-uid">
+        <p class="small fw-semibold mb-2" id="bal-current"></p>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Amount</label>
+          <input type="number" step="0.01" min="0" class="form-control"
+                 id="bal-amount" placeholder="0.00">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Operation</label>
+          <div class="d-flex gap-2">
+            <button type="button" id="bal-op-add" class="btn btn-outline-success flex-fill"
+                    onclick="setBalOp('add')">
+              ➕ Add
+            </button>
+            <button type="button" id="bal-op-subtract" class="btn btn-outline-danger flex-fill"
+                    onclick="setBalOp('subtract')">
+              ➖ Subtract
+            </button>
+          </div>
+          <input type="hidden" id="bal-op" value="add">
+        </div>
+      </div>
+      <div class="modal-footer flex-column gap-2 align-items-stretch">
+        <button class="btn btn-primary" onclick="saveBalance()">
+          <i class="fa-solid fa-check me-1"></i>Apply
+        </button>
+        <button class="btn btn-outline-success" onclick="giftBalance()" id="bal-gift-btn">
+          🎁 Gift (Send as Giveaway)
+        </button>
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function getBalModal() {
+  return bootstrap.Modal.getOrCreateInstance(document.getElementById('balanceModal'));
+}
+let currentPage   = 1;
+let currentSearch = '';
+let currentSort   = 'joined';   // joined | balance | spent | orders
+let rowOffset     = 0;          // for rank numbering
+
+// ── load ──────────────────────────────────────────────────────
+async function loadUsers(page = 1, search = '', sort = currentSort) {
+  currentPage   = page;
+  currentSearch = search;
+  currentSort   = sort;
+  rowOffset     = (page - 1) * 20;
+
+  const tbody = document.getElementById('users-body');
+  const url = `/admin/api/users?page=${page}&search=${encodeURIComponent(search)}&sort=${sort}`;
+  try {
+    const res = await window.apiFetch(url, {cache: 'no-store'});
+    if (res.redirected || res.status === 401 || res.status === 403) {
+      window.location.href = (window.__PANEL_PREFIX || '') + '/admin/login';
+      return;
+    }
+    const rawText = await res.text();
+    let json;
+    try {
+      json = JSON.parse(rawText);
+    } catch (_pe) {
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center text-danger py-4">HTTP ${res.status}: Could not load users. <button class="btn btn-sm btn-outline-secondary ms-2" onclick="loadUsers(${page}, currentSearch, currentSort)">Retry</button></td></tr>`;
+      }
+      return;
+    }
+    if (!res.ok || !json.ok) {
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center text-danger py-4">${escHtml(json.error || ('HTTP ' + res.status))} <button class="btn btn-sm btn-outline-secondary ms-2" onclick="loadUsers(${page}, currentSearch, currentSort)">Retry</button></td></tr>`;
+      }
+      return;
+    }
+    renderUsers(json.data || []);
+    renderPagination(json.total || 0, json.page || page, json.per_page || 20);
+    updateSortUI(sort);
+  } catch (err) {
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="9" class="text-center text-danger py-4">Network error loading users: ${escHtml(err && err.message ? err.message : err)} <button class="btn btn-sm btn-outline-secondary ms-2" onclick="loadUsers(${page}, currentSearch, currentSort)">Retry</button></td></tr>`;
+    }
+  }
+}
+
+// ── render rows ───────────────────────────────────────────────
+function renderUsers(list) {
+  const tbody = document.getElementById('users-body');
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">No users found.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = list.map((u, i) => {
+    const rank       = rowOffset + i + 1;
+    const balClass   = u.balance > 0 ? 'text-success fw-semibold' : 'text-muted';
+    const balDisplay = u.balance > 0
+      ? `<span class="${balClass}">💰 ${u.balance}</span>`
+      : `<span class="text-muted">0</span>`;
+
+    // rank medal for top 3 when sorted by balance
+    let rankBadge = `<span class="text-muted small">${rank}</span>`;
+    if (currentSort === 'balance' && u.balance > 0) {
+      if (rank === 1) rankBadge = '🥇';
+      else if (rank === 2) rankBadge = '🥈';
+      else if (rank === 3) rankBadge = '🥉';
+    }
+
+    return `
+    <tr>
+      <td class="text-center">${rankBadge}</td>
+      <td><code class="small">${u.id}</code></td>
+      <td>${escHtml(u.name || '—')}</td>
+      <td>${u.username ? '@' + escHtml(u.username) : '—'}</td>
+      <td>${balDisplay}</td>
+      <td>${u.total_orders || 0}</td>
+      <td>${u.blocked
+        ? '<span class="badge bg-danger">Blocked</span>'
+        : '<span class="badge bg-success">Active</span>'}</td>
+      <td class="small text-muted">${escHtml(u.joined || '')}</td>
+      <td>
+        <button class="btn btn-sm btn-outline-primary me-1"
+                onclick="openBalModal(${u.id}, '${escJs(u.name||'')}', ${u.balance})"
+                title="Adjust Balance">
+          <i class="fa-solid fa-coins"></i>
+        </button>
+        <button class="btn btn-sm btn-outline-info me-1"
+                onclick="openUserDeposits(${u.id})" title="Deposits">
+          <i class="fa-solid fa-receipt"></i>
+          ${u.stuck_deposits
+            ? `<span class="badge bg-danger">${u.stuck_deposits}</span>`
+            : ''}
+        </button>
+        <button class="btn btn-sm btn-outline-warning me-1"
+                onclick="unblockUserDeposits(${u.id})"
+                title="Unblock deposits &amp; reset fraud">
+          <i class="fa-solid fa-unlock"></i>
+        </button>
+        <button class="btn btn-sm btn-outline-danger me-1"
+                data-uid="${u.id}"
+                onclick="deleteUser(this)" title="Delete user">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+        <!-- Lock/ban button REMOVED by owner request — blocking is managed
+             from the bot admin panel (ub:), the web panel no longer offers it.
+             A blocked user still shows the "Blocked" badge above. -->
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ── sort UI ───────────────────────────────────────────────────
+function updateSortUI(sort) {
+  ['joined','balance','spent','orders'].forEach(k => {
+    const btn = document.getElementById('sort-' + k);
+    if (!btn) return;
+    btn.className = k === sort
+      ? 'btn btn-sm btn-' + (k === 'balance' ? 'success'
+                            : k === 'spent'   ? 'warning'
+                            : k === 'orders'  ? 'info'
+                            : 'primary')
+      : 'btn btn-sm btn-outline-' + (k === 'balance' ? 'success'
+                                    : k === 'spent'   ? 'warning'
+                                    : k === 'orders'  ? 'info'
+                                    : 'primary');
+  });
+  // column header arrow
+  ['balance','orders'].forEach(k => {
+    const ic = document.getElementById('sort-icon-' + k);
+    if (ic) ic.className = sort === k
+      ? 'fa-solid fa-sort-down ms-1 text-white'
+      : 'fa-solid fa-sort ms-1 text-muted';
+  });
+}
+
+function setSort(sort) {
+  loadUsers(1, currentSearch, sort);
+}
+
+// ── pagination ────────────────────────────────────────────────
+function renderPagination(total, page, per_page) {
+  const pages = Math.ceil(total / per_page);
+  document.getElementById('pagination-info').textContent =
+    `Page ${page} of ${pages}  (${total} users)`;
+  const btns = document.getElementById('pagination-btns');
+  btns.innerHTML = '';
+  if (page > 1) {
+    const b = document.createElement('button');
+    b.className = 'btn btn-sm btn-outline-secondary me-1';
+    b.textContent = '← Prev';
+    b.onclick = () => loadUsers(page - 1, currentSearch, currentSort);
+    btns.appendChild(b);
+  }
+  if (page < pages) {
+    const b = document.createElement('button');
+    b.className = 'btn btn-sm btn-outline-secondary';
+    b.textContent = 'Next →';
+    b.onclick = () => loadUsers(page + 1, currentSearch, currentSort);
+    btns.appendChild(b);
+  }
+}
+
+// ── search ────────────────────────────────────────────────────
+let searchTimer;
+function searchUsers(val) {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadUsers(1, val, currentSort), 400);
+}
+
+// ── balance modal ─────────────────────────────────────────────
+function openBalModal(uid, name, balance) {
+  document.getElementById('bal-uid').value   = uid;
+  document.getElementById('bal-amount').value = '';
+  document.getElementById('bal-current').textContent =
+    `${name || '#' + uid}  •  Current balance: ${balance}`;
+  setBalOp('add');
+  getBalModal().show();
+  setTimeout(() => document.getElementById('bal-amount').focus(), 400);
+}
+
+function setBalOp(op) {
+  document.getElementById('bal-op').value = op;
+  document.getElementById('bal-op-add').className =
+    'btn flex-fill ' + (op === 'add' ? 'btn-success' : 'btn-outline-success');
+  document.getElementById('bal-op-subtract').className =
+    'btn flex-fill ' + (op === 'subtract' ? 'btn-danger' : 'btn-outline-danger');
+}
+
+async function saveBalance() {
+  const uid    = document.getElementById('bal-uid').value;
+  const amount = parseFloat(document.getElementById('bal-amount').value);
+  const op     = document.getElementById('bal-op').value;
+  if (!amount || amount <= 0) { alert('Enter a valid amount.'); return; }
+  try {
+    const res  = await window.apiFetch(`/admin/api/users/${uid}/balance`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({amount, op}),
+    });
+    const json = await res.json();
+    if (json.ok) { getBalModal().hide(); loadUsers(currentPage, currentSearch, currentSort); }
+    else alert('Error: ' + (json.error || 'Unknown'));
+  } catch (e) {
+    alert('Network error: ' + e);
+  }
+}
+
+async function giftBalance() {
+  const uid    = document.getElementById('bal-uid').value;
+  const amount = parseFloat(document.getElementById('bal-amount').value);
+  if (!amount || amount <= 0) { alert('Enter a valid amount to gift.'); return; }
+  // Gift = add with notification flag
+  try {
+    const res = await window.apiFetch(`/admin/api/users/${uid}/balance`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({amount, op: 'add', gift: true}),
+    });
+    const json = await res.json();
+    if (json.ok) {
+      getBalModal().hide();
+      const t = document.createElement('div');
+      t.className = 'alert alert-success position-fixed bottom-0 end-0 m-3';
+      t.style.zIndex = '9999';
+      t.innerHTML = `🎁 Gift sent! <b>${amount}</b> added to user <b>${uid}</b>`;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 4000);
+      loadUsers(currentPage, currentSearch, currentSort);
+    } else alert('Error: ' + (json.error || 'Unknown'));
+  } catch (e) {
+    alert('Network error: ' + e);
+  }
+}
+
+// ── delete ────────────────────────────────────────────────────
+async function deleteUser(btn) {
+  const uid  = btn.dataset.uid;
+  const tr   = btn.closest('tr');
+  const name = (tr && tr.children[2]) ? tr.children[2].textContent.trim() : '';
+  if (!confirm(
+    `⚠️ Delete user ${name || '#' + uid}?\n\nOrders, deposits and balance are all removed.\nThis cannot be undone!`
+  )) return;
+  try {
+    const res  = await window.apiFetch(`/admin/api/users/${uid}`, {method: 'DELETE'});
+    const json = await res.json();
+    if (json.ok) {
+      alert(`✅ Deleted.\nOrders: ${json.orders_deleted}  Deposits: ${json.deposits_deleted}`);
+      loadUsers(currentPage, currentSearch, currentSort);
+    } else alert('Error: ' + (json.error || 'Unknown'));
+  } catch (e) {
+    alert('Network error: ' + e);
+  }
+}
+
+// ── deposit history modal ─────────────────────────────────────
+let udUid  = null;
+let udModal = null;
+
+async function openUserDeposits(uid) {
+  udUid = uid;
+  document.getElementById('ud-uid').textContent = `#${uid}`;
+  const box = document.getElementById('ud-list');
+  box.innerHTML = '<div class="text-center text-muted py-3">Loading...</div>';
+  if (!udModal) udModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('userDepositsModal'));
+  udModal.show();
+  try {
+    const json = await (await window.apiFetch(`/admin/api/users/${uid}/deposits`)).json();
+    if (!json.ok) {
+      box.innerHTML = `<div class="text-danger">${escHtml(json.error || 'Error')}</div>`;
+      return;
+    }
+    const fraud = document.getElementById('ud-fraud');
+    if (json.fraud_count > 0) {
+      fraud.classList.remove('d-none');
+      fraud.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-1"></i>
+        Fraud count: <strong>${json.fraud_count}</strong> — resets on "Unblock all".`;
+    } else {
+      fraud.classList.add('d-none');
+    }
+    if (!json.data.length) {
+      box.innerHTML = '<div class="text-muted text-center py-3">No deposits yet.</div>';
+      return;
+    }
+    box.innerHTML = json.data.map(d => {
+      const issues = (d.issues || [])
+        .map(i => `<span class="badge bg-danger me-1">${escHtml(i.replace(/_/g,' '))}</span>`)
+        .join('');
+      const bar = `<div class="progress" style="height:5px;width:120px">
+        <div class="progress-bar ${d.remaining > 0 ? 'bg-info' : 'bg-success'}"
+             style="width:${Math.round((d.progress || 0) * 100)}%"></div></div>`;
+      return `<div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center">
+        <div>
+          <code>${escHtml((d.id || '').toString().slice(-8))}</code>
+          <span class="text-muted ms-2">${escHtml(d.method)}</span>
+          <span class="ms-2">${d.paid} / ${d.claimed}</span>
+          ${d.remaining > 0 ? `<span class="text-warning ms-2">${d.remaining} left</span>` : ''}
+          ${bar}
+          <div class="small text-muted mt-1">${escHtml(d.time)} • parts: ${d.parts} ${issues}</div>
+        </div>
+        <div>
+          ${d.status !== 'approved' && d.status !== 'rejected' ? `
+            <button class="btn btn-sm btn-outline-info me-1"
+                    onclick="unblockUserDeposit('${d.id}')" title="Unblock">
+              <i class="fa-solid fa-unlock"></i>
+            </button>
+            <a class="btn btn-sm btn-outline-success"
+               href="{{ panel_prefix() }}/admin/deposits" title="Go to Deposits">
+              <i class="fa-solid fa-check"></i>
+            </a>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    box.innerHTML = `<div class="text-danger">Network error: ${escHtml(e)}</div>`;
+  }
+}
+
+async function unblockUserDeposit(depId) {
+  if (!confirm('Unblock this deposit?')) return;
+  try {
+    const json = await (await window.apiFetch(`/admin/api/deposits/${depId}/unblock`, {method: 'POST'})).json();
+    alert(json.ok ? 'Unblocked!' : ('Error: ' + (json.error || 'Unknown')));
+    if (json.ok) openUserDeposits(udUid);
+  } catch (e) {
+    alert('Network error: ' + e);
+  }
+}
+
+async function unblockUserDeposits(uid) {
+  if (!confirm(`Unblock every stuck deposit of user #${uid}?\n(No money is credited — just unblocked)`)) return;
+  try {
+    const res  = await window.apiFetch(`/admin/api/users/${uid}/unblock-deposits`, {method: 'POST'});
+    const json = await res.json();
+    alert(json.ok ? (json.message || 'Done') : ('Error: ' + (json.error || 'Unknown')));
+    loadUsers(currentPage, currentSearch, currentSort);
+    if (udUid === uid && udModal) openUserDeposits(uid);
+  } catch (e) {
+    alert('Network error: ' + e);
+  }
+}
+
+// ── init ──────────────────────────────────────────────────────
+window.onReady(() => loadUsers(1, '', 'joined'));
+</script>
+{% endblock %}

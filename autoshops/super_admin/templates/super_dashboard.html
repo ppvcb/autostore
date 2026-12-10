@@ -1,0 +1,703 @@
+{% extends "super_base.html" %}
+{% block title %}Super Admin Overview — Auto Store SaaS{% endblock %}
+{% block page_title %}Super Admin Overview{% endblock %}
+
+{% block extra_css %}
+{{ super() }}
+<style>
+  .hw-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 8px;
+    background: #f8fafc; border: 1px solid #e2e8f0;
+    font-size: 0.74rem; color: #334155;
+  }
+  .core-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px;
+  }
+  .core-cell {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 5px 6px;
+  }
+  .vps-row {
+    border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;
+    background: #fff; transition: border-color .15s;
+  }
+  .vps-row:hover { border-color: #cbd5e1; }
+  .dot-live { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h5 class="mb-0 fw-bold">Platform Control Center</h5>
+    <p class="text-muted small mb-0">
+      Live CPU/GPU telemetry, VPS Hosting fleet, strict quota enforcement, and isolated client workspaces.
+    </p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <button class="btn btn-sm btn-outline-danger" id="btn-enforce-now" onclick="runEnforceNow()">
+      <i class="fa-solid fa-shield-halved me-1"></i>Enforce Quotas
+    </button>
+    <button class="btn btn-sm btn-outline-secondary" id="btn-restart-bot" onclick="restartControl('bot')">
+      <i class="fa-solid fa-rotate me-1"></i>Restart Bot
+    </button>
+    <button class="btn btn-sm btn-outline-secondary" id="btn-reload-panel" onclick="restartControl('panel')">
+      <i class="fa-solid fa-arrows-rotate me-1"></i>Reload Panel
+    </button>
+    <a href="/super/plans" class="btn btn-sm btn-outline-secondary">
+      <i class="fa-solid fa-box-open me-1"></i>Plans
+    </a>
+    <a href="/super/client-bots" class="btn btn-sm btn-primary" style="background:#673de6;border:none;">
+      <i class="fa-solid fa-plus me-1"></i>Provision Client
+    </a>
+  </div>
+</div>
+
+<div id="sup-alert" class="alert py-2 mb-3" style="display:none;font-size:0.85rem;"></div>
+
+<!-- Row 1: Business KPIs -->
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+             style="width:42px;height:42px;background:#f0ebff;">
+          <i class="fa-solid fa-box-open" style="color:#673de6;font-size:1.1rem;"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-muted" style="font-size:0.75rem;">Active Packages</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="sm-plans">—</div>
+          <div class="text-muted" style="font-size:0.7rem;" id="sm-plans-sub">available to sell</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+             style="width:42px;height:42px;background:#eef2ff;">
+          <i class="fa-solid fa-store" style="color:#4361ee;font-size:1.1rem;"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-muted" style="font-size:0.75rem;">Provisioned Clients</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="sm-clients">—</div>
+          <div class="text-muted" style="font-size:0.7rem;" id="sm-clients-sub">workspaces</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+             style="width:42px;height:42px;background:#ecfdf5;">
+          <i class="fa-solid fa-robot" style="color:#059669;font-size:1.1rem;"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-muted" style="font-size:0.75rem;">Running Bots</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="sm-bots">—</div>
+          <div class="text-muted" style="font-size:0.7rem;" id="sm-bots-sub">live processes</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+             style="width:42px;height:42px;background:#fffbeb;">
+          <i class="fa-solid fa-sack-dollar" style="color:#d97706;font-size:1.1rem;"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-muted" style="font-size:0.75rem;">Subscription MRR</div>
+          <div class="fw-bold fs-4 lh-1 tabular" id="sm-value">—</div>
+          <div class="text-muted" style="font-size:0.7rem;" id="sm-value-sub">active client plans</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 2: Cross-client store aggregates -->
+<div class="row g-3 mb-3" id="sm-agg-row">
+  <div class="col-6 col-md-3">
+    <div class="card saas-card text-center py-3 px-2">
+      <div class="tabular" style="font-size:1.45rem;font-weight:700;color:#4361ee;" id="sm-total-users">—</div>
+      <div class="text-muted" style="font-size:0.72rem;">Total Shop Users · <span class="text-success" id="sm-active-users"></span></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card saas-card text-center py-3 px-2">
+      <div class="tabular" style="font-size:1.45rem;font-weight:700;color:#059669;" id="sm-total-orders">—</div>
+      <div class="text-muted" style="font-size:0.72rem;">Total Orders · <span id="sm-pending-orders"></span></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card saas-card text-center py-3 px-2">
+      <div class="tabular" style="font-size:1.45rem;font-weight:700;color:#d97706;" id="sm-total-revenue">—</div>
+      <div class="text-muted" style="font-size:0.72rem;">Client Store Sales · all shops</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card saas-card text-center py-3 px-2">
+      <div class="tabular" style="font-size:1.45rem;font-weight:700;color:#dc2626;" id="sm-total-deposits">—</div>
+      <div class="text-muted" style="font-size:0.72rem;">Total Deposits · <span id="sm-pending-deposits"></span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 3: Hardware Telemetry (CPU + GPU + RAM + Disk + Per-Core) & Live VPS Fleet -->
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-4">
+        <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+          <div>
+            <span class="fw-semibold" style="font-size:0.95rem;">
+              <i class="fa-solid fa-microchip me-1" style="color:#673de6;"></i>Host Server Telemetry (CPU · GPU · RAM · Disk)
+            </span>
+            <div class="text-muted tabular" style="font-size:0.72rem;" id="sm-cpu-model">Detecting hardware…</div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="tabular text-muted" style="font-size:0.72rem;" id="sm-load-avg">Load —</span>
+            <span class="badge rounded-pill" id="sm-load-badge"
+                  style="background:#94a3b8;color:#fff;font-size:0.65rem;padding:4px 10px;">—</span>
+          </div>
+        </div>
+
+        <div id="sm-gauges" class="row g-3 text-center mb-3"></div>
+
+        <!-- Hardware metadata & GPU box -->
+        <div class="d-flex flex-wrap gap-2 mb-2" id="sm-hw-chips"></div>
+
+        <!-- Per-core CPU utilization bars -->
+        <div id="sm-cores-wrap" style="display:none;">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="text-muted fw-semibold" style="font-size:0.71rem;">PER-CORE CPU UTILIZATION</span>
+            <span class="text-muted tabular" style="font-size:0.7rem;" id="sm-net-io"></span>
+          </div>
+          <div class="core-grid" id="sm-cores-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live VPS Nodes Fleet -->
+  <div class="col-lg-5">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-4 d-flex flex-column">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="fw-semibold" style="font-size:0.95rem;">
+            <i class="fa-solid fa-server me-1" style="color:#4361ee;"></i>Live VPS Hosting
+          </span>
+          <div class="d-flex align-items-center gap-2">
+            <span class="text-muted tabular" style="font-size:0.73rem;" id="sm-vps-count">0 hosts</span>
+            <a href="/super/nodes" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.74rem;">Manage</a>
+          </div>
+        </div>
+        <div id="sm-vps-list" class="d-flex flex-column gap-2 flex-grow-1" style="max-height:245px;overflow-y:auto;">
+          <div class="text-muted small py-3 text-center">Loading VPS Hosting…</div>
+        </div>
+        <div class="border-top pt-2 mt-2 d-flex flex-wrap gap-2">
+          <a href="/super/terminal" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.75rem;"><i class="fa-solid fa-terminal me-1"></i>Terminal</a>
+          <a href="/super/client-bots" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.75rem;"><i class="fa-solid fa-robot me-1"></i>Clients</a>
+          <a href="/super/support" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.75rem;"><i class="fa-solid fa-headset me-1"></i>Support</a>
+          <a href="/super/owner" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.75rem;"><i class="fa-solid fa-gear me-1"></i>Settings</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 4: Live resource chart -->
+<div class="card saas-card mb-3">
+  <div class="card-body py-3 px-4">
+    <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
+      <span class="fw-semibold" style="font-size:0.9rem;">
+        <i class="fa-solid fa-chart-line me-1" style="color:#4361ee;"></i>Live Resource Monitor
+      </span>
+      <div class="d-flex gap-3" style="font-size:0.75rem;">
+        <span><span style="display:inline-block;width:10px;height:3px;background:#e63946;border-radius:2px;"></span> CPU</span>
+        <span><span style="display:inline-block;width:10px;height:3px;background:#4361ee;border-radius:2px;"></span> RAM</span>
+        <span><span style="display:inline-block;width:10px;height:3px;background:#059669;border-radius:2px;"></span> Disk</span>
+      </div>
+    </div>
+    <div style="height:165px;position:relative;">
+      <canvas id="sm-resource-chart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Row 5: Client Workspaces Overview -->
+<div class="card saas-card mb-3">
+  <div class="card-body py-3 px-4">
+    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+      <span class="fw-semibold" style="font-size:0.95rem;">
+        <i class="fa-solid fa-layer-group me-1" style="color:#673de6;"></i>Client Workspaces Overview
+      </span>
+      <a href="/super/client-bots" class="btn btn-sm btn-outline-secondary">Manage all →</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0" style="font-size:0.82rem;">
+        <thead style="background:#f8fafc;">
+          <tr>
+            <th>Client &amp; Shop</th>
+            <th>Package</th>
+            <th>Quota Used</th>
+            <th>Status</th>
+            <th>Users / Orders</th>
+            <th>Sales</th>
+            <th>Expires</th>
+            <th>Open Workspace</th>
+            <th>Bot Control</th>
+          </tr>
+        </thead>
+        <tbody id="sm-bots-table">
+          <tr><td colspan="9" class="text-center text-muted py-3">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Row 6: Expiring soon + Quota Guard Events -->
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-4">
+        <span class="fw-semibold" style="font-size:0.95rem;">
+          <i class="fa-solid fa-clock me-1" style="color:#d97706;"></i>Expiring Soon
+          <span class="badge rounded-pill ms-1" id="sm-expiring-badge"
+                style="background:#d97706;color:#fff;font-size:0.65rem;padding:2px 8px;">0</span>
+        </span>
+        <div id="sm-expiring" class="mt-2 text-muted small">Checking…</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card saas-card h-100">
+      <div class="card-body py-3 px-4">
+        <div class="d-flex align-items-center justify-content-between">
+          <span class="fw-semibold" style="font-size:0.95rem;">
+            <i class="fa-solid fa-shield-halved me-1" style="color:#673de6;"></i>Strict Quota Guard Log
+          </span>
+          <span class="text-muted" style="font-size:0.72rem;" id="sm-qg-policy">Active</span>
+        </div>
+        <div id="sm-qg-events" class="mt-2 text-muted small">No recent quota breaches.</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<script>
+function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmtBytes(b){if(b==null||isNaN(b))return '—';const u=['B','KB','MB','GB','TB'];let i=0,v=Number(b);while(v>=1024&&i<u.length-1){v/=1024;i++;}return (v>=100||i===0?Math.round(v):v.toFixed(1))+' '+u[i];}
+function daysLeft(ts){if(!ts)return null;return Math.ceil((ts*1000-Date.now())/86400000);}
+function fmtUptime(sec){if(!sec)return '—';const d=Math.floor(sec/86400),h=Math.floor((sec%86400)/3600),m=Math.floor((sec%3600)/60);return (d?d+'d ':'')+(h?h+'h ':'')+m+'m';}
+
+function showSupAlert(msg, type){
+  const el = document.getElementById('sup-alert');
+  el.className = 'alert alert-' + (type || 'danger') + ' py-2 mb-3';
+  el.textContent = msg;
+  el.style.display = 'block';
+  setTimeout(function(){ el.style.display = 'none'; }, 6000);
+}
+
+function gauge(pct, label, color, sub, cols){
+  const p = Math.max(0, Math.min(100, Number(pct)||0));
+  const over = Number(pct) > 100;
+  const c = over ? '#dc3545' : color;
+  const circ = 2 * Math.PI * 26;
+  return '<div class="' + (cols || 'col-6 col-md-3') + '">'
+    + '<div style="position:relative;width:68px;height:68px;margin:0 auto;">'
+    + '<svg viewBox="0 0 60 60" style="width:68px;height:68px;transform:rotate(-90deg);">'
+    + '<circle cx="30" cy="30" r="26" fill="none" stroke="rgba(148,163,184,.2)" stroke-width="6"/>'
+    + '<circle cx="30" cy="30" r="26" fill="none" stroke="' + c + '" stroke-width="6"'
+    + ' stroke-linecap="round" stroke-dasharray="' + circ + '"'
+    + ' stroke-dashoffset="' + (circ * (1 - p/100)) + '" style="transition:stroke-dashoffset .7s ease;"/>'
+    + '</svg>'
+    + '<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">'
+    + '<span class="tabular" style="font-size:0.92rem;font-weight:700;color:' + c + ';">' + p.toFixed(0) + '%</span>'
+    + '</div></div>'
+    + '<div style="font-size:0.75rem;font-weight:600;margin-top:4px;">' + label + '</div>'
+    + '<div class="text-muted tabular text-truncate" style="font-size:0.68rem;">' + (sub||'') + '</div>'
+    + '</div>';
+}
+
+async function dashBotAct(id, act){
+  if(act==='stop'&&!confirm('Stop this bot?')) return;
+  if(act==='restart'&&!confirm('Restart this bot?')) return;
+  try{
+    const r = await window.apiFetch('/admin/api/tenants/'+id+'/'+act,{method:'POST'});
+    const j = await r.json();
+    if(!j.ok){ showSupAlert(j.error||'Failed', 'danger'); }
+    else { showSupAlert('Client bot ' + act + ' completed.', 'success'); }
+    await loadOverview();
+  }catch(e){ showSupAlert('Network error: '+e, 'danger'); }
+}
+
+async function runEnforceNow(){
+  const btn = document.getElementById('btn-enforce-now');
+  btn.disabled = true;
+  try{
+    const r = await window.apiFetch('/admin/api/quota/enforce-now', {method:'POST'});
+    const j = await r.json();
+    if(!j.ok){ showSupAlert(j.error||'Enforce failed', 'danger'); return; }
+    const n = (j.stopped || []).length;
+    showSupAlert(n ? ('Stopped ' + n + ' over-quota client bot(s).') : 'All active client workspaces are within quota.', n ? 'warning' : 'success');
+    await loadOverview();
+  }catch(e){ showSupAlert('Network error: '+e, 'danger'); }
+  finally{ btn.disabled = false; }
+}
+
+async function restartControl(mode){
+  if(mode==='panel' && !confirm('Reload server panel process now? Connection may drop briefly (~2s).')) return;
+  if(mode==='bot' && !confirm('Restart the root Telegram bot process?')) return;
+  try{
+    const r = await window.apiFetch('/admin/api/server/restart-panel', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({mode: mode})
+    });
+    const j = await r.json();
+    if(!j.ok){ showSupAlert(j.error || 'Action failed', 'danger'); return; }
+    showSupAlert(j.message || 'Restart triggered.', 'success');
+    if(mode==='panel'){ setTimeout(function(){ window.location.reload(); }, 2200); }
+    else { setTimeout(loadOverview, 1200); }
+  }catch(e){ showSupAlert('Network error: '+e, 'danger'); }
+}
+
+async function pingNodeQuick(id, btn){
+  if(btn) btn.disabled = true;
+  try{
+    const r = await window.apiFetch('/admin/api/nodes/'+encodeURIComponent(id)+'/test', {method:'POST'});
+    const j = await r.json();
+    showSupAlert(j.message || (j.online ? 'Node online' : 'Node unreachable'), j.online ? 'success' : 'warning');
+    await loadOverview();
+  }catch(e){ showSupAlert('Node probe failed: '+e, 'danger'); }
+  finally{ if(btn) btn.disabled = false; }
+}
+
+function renderVpsFleet(nodesInfo){
+  const items = (nodesInfo && nodesInfo.items) || [];
+  document.getElementById('sm-vps-count').textContent = (nodesInfo ? nodesInfo.online : 0) + '/' + items.length + ' online';
+  const box = document.getElementById('sm-vps-list');
+  if(!items.length){
+    box.innerHTML = '<div class="text-center text-muted py-4 small">'
+      + 'No external VPS Hosting servers added yet.<br>'
+      + '<a href="/super/nodes" class="btn btn-sm btn-outline-primary mt-2"><i class="fa-solid fa-plus me-1"></i>Add VPS Hosting</a>'
+      + '</div>';
+    return;
+  }
+  box.innerHTML = items.map(function(n){
+    const m = n.metrics || {};
+    const on = n.status === 'online';
+    const dot = on ? '#059669' : (n.status === 'offline' ? '#dc2626' : '#94a3b8');
+    const specs = [];
+    if(m.cpu_pct != null) specs.push('CPU ' + Number(m.cpu_pct).toFixed(0) + '%');
+    if(m.ram_total_mb) specs.push('RAM ' + Math.round(m.ram_used_mb||0) + '/' + Math.round(m.ram_total_mb) + 'M');
+    if(m.gpu_name) specs.push('GPU: ' + m.gpu_name);
+    if(m.latency_ms != null) specs.push(m.latency_ms + 'ms');
+    const rts = m.runtimes || n.runtimes || {};
+    const rtNames = Object.keys(rts).filter(k => rts[k]);
+    if(rtNames.length) specs.push(rtNames.slice(0, 3).join(', '));
+    return '<div class="vps-row d-flex align-items-center justify-content-between gap-2">'
+      + '<div class="min-w-0">'
+      + '  <div class="d-flex align-items-center gap-2">'
+      + '    <span class="dot-live" style="background:' + dot + ';"></span>'
+      + '    <b class="text-truncate" style="font-size:0.82rem;">' + esc(n.name) + '</b>'
+      + '    <code class="mono-code text-muted" style="font-size:0.7rem;">' + esc(n.host) + '</code>'
+      + '  </div>'
+      + '  <div class="text-muted tabular text-truncate mt-1" style="font-size:0.71rem;">'
+      + (specs.length ? esc(specs.join(' · ')) : esc(n.os || (on ? 'Reachable' : (n.last_error || 'Awaiting health check'))))
+      + '  </div>'
+      + '</div>'
+      + '<div class="d-flex gap-1 flex-shrink-0">'
+      + '  <a href="/super/terminal?node=' + encodeURIComponent(n.id) + '" class="btn btn-sm btn-outline-dark py-1 px-2" title="Open VPS Terminal"><i class="fa-solid fa-terminal"></i></a>'
+      + '  <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" onclick="pingNodeQuick(\''+escJs(n.id)+'\', this)" title="Test &amp; Sync Metrics"><i class="fa-solid fa-plug-circle-check"></i></button>'
+      + '</div>'
+      + '</div>';
+  }).join('');
+}
+
+async function loadOverview(){
+  try{
+    const [pRes, tRes, rRes] = await Promise.all([
+      window.apiFetch('/admin/api/plans'),
+      window.apiFetch('/admin/api/tenants'),
+      window.apiFetch('/admin/api/resources'),
+    ]);
+    const plans = (await pRes.json()).data || [];
+    const botsJ = await tRes.json();
+    const bots  = botsJ.data || [];
+    const res   = await rRes.json();
+
+    const activePlans = plans.filter(p=>p.active!==false);
+    document.getElementById('sm-plans').textContent = activePlans.length;
+    document.getElementById('sm-plans-sub').textContent = plans.length + ' total configured';
+
+    const webCount = bots.filter(b=>(b.kind||'web')==='web').length;
+    document.getElementById('sm-clients').textContent = bots.length;
+    document.getElementById('sm-clients-sub').textContent = webCount + ' web+bot · ' + (bots.length - webCount) + ' bot-only';
+
+    const live = bots.filter(b => b.running).length;
+    document.getElementById('sm-bots').textContent = live + '/' + bots.length;
+    document.getElementById('sm-bots-sub').textContent = live + ' active right now';
+
+    const activeSubs = bots.filter(b => b.sub_status !== 'suspended' && !b.expired);
+    const mrr = activeSubs.reduce((sum, b) => sum + Number(b.plan_price || 0), 0);
+    document.getElementById('sm-value').textContent = '$' + mrr.toFixed(2);
+    document.getElementById('sm-value-sub').textContent = activeSubs.length + ' active subscription(s)';
+
+    let totalUsers=0, activeUsers=0, totalOrders=0, pendingOrders=0,
+        totalRevenue=0, totalDeps=0, pendingDeps=0;
+    bots.forEach(b=>{
+      const st = b.stats || {};
+      totalUsers   += Number(st.users       || 0);
+      activeUsers  += Number(st.active_users|| 0);
+      totalOrders  += Number(st.orders      || 0);
+      pendingOrders+= Number(st.pending_orders||0);
+      totalRevenue += Number(st.revenue     || 0);
+      totalDeps    += Number(st.deposits    || 0);
+      pendingDeps  += Number(st.pending_deposits||0);
+    });
+    const aggRow = document.getElementById('sm-agg-row');
+    if(bots.length > 0){
+      aggRow.style.display = '';
+      document.getElementById('sm-total-users').textContent = totalUsers.toLocaleString();
+      document.getElementById('sm-active-users').textContent = activeUsers + ' active';
+      document.getElementById('sm-total-orders').textContent = totalOrders.toLocaleString();
+      document.getElementById('sm-pending-orders').textContent = pendingOrders + ' pending';
+      document.getElementById('sm-total-revenue').textContent = totalRevenue.toFixed(2);
+      document.getElementById('sm-total-deposits').textContent = totalDeps.toLocaleString();
+      document.getElementById('sm-pending-deposits').textContent = pendingDeps + ' pending';
+    } else {
+      aggRow.style.display = 'none';
+    }
+
+    const cap = res.capacity || {}, use = res.usage || {};
+    const cpu = Number(use.cpu_percent) || 0;
+    const ram = Number(use.ram_percent) || 0;
+    const disk = Number(use.disk_percent) || 0;
+    const gpu = use.gpu || {};
+    const gpuPri = gpu.primary || {};
+    const gpuPct = gpu.available ? Number(gpu.util_pct || gpuPri.util_pct || 0) : 0;
+    const gpuName = gpuPri.name || gpu.label || 'No discrete GPU attached (CPU host)';
+    const gpuSub = gpu.available
+      ? ((gpu.vram_used_mb ? Math.round(gpu.vram_used_mb)+'/'+Math.round(gpu.vram_total_mb||0)+'MB VRAM' : esc(gpuName)))
+      : esc(gpuName);
+    const gpuTemp = gpuPri.temp_c != null ? (' · ' + gpuPri.temp_c + '°C') : '';
+
+    document.getElementById('sm-cpu-model').textContent =
+      (cap.cpu_model ? cap.cpu_model + ' · ' : '') + (cap.cpu_count || 1) + ' vCPU · Uptime ' + fmtUptime(use.uptime_sec);
+    const la = use.load_avg || [];
+    document.getElementById('sm-load-avg').textContent =
+      la.length ? ('Load ' + la.map(x=>Number(x).toFixed(2)).join(' ')) : '';
+
+    document.getElementById('sm-gauges').innerHTML =
+        gauge(cpu,  'CPU',     '#e63946', cpu.toFixed(1) + '% (' + (cap.cpu_count||1) + ' cores)')
+      + gauge(gpuPct, 'GPU',   '#7c3aed', gpuSub)
+      + gauge(ram,  'RAM',     '#4361ee', fmtBytes(use.ram_used) + ' / ' + fmtBytes(cap.ram_total))
+      + gauge(disk, 'Storage', '#059669', fmtBytes(use.disk_used) + ' / ' + fmtBytes(cap.disk_total));
+
+    const chips = [
+      '<span class="hw-chip"><i class="fa-solid fa-microchip" style="color:#673de6;"></i>CPU: <b class="tabular">' + (cap.cpu_count||1) + ' cores</b></span>',
+      '<span class="hw-chip"><i class="fa-solid fa-tv" style="color:#7c3aed;"></i>GPU: <b>' + esc(gpuName) + '</b>' + esc(gpuTemp) + '</span>',
+      '<span class="hw-chip"><i class="fa-solid fa-clock" style="color:#059669;"></i>Uptime: <b class="tabular">' + fmtUptime(use.uptime_sec) + '</b></span>'
+    ];
+    document.getElementById('sm-hw-chips').innerHTML = chips.join('');
+
+    const cores = use.cpu_per_core || [];
+    const coresWrap = document.getElementById('sm-cores-wrap');
+    if(cores.length){
+      coresWrap.style.display = '';
+      document.getElementById('sm-net-io').textContent =
+        'TX ' + fmtBytes(use.net_sent||0) + ' · RX ' + fmtBytes(use.net_recv||0);
+      document.getElementById('sm-cores-grid').innerHTML = cores.slice(0, 16).map(function(v, idx){
+        const pv = Math.max(0, Math.min(100, Number(v)||0));
+        const c = pv > 85 ? '#dc2626' : (pv > 60 ? '#d97706' : '#4361ee');
+        return '<div class="core-cell">'
+          + '<div class="d-flex justify-content-between" style="font-size:0.65rem;"><span class="text-muted">C'+idx+'</span><b class="tabular">'+Math.round(pv)+'%</b></div>'
+          + '<div class="progress mt-1" style="height:4px;"><div class="progress-bar" style="width:'+pv+'%;background:'+c+';"></div></div>'
+          + '</div>';
+      }).join('');
+    } else {
+      coresWrap.style.display = 'none';
+    }
+
+    const badge = document.getElementById('sm-load-badge');
+    const worst = Math.max(cpu, ram, disk);
+    badge.textContent = worst > 85 ? 'HIGH' : (worst > 60 ? 'BUSY' : 'NORMAL');
+    badge.style.background = worst > 85 ? '#dc2626' : (worst > 60 ? '#d97706' : '#059669');
+
+    renderVpsFleet(res.nodes || {});
+    pushChartData(cpu, ram, disk);
+
+    const qg = res.quota_guard || {};
+    document.getElementById('sm-qg-policy').textContent =
+      (qg.strict_tenants !== false ? 'Strict Limits ON' : 'Monitoring') + ' · ' + (qg.storage_lock !== false ? 'Storage Lock ON' : 'Storage Open');
+    const qgEvs = qg.events || [];
+    document.getElementById('sm-qg-events').innerHTML = qgEvs.length
+      ? qgEvs.slice(0, 4).map(function(ev){
+          return '<div class="d-flex justify-content-between border-bottom py-1" style="font-size:0.75rem;">'
+            + '<span><b>'+esc(ev.name)+'</b> — '+esc((ev.reasons||[]).join(', '))+'</span>'
+            + '<span class="badge bg-danger">STOPPED</span></div>';
+        }).join('')
+      : '<span class="text-muted">All client workspaces operating inside allocated CPU, RAM &amp; storage quotas.</span>';
+
+    const tbody = document.getElementById('sm-bots-table');
+    if(!bots.length){
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">No clients yet. <a href="/super/client-bots">Provision your first client →</a></td></tr>';
+    } else {
+      tbody.innerHTML = bots.map(b=>{
+        const isLive = b.running;
+        const st = b.stats || {};
+        const suspended = b.sub_status === 'suspended';
+        const expired = !!b.expired;
+        const stBadge = suspended
+          ? '<span class="badge bg-danger">SUSPENDED</span>'
+          : expired
+            ? '<span class="badge bg-warning">EXPIRED</span>'
+            : (isLive
+              ? '<span class="badge bg-success">LIVE</span>'
+              : '<span class="badge bg-secondary">STOPPED</span>');
+        const exLeft = daysLeft(b.expires_at);
+        const exClass = exLeft !== null && exLeft <= 3 ? 'text-danger fw-bold' : 'text-muted';
+        const exTxt = b.expires_at ? (exLeft + 'd') : '—';
+        const kindTxt = (b.kind || 'web') === 'web' ? 'Web + Bot' : 'Bot Only';
+        const adminSso = b.admin_sso_url || ('/t/'+b.id+'/admin/dashboard?sso=1');
+        const storeRel = b.store_url || ('/t/'+b.id+'/store/');
+        const shareAdmin = b.share_admin_url || (window.location.origin + adminSso);
+        const shareStore = b.share_store_url || (window.location.origin + storeRel);
+        const cpuStr = Number(b.cpu_percent||0).toFixed(0) + (b.cpu_limit_pct ? '/'+b.cpu_limit_pct+'%' : '%');
+        const ramStr = Math.round(b.ram_mb||0) + (b.ram_limit_mb ? '/'+Math.round(b.ram_limit_mb)+'M' : 'M');
+        const storStr = Number(b.storage_mb||0).toFixed(1) + (b.storage_limit_mb ? '/'+Math.round(b.storage_limit_mb)+'M' : 'M');
+        const overCls = (b.quota && b.quota.over) ? 'text-danger fw-semibold' : 'text-muted';
+
+        const linksHtml = ((b.kind || 'web') === 'web')
+          ? '<div class="d-flex gap-1 flex-wrap">'
+            + '<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="window.openWorkspacePreview(\''+escJs(adminSso)+'\', \''+escJs((b.name||'Client')+' — Admin Panel')+'\', \''+escJs(shareAdmin)+'\')" title="Open Client Admin inside viewer"><i class="fa-solid fa-gauge-high"></i> Admin</button>'
+            + '<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="window.openWorkspacePreview(\''+escJs(storeRel)+'\', \''+escJs((b.name||'Client')+' — Storefront')+'\', \''+escJs(shareStore)+'\')" title="Open Storefront inside viewer"><i class="fa-solid fa-bag-shopping"></i> Store</button>'
+            + '<a href="/super/support?ticket='+encodeURIComponent(b.support_key || ('tenant_'+b.id))+'" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Message Client"><i class="fa-solid fa-comments"></i></a>'
+            + '</div>'
+          : '<div class="d-flex gap-1 align-items-center"><span class="text-muted" style="font-size:0.72rem;">Bot Only</span>'
+            + '<a href="/super/support?ticket='+encodeURIComponent(b.support_key || ('tenant_'+b.id))+'" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Message Client"><i class="fa-solid fa-comments"></i></a></div>';
+        const actBtn = isLive
+          ? '<button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="dashBotAct(\''+escJs(b.id)+'\',\'stop\')" title="Stop"><i class="fa-solid fa-stop"></i></button>'
+            + '<button class="btn btn-sm btn-outline-warning py-0 px-2 ms-1" onclick="dashBotAct(\''+escJs(b.id)+'\',\'restart\')" title="Restart"><i class="fa-solid fa-rotate"></i></button>'
+          : '<button class="btn btn-sm btn-success py-0 px-2" onclick="dashBotAct(\''+escJs(b.id)+'\',\'start\')" title="Start"><i class="fa-solid fa-play"></i></button>';
+        return '<tr>'
+          + '<td><b>'+esc(b.name)+'</b><div class="text-muted" style="font-size:0.71rem;">'+esc(b.admin_name||'Owner')+' · '+esc(b.admin_telegram_id||'—')+'</div></td>'
+          + '<td style="font-size:0.76rem;"><b>'+esc(b.plan_name||'Custom')+'</b><div class="text-muted">'+kindTxt+(b.plan_price?' · $'+Number(b.plan_price).toFixed(2):'')+'</div></td>'
+          + '<td class="tabular '+overCls+'" style="font-size:0.72rem;">CPU '+cpuStr+'<br>RAM '+ramStr+' · Disk '+storStr+'</td>'
+          + '<td>'+stBadge+'</td>'
+          + '<td class="tabular">'+Number(st.users||0).toLocaleString()+' / '+Number(st.orders||0).toLocaleString()+'</td>'
+          + '<td class="tabular">'+Number(st.revenue||0).toFixed(2)+'</td>'
+          + '<td class="tabular '+exClass+'">'+exTxt+'</td>'
+          + '<td>'+linksHtml+'</td>'
+          + '<td>'+actBtn+'</td>'
+          + '</tr>';
+      }).join('');
+    }
+
+    const expiring = bots.filter(b=>{
+      const left = daysLeft(b.expires_at);
+      return left !== null && left <= 7 && left >= 0;
+    });
+    document.getElementById('sm-expiring-badge').textContent = expiring.length;
+    document.getElementById('sm-expiring-badge').style.display = expiring.length ? '' : 'none';
+    const expDiv = document.getElementById('sm-expiring');
+    if(!expiring.length){
+      expDiv.textContent = 'No clients expiring in the next 7 days.';
+    } else {
+      expDiv.innerHTML = expiring.map(b=>{
+        const left = daysLeft(b.expires_at);
+        const cls = left <= 1 ? 'text-danger fw-bold' : (left <= 3 ? 'text-warning fw-semibold' : '');
+        return '<a href="/super/client-bots" class="badge me-2 mb-1 text-decoration-none" style="background:#fef0d4;color:#8a5204;font-size:0.75rem;">'
+          + esc(b.name) + ' — <span class="'+cls+'">' + left + ' day(s) left</span></a>';
+      }).join('');
+    }
+  }catch(e){
+    showSupAlert('Could not load the overview: ' + e, 'danger');
+  }
+}
+
+const CHART_MAX = 30;
+const chartData = {
+  labels: Array(CHART_MAX).fill(''),
+  cpu: Array(CHART_MAX).fill(null),
+  ram: Array(CHART_MAX).fill(null),
+  disk: Array(CHART_MAX).fill(null),
+};
+let chartInstance = null;
+
+function initChart(){
+  const ctx = document.getElementById('sm-resource-chart');
+  if(!ctx || typeof Chart === 'undefined') return;
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: chartData.labels,
+      datasets: [
+        {label:'CPU %', data:chartData.cpu, borderColor:'#e63946', backgroundColor:'rgba(230,57,70,.08)',
+         borderWidth:1.5, pointRadius:0, fill:true, tension:0.4},
+        {label:'RAM %', data:chartData.ram, borderColor:'#4361ee', backgroundColor:'rgba(67,97,238,.08)',
+         borderWidth:1.5, pointRadius:0, fill:true, tension:0.4},
+        {label:'Disk %', data:chartData.disk, borderColor:'#059669', backgroundColor:'rgba(5,150,105,.06)',
+         borderWidth:1.5, pointRadius:0, fill:true, tension:0.4},
+      ],
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:{duration:400},
+      interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},tooltip:{
+        callbacks:{label:c=>c.dataset.label+': '+(c.raw!=null?c.raw.toFixed(1):'—')+'%'}
+      }},
+      scales:{
+        x:{display:false},
+        y:{min:0,max:100,display:true,ticks:{font:{size:10},maxTicksLimit:4,
+           callback:v=>v+'%'},grid:{color:'rgba(0,0,0,.04)'}},
+      },
+    },
+  });
+}
+
+function pushChartData(cpu, ram, disk){
+  chartData.cpu.push(cpu);  chartData.cpu.shift();
+  chartData.ram.push(ram);  chartData.ram.shift();
+  chartData.disk.push(disk);chartData.disk.shift();
+  if(chartInstance){
+    chartInstance.data.datasets[0].data = [...chartData.cpu];
+    chartInstance.data.datasets[1].data = [...chartData.ram];
+    chartInstance.data.datasets[2].data = [...chartData.disk];
+    chartInstance.update('none');
+  }
+}
+
+(function loadChartJs(){
+  if(typeof Chart !== 'undefined'){ initChart(); return; }
+  const s = document.createElement('script');
+  s.src = '/static/vendor/chartjs/chart.umd.min.js';
+  s.onerror = function(){
+    const s2 = document.createElement('script');
+    s2.src = 'https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js';
+    s2.onload = initChart;
+    document.head.appendChild(s2);
+  };
+  s.onload = initChart;
+  document.head.appendChild(s);
+})();
+
+window.onReady(function () {
+  loadOverview();
+  setInterval(loadOverview, 10000);
+});
+</script>
+{% endblock %}

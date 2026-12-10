@@ -1,0 +1,279 @@
+{% extends "super_base.html" %}
+{% block title %}Plans &amp; Packages — Super Admin{% endblock %}
+{% block page_title %}Plans &amp; Packages{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h5 class="mb-0 fw-bold">Subscription Plans &amp; Packages</h5>
+    <p class="text-muted small mb-0">
+      Define the tiers you sell to shop owners — resource quotas, duration, pricing, and whether they get the Web Storefront + Client Admin Panel or Telegram Bot only.
+    </p>
+  </div>
+  <button class="btn btn-primary" onclick="openPlanModal()"
+          style="background:#673de6;border:none;">
+    <i class="fa-solid fa-plus me-1"></i>New Package
+  </button>
+</div>
+
+<div id="plan-alert" class="alert alert-danger py-2 mb-3" style="display:none;font-size:0.85rem;"></div>
+
+<div id="plans-grid" class="row g-3 mb-3">
+  <div class="col-12"><div class="text-center text-muted py-4">Loading…</div></div>
+</div>
+
+<!-- Package Modal -->
+<div class="modal fade" id="planModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="planModalTitle">New Package</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Package Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="pl-name" placeholder="e.g. Business Web + Bot">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Tier Label</label>
+            <input type="text" class="form-control" id="pl-tier" placeholder="e.g. starter / business / enterprise">
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Included Services <span class="text-danger">*</span></label>
+            <select class="form-select" id="pl-kind">
+              <option value="web">Web + Bot — Client Admin + Storefront + Bot</option>
+              <option value="admin">Bot Only — Telegram Bot only (no web panels)</option>
+            </select>
+            <div class="form-text" style="font-size:0.75rem;">
+              <b>Web + Bot</b> provisions both the isolated Client Admin link and the User Storefront link alongside the bot.
+            </div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Billing Cycle (days)</label>
+            <input type="number" class="form-control" id="pl-duration" value="30" min="1" max="3650">
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">CPU Limit (%)</label>
+            <input type="number" class="form-control" id="pl-cpu" value="15" min="0" max="1000" step="0.5">
+            <div class="form-text" style="font-size:0.75rem;">% of host CPU</div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">RAM Limit (MB)</label>
+            <input type="number" class="form-control" id="pl-ram" value="512" min="0" step="64">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Storage Limit (MB)</label>
+            <input type="number" class="form-control" id="pl-storage" value="2048" min="0" step="128">
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Package Price</label>
+            <div class="input-group">
+              <input type="number" class="form-control" id="pl-price" value="10" min="0" step="0.01">
+              <span class="input-group-text" id="pl-currency">USDT</span>
+            </div>
+          </div>
+          <div class="col-md-6 d-flex align-items-end">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="pl-active" checked>
+              <label class="form-check-label" for="pl-active">Active (available when creating clients)</label>
+            </div>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label fw-semibold">Plan Highlights / Note</label>
+            <textarea class="form-control" id="pl-note" rows="2" placeholder="What this subscription tier includes…"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="pl-save-btn" onclick="savePlan()"
+                style="background:#673de6;border:none;">
+          <i class="fa-solid fa-check me-1"></i>Save Package
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<script>
+let PLANS = [];
+let EDITING_ID = null;
+
+function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmtBytes(b){if(b==null||isNaN(b))return '—';const u=['B','KB','MB','GB','TB'];let i=0,v=Number(b);while(v>=1024&&i<u.length-1){v/=1024;i++;}return (v>=100||i===0?Math.round(v):v.toFixed(1))+' '+u[i];}
+
+function showErr(msg){
+  const el = document.getElementById('plan-alert');
+  el.textContent = msg; el.style.display='block';
+}
+function clearErr(){
+  const el = document.getElementById('plan-alert');
+  el.textContent=''; el.style.display='none';
+}
+
+function kindText(kind){
+  if(kind === 'admin' || kind === 'bot') return 'Bot Only · Telegram';
+  return 'Web + Bot · Admin & Storefront';
+}
+
+function planCard(p){
+  const quota = [];
+  if(p.cpu_pct)    quota.push('CPU ' + p.cpu_pct + '%');
+  if(p.ram_mb)     quota.push('RAM ' + fmtBytes(p.ram_mb*1024*1024));
+  if(p.storage_mb) quota.push('Disk ' + fmtBytes(p.storage_mb*1024*1024));
+  const active = p.active !== false;
+  const isWeb = (p.kind !== 'admin' && p.kind !== 'bot');
+  return ''
+  + '<div class="col-md-6 col-xl-4">'
+  + '  <div class="card saas-card h-100">'
+  + '    <div class="card-body py-3 px-4 d-flex flex-column">'
+  + '      <div class="d-flex align-items-start justify-content-between gap-2 mb-2">'
+  + '        <div class="min-w-0">'
+  + '          <div class="fw-bold fs-6 text-truncate">' + esc(p.name) + '</div>'
+  + '          <div class="text-muted mt-1" style="font-size:0.76rem;">'
+  + '            <span style="color:' + (isWeb ? '#673de6' : '#2563eb') + ';font-weight:600;">' + kindText(p.kind) + '</span>'
+  + (p.tier ? ' · ' + esc(p.tier) : '')
+  + (active ? '' : ' · <span class="text-danger fw-semibold">Inactive</span>')
+  + '          </div>'
+  + '        </div>'
+  + '        <div class="text-end flex-shrink-0">'
+  + '          <div class="fw-bold fs-5 tabular" style="color:#0f172a;">' + (p.price!=null ? Number(p.price) : 0) + ' <span style="font-size:0.72rem;color:#64748b;">' + esc(p.currency||'USDT') + '</span></div>'
+  + '          <div class="text-muted tabular" style="font-size:0.7rem;">per ' + (p.duration_days||30) + ' days</div>'
+  + '        </div>'
+  + '      </div>'
+  + '      <div class="border-top my-2 pt-2 small text-muted tabular">'
+  + '        <i class="fa-solid fa-microchip me-1" style="color:#673de6;"></i>' + (quota.length ? esc(quota.join(' · ')) : 'Unlimited resources')
+  + '      </div>'
+  + '      <div class="small text-muted mb-3">'
+  + (isWeb ? '<i class="fa-solid fa-globe me-1" style="color:#059669;"></i>Includes Client Admin Panel + User Storefront + Support'
+           : '<i class="fa-brands fa-telegram me-1" style="color:#2563eb;"></i>Telegram Bot management only')
+  + (p.note ? '<div class="mt-1 text-truncate">' + esc(p.note) + '</div>' : '')
+  + '      </div>'
+  + '      <div class="d-flex gap-2 mt-auto pt-2 border-top">'
+  + '        <button class="btn btn-sm btn-outline-secondary" onclick="openPlanModal(\'' + esc(p.id) + '\')">'
+  + '          <i class="fa-solid fa-pen me-1"></i>Edit</button>'
+  + '        <button class="btn btn-sm btn-outline-danger ms-auto" onclick="deletePlan(\'' + esc(p.id) + '\')">'
+  + '          <i class="fa-solid fa-trash me-1"></i>Delete</button>'
+  + '      </div>'
+  + '    </div>'
+  + '  </div>'
+  + '</div>';
+}
+
+async function readJsonSafe(r){
+  const raw = await r.text();
+  try {
+    return JSON.parse(raw);
+  } catch (_e) {
+    return { ok: false, error: 'HTTP ' + r.status + ': ' + raw.slice(0, 180) };
+  }
+}
+
+async function loadPlans(){
+  try{
+    const r = await window.apiFetch('/admin/api/plans', {cache:'no-store'});
+    const j = await readJsonSafe(r);
+    if(!r.ok || !j.ok){ showErr(j.error || ('HTTP ' + r.status + ' — Could not load packages')); return; }
+    PLANS = j.data || [];
+    const grid = document.getElementById('plans-grid');
+    if(!PLANS.length){
+      grid.innerHTML = '<div class="col-12"><div class="card saas-card"><div class="card-body text-center text-muted py-4">'
+        + 'No packages yet. Click <b>New Package</b> to create your first subscription plan.</div></div></div>';
+      return;
+    }
+    grid.innerHTML = PLANS.map(planCard).join('');
+  }catch(e){ showErr('Network error: ' + e); }
+}
+
+function openPlanModal(id){
+  clearErr();
+  EDITING_ID = id || null;
+  const m = document.getElementById('planModal');
+  const t = document.getElementById('planModalTitle');
+  if(id){
+    const p = PLANS.find(x => x.id === id);
+    if(!p){ showErr('Selected package was not found. Reloading list…'); loadPlans(); return; }
+    t.textContent = 'Edit Package';
+    document.getElementById('pl-name').value     = p.name || '';
+    document.getElementById('pl-tier').value     = p.tier || '';
+    document.getElementById('pl-kind').value     = (p.kind === 'bot' ? 'admin' : (p.kind || 'web'));
+    document.getElementById('pl-cpu').value      = p.cpu_pct != null ? p.cpu_pct : 15;
+    document.getElementById('pl-ram').value      = p.ram_mb != null ? p.ram_mb : 512;
+    document.getElementById('pl-storage').value  = p.storage_mb != null ? p.storage_mb : 2048;
+    document.getElementById('pl-duration').value = p.duration_days != null ? p.duration_days : 30;
+    document.getElementById('pl-price').value    = p.price != null ? p.price : 10;
+    document.getElementById('pl-note').value     = p.note || '';
+    document.getElementById('pl-active').checked = p.active !== false;
+    document.getElementById('pl-currency').textContent = p.currency || 'USDT';
+  } else {
+    t.textContent = 'New Package';
+    document.getElementById('pl-name').value = '';
+    document.getElementById('pl-tier').value = '';
+    document.getElementById('pl-kind').value = 'web';
+    document.getElementById('pl-cpu').value = 15;
+    document.getElementById('pl-ram').value = 512;
+    document.getElementById('pl-storage').value = 2048;
+    document.getElementById('pl-duration').value = 30;
+    document.getElementById('pl-price').value = 10;
+    document.getElementById('pl-note').value = '';
+    document.getElementById('pl-active').checked = true;
+    document.getElementById('pl-currency').textContent = 'USDT';
+  }
+  bootstrap.Modal.getOrCreateInstance(m).show();
+}
+
+async function savePlan(){
+  clearErr();
+  const body = {
+    name:     document.getElementById('pl-name').value.trim(),
+    tier:     document.getElementById('pl-tier').value.trim(),
+    kind:     document.getElementById('pl-kind').value,
+    cpu_pct:  parseFloat(document.getElementById('pl-cpu').value) || 0,
+    ram_mb:   parseFloat(document.getElementById('pl-ram').value) || 0,
+    storage_mb: parseFloat(document.getElementById('pl-storage').value) || 0,
+    duration_days: parseInt(document.getElementById('pl-duration').value, 10) || 30,
+    price:    parseFloat(document.getElementById('pl-price').value) || 0,
+    note:     document.getElementById('pl-note').value.trim(),
+    active:   document.getElementById('pl-active').checked,
+  };
+  if(!body.name){ showErr('Package name is required.'); return; }
+  const btn = document.getElementById('pl-save-btn');
+  btn.disabled = true;
+  try{
+    const url = EDITING_ID ? ('/admin/api/plans/' + EDITING_ID) : '/admin/api/plans';
+    const r = await window.apiFetch(url, {
+      method: EDITING_ID ? 'PUT' : 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(body),
+    });
+    const j = await readJsonSafe(r);
+    if(!r.ok || !j.ok){ showErr(j.error || ('HTTP ' + r.status + ' — Save failed')); return; }
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('planModal')).hide();
+    await loadPlans();
+  }catch(e){ showErr('Network error: ' + e); }
+  finally{ btn.disabled = false; }
+}
+
+async function deletePlan(id){
+  if(!confirm('Delete this package? Clients already on it will keep their existing expiry until updated.')) return;
+  clearErr();
+  try{
+    const r = await window.apiFetch('/admin/api/plans/' + id, {method:'DELETE'});
+    const j = await readJsonSafe(r);
+    if(!r.ok || !j.ok){ showErr(j.error || ('HTTP ' + r.status + ' — Delete failed')); return; }
+    await loadPlans();
+  }catch(e){ showErr('Network error: ' + e); }
+}
+
+window.onReady(loadPlans);
+</script>
+{% endblock %}

@@ -1,0 +1,1003 @@
+{% extends "base.html" %}
+{% block title %}Bot Server — Auto Store Admin{% endblock %}
+{% block page_title %}Bot Server{% endblock %}
+
+{% block content %}
+<!-- ═══ Row 1: Total CPU · Total RAM · Total Storage · Expiry · Plan ═══ -->
+<div class="row g-3 mb-3">
+
+  <!-- Total CPU -->
+  <div class="col-6 col-md-4 col-xl">
+    <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #e63946 !important;">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+             style="width:44px;height:44px;background:#fdeaea;">
+          <i class="fa-solid fa-microchip" style="color:#e63946;font-size:1.2rem;"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-muted" style="font-size:0.75rem;" id="bs-tot-cpu-lbl">Total CPU</div>
+          <div class="fw-bold fs-4 lh-1" id="bs-tot-cpu">—</div>
+          <div class="text-muted text-truncate" style="font-size:0.7rem;" id="bs-tot-cpu-sub">loading…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Total RAM -->
+  <div class="col-6 col-md-4 col-xl">
+    <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #4361ee !important;">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+             style="width:44px;height:44px;background:#eef0fd;">
+          <i class="fa-solid fa-memory" style="color:#4361ee;font-size:1.2rem;"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-muted" style="font-size:0.75rem;" id="bs-tot-ram-lbl">Total RAM</div>
+          <div class="fw-bold fs-4 lh-1" id="bs-tot-ram">—</div>
+          <div class="text-muted text-truncate" style="font-size:0.7rem;" id="bs-tot-ram-sub">loading…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Total Storage -->
+  <div class="col-6 col-md-4 col-xl">
+    <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #06d6a0 !important;">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+             style="width:44px;height:44px;background:#e9faf4;">
+          <i class="fa-solid fa-hard-drive" style="color:#06d6a0;font-size:1.2rem;"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-muted" style="font-size:0.75rem;" id="bs-tot-disk-lbl">Total Storage</div>
+          <div class="fw-bold fs-4 lh-1" id="bs-tot-disk">—</div>
+          <div class="text-muted text-truncate" style="font-size:0.7rem;" id="bs-tot-disk-sub">loading…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Expiry Date -->
+  <div class="col-6 col-md-4 col-xl">
+    <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #f4a261 !important;">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+             style="width:44px;height:44px;background:#fdf3ea;">
+          <i class="fa-solid fa-calendar-xmark" style="color:#f4a261;font-size:1.2rem;"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-muted" style="font-size:0.75rem;">Expiry Date</div>
+          <div class="fw-bold fs-4 lh-1" id="bs-expiry" style="font-size:1.15rem;">—</div>
+          <div class="text-muted text-truncate" style="font-size:0.7rem;" id="bs-expiry-sub">no package</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plan -->
+  <div class="col-6 col-md-4 col-xl">
+    <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #7c3aed !important;">
+      <div class="card-body py-3 px-3 d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+             style="width:44px;height:44px;background:#f3eefe;">
+          <i class="fa-solid fa-award" style="color:#7c3aed;font-size:1.2rem;"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-muted" style="font-size:0.75rem;">Plan</div>
+          <div class="fw-bold lh-1 text-truncate" id="bs-plan" style="font-size:1.15rem;">—</div>
+          <div class="text-muted text-truncate" style="font-size:0.7rem;" id="bs-plan-sub">no package assigned</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Row 2: Used CPU · Used RAM · Used Storage ═══ -->
+<div class="row g-3 mb-3">
+
+  <!-- Used CPU -->
+  <div class="col-6 col-md-4">
+    <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #e63946 !important;">
+      <div class="card-body py-3 px-3">
+        <div class="d-flex align-items-center gap-3 mb-2">
+          <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+               style="width:44px;height:44px;background:#fdeaea;">
+            <i class="fa-solid fa-gauge-high" style="color:#e63946;font-size:1.2rem;"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-muted" style="font-size:0.75rem;">Used CPU</div>
+            <div class="fw-bold fs-4 lh-1" id="bs-used-cpu">—</div>
+            <div class="text-muted text-truncate" style="font-size:0.7rem;" id="bs-used-cpu-sub">whole machine</div>
+          </div>
+        </div>
+        <div class="progress" style="height:7px;">
+          <div id="bs-bar-cpu" class="progress-bar" style="width:0%;background:#e63946;transition:width .6s;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Used RAM -->
+  <div class="col-6 col-md-4">
+    <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #4361ee !important;">
+      <div class="card-body py-3 px-3">
+        <div class="d-flex align-items-center gap-3 mb-2">
+          <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+               style="width:44px;height:44px;background:#eef0fd;">
+            <i class="fa-solid fa-memory" style="color:#4361ee;font-size:1.2rem;"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-muted" style="font-size:0.75rem;">Used RAM</div>
+            <div class="fw-bold fs-4 lh-1" id="bs-used-ram">—</div>
+            <div class="text-muted text-truncate" style="font-size:0.7rem;" id="bs-used-ram-sub">of total</div>
+          </div>
+        </div>
+        <div class="progress" style="height:7px;">
+          <div id="bs-bar-ram" class="progress-bar" style="width:0%;background:#4361ee;transition:width .6s;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Used Storage -->
+  <div class="col-6 col-md-4">
+    <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #06d6a0 !important;">
+      <div class="card-body py-3 px-3">
+        <div class="d-flex align-items-center gap-3 mb-2">
+          <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+               style="width:44px;height:44px;background:#e9faf4;">
+            <i class="fa-solid fa-database" style="color:#06d6a0;font-size:1.2rem;"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-muted" style="font-size:0.75rem;">Used Storage</div>
+            <div class="fw-bold fs-4 lh-1" id="bs-used-disk">—</div>
+            <div class="text-muted text-truncate" style="font-size:0.7rem;" id="bs-used-disk-sub">of total</div>
+          </div>
+        </div>
+        <div class="progress" style="height:7px;">
+          <div id="bs-bar-disk" class="progress-bar" style="width:0%;background:#06d6a0;transition:width .6s;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Live load — how much of the machine is in use RIGHT NOW ═══ -->
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body py-3 px-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+      <span class="fw-semibold" style="font-size:0.95rem;">
+        <i class="fa-solid fa-gauge-high me-1" style="color:#7c3aed;"></i>Live load
+        <span class="text-muted" style="font-weight:400;">— how much is being used right now</span>
+      </span>
+      <span class="badge rounded-pill" id="bs-load-badge"
+            style="background:#adb5bd;color:#fff;font-size:0.6rem;padding:3px 10px;">—</span>
+    </div>
+    <div class="row g-3 text-center" id="bs-gauges">
+      <div class="col-4"><div class="text-muted" style="font-size:0.8rem;">loading…</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Quota usage against the assigned package ═══ -->
+<div class="card border-0 shadow-sm mb-4" id="bs-quota-card" style="display:none;">
+  <div class="card-body py-3 px-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+      <span class="fw-semibold" style="font-size:0.9rem;">
+        <i class="fa-solid fa-layer-group me-1" style="color:#7c3aed;"></i>
+        Package usage — <span id="bs-quota-name">—</span>
+      </span>
+      <span class="badge rounded-pill" id="bs-quota-kind"
+            style="background:#7c3aed;color:#fff;font-size:0.62rem;padding:3px 9px;"></span>
+    </div>
+
+    <div id="bs-quota-warn" class="alert alert-danger py-2 mb-3" style="display:none;font-size:0.82rem;"></div>
+
+    <div class="row g-3">
+      <div class="col-md-4">
+        <div class="d-flex justify-content-between small mb-1">
+          <span>CPU</span><span id="bs-quota-cpu-txt">—</span>
+        </div>
+        <div class="progress" style="height:8px;">
+          <div id="bs-quota-cpu" class="progress-bar" style="width:0%;background:#e63946;transition:width .6s;"></div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="d-flex justify-content-between small mb-1">
+          <span>RAM</span><span id="bs-quota-ram-txt">—</span>
+        </div>
+        <div class="progress" style="height:8px;">
+          <div id="bs-quota-ram" class="progress-bar" style="width:0%;background:#4361ee;transition:width .6s;"></div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="d-flex justify-content-between small mb-1">
+          <span>Storage</span><span id="bs-quota-storage-txt">—</span>
+        </div>
+        <div class="progress" style="height:8px;">
+          <div id="bs-quota-storage" class="progress-bar" style="width:0%;background:#06d6a0;transition:width .6s;"></div>
+        </div>
+      </div>
+    </div>
+
+    {% if is_super_admin() %}
+    <div class="d-flex align-items-center gap-2 mt-3 pt-3 border-top small">
+      <input type="checkbox" id="bs-autostop" onchange="toggleAutoStop(this.checked)"
+             style="cursor:pointer;">
+      <label for="bs-autostop" style="cursor:pointer;margin:0;">
+        Auto-stop the bot when a quota is exceeded
+      </label>
+      <span class="text-muted" id="bs-autostop-state"></span>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if not active_tenant() and is_super_admin() %}
+<!-- ═══ Cron Job Keep-Alive Box (Super Admin Host Only) ═══ -->
+<div class="card border-0 shadow-sm mb-4"
+     style="border-left:4px solid #4361ee !important;background:linear-gradient(135deg,#f8f9ff 0%,#f0f3ff 100%);">
+  <div class="card-body py-3 px-4">
+    <div class="d-flex align-items-center gap-3">
+      <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+           style="width:38px;height:38px;background:#eef0fd;">
+        <i class="fa-solid fa-clock-rotate-left" style="color:#4361ee;font-size:1rem;"></i>
+      </div>
+      <div class="flex-grow-1 min-w-0">
+        <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+          <span class="fw-semibold" style="color:#3a0ca3;font-size:0.9rem;">
+            ⏰ Cron Job — Keep-Alive
+          </span>
+          <span class="badge rounded-pill" style="background:#4361ee;color:#fff;font-size:0.62rem;padding:2px 7px;">
+            cPanel → Cron Jobs → */5 * * * *
+          </span>
+        </div>
+        <!-- Command box -->
+        <div class="position-relative">
+          <input type="text" id="cron-cmd" readonly
+                 class="form-control form-control-sm font-monospace pe-5"
+                 style="background:#1e1e2e;color:#cdd6f4;border:1px solid #4361ee;
+                        border-radius:8px;font-size:0.78rem;padding:9px 42px 9px 12px;"
+                 value="Loading…">
+          <button onclick="copyCronCmd()" title="Copy" id="cron-copy-btn"
+                  style="position:absolute;top:50%;right:7px;transform:translateY(-50%);
+                         background:#4361ee;border:none;color:#fff;border-radius:5px;
+                         padding:3px 8px;font-size:0.68rem;cursor:pointer;">
+            <i class="fa-solid fa-copy"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% else %}
+<!-- ═══ Cloud Auto-Keepalive & Quota Guard Status (Isolated Container) ═══ -->
+<div class="card border-0 shadow-sm mb-4"
+     style="border-left:4px solid #673de6 !important;background:linear-gradient(135deg,#faf8ff 0%,#f3eefe 100%);">
+  <div class="card-body py-3 px-4">
+    <div class="d-flex align-items-center gap-3">
+      <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+           style="width:38px;height:38px;background:#ebe4ff;">
+        <i class="fa-solid fa-shield-heart" style="color:#673de6;font-size:1rem;"></i>
+      </div>
+      <div class="flex-grow-1 min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="fw-semibold" style="color:#4c1d95;font-size:0.9rem;">24/7 Cloud Auto-Keepalive</span>
+          <span class="badge rounded-pill" style="background:#673de6;color:#fff;font-size:0.62rem;padding:2px 8px;">Strict Quota Sandbox</span>
+        </div>
+        <div class="text-muted small mt-1">
+          Your bot runs inside an isolated container monitored 24/7. If CPU or RAM exceeds your package limit, it automatically restarts to stay online safely.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ═══ Bot Status Card ═══ -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span id="bs-dot" class="rounded-circle"
+                style="width:14px;height:14px;background:#888;
+                       box-shadow:0 0 0 3px rgba(136,136,136,.2);
+                       transition:background .3s, box-shadow .3s;"></span>
+          <span id="bs-state" class="fs-5 fw-semibold">Checking…</span>
+        </div>
+        <div class="text-muted small">
+          PID: <span id="bs-pid">—</span> &nbsp;•&nbsp;
+          Uptime: <span id="bs-uptime">—</span> &nbsp;•&nbsp;
+          Python: <span id="bs-python">—</span>
+          <div id="bs-hint" style="display:none;margin-top:4px;color:#f4a261;font-size:0.76rem;">
+            <i class="fa-solid fa-circle-info me-1"></i>
+            <span id="bs-hint-text"></span>
+          </div>
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button id="bs-start" class="btn btn-success" onclick="botAct('start')">
+          <i class="fa-solid fa-play me-1"></i>Start
+        </button>
+        <button id="bs-stop" class="btn btn-danger" onclick="botAct('stop')">
+          <i class="fa-solid fa-stop me-1"></i>Stop
+        </button>
+        <button id="bs-restart" class="btn btn-warning text-dark" onclick="botAct('restart')">
+          <i class="fa-solid fa-rotate me-1"></i>Restart
+        </button>
+        <button id="bs-force-stop" class="btn btn-outline-danger d-none"
+                onclick="botAct('force-stop')"
+                title="End every bot process, even one started by the keep-alive cron">
+          <i class="fa-solid fa-bolt me-1"></i>Force Stop
+        </button>
+        <button class="btn btn-outline-secondary" onclick="loadStatus();loadLog()">
+          <i class="fa-solid fa-rotate-right me-1"></i>Refresh
+        </button>
+      </div>
+    </div>
+    <div id="bs-msg" class="alert alert-info py-2 mt-3 mb-0" style="display:none;"></div>
+  </div>
+</div>
+
+<!-- ═══ Log Viewer + Terminal ═══ -->
+<div class="card border-0 shadow-sm">
+  <div class="card-body">
+
+    <!-- Tab buttons -->
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+      <div class="d-flex gap-1">
+        <button id="tab-log-btn"
+                class="btn btn-sm btn-secondary"
+                onclick="switchTab('log')">
+          <i class="fa-solid fa-scroll me-1"></i>bot.log
+        </button>
+        {% if not active_tenant() and is_super_admin() %}
+        <button id="tab-term-btn"
+                class="btn btn-sm btn-outline-secondary"
+                onclick="switchTab('terminal')">
+          <i class="fa-solid fa-terminal me-1"></i>Terminal
+        </button>
+        {% elif active_tenant() and active_tenant().get('allow_terminal') %}
+        <a href="{{ panel_prefix() }}/admin/terminal"
+           class="btn btn-sm btn-outline-dark">
+          <i class="fa-solid fa-terminal me-1"></i>Terminal
+        </a>
+        {% endif %}
+      </div>
+      <!-- Log tab actions -->
+      <div id="log-actions" class="d-flex gap-2">
+        <button class="btn btn-sm btn-outline-secondary" onclick="loadLog()">
+          <i class="fa-solid fa-rotate-right me-1"></i>Refresh
+        </button>
+        <button class="btn btn-sm btn-outline-danger" onclick="clearLog()">
+          <i class="fa-solid fa-trash me-1"></i>Clear bot.log
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Bot Log pane ── -->
+    <div id="pane-log">
+      <pre id="bs-log"
+           class="bg-dark text-light rounded p-3 mb-0"
+           style="max-height:420px;overflow:auto;font-size:0.78rem;
+                  white-space:pre-wrap;word-break:break-all;">Loading…</pre>
+    </div>
+
+    {% if not active_tenant() and is_super_admin() %}
+    <!-- ── Terminal pane (Super Admin Host Only) ── -->
+    <div id="pane-terminal" style="display:none;">
+      <div class="rounded overflow-hidden"
+           style="background:#0d1117;border:1px solid #30363d;">
+
+        <!-- Output -->
+        <div id="term-output"
+             style="min-height:300px;max-height:420px;overflow-y:auto;
+                    padding:16px;font-family:'Courier New',monospace;
+                    font-size:0.8rem;color:#e6edf3;white-space:pre-wrap;
+                    word-break:break-all;line-height:1.5;">
+          <span style="color:#58a6ff;">AutoStore</span> — project: <span id="term-projdir" style="color:#7ee787;"></span>
+          <br><span style="color:#8b949e;">Type a command and press Enter or click Run.</span><br>
+        </div>
+
+        <!-- Input row -->
+        <div class="d-flex align-items-center gap-0"
+             style="background:#161b22;border-top:1px solid #30363d;padding:8px 12px;">
+          <span style="color:#58a6ff;font-family:monospace;font-size:0.85rem;
+                       flex-shrink:0;user-select:none;">$&nbsp;</span>
+          <input id="term-input"
+                 type="text"
+                 class="flex-grow-1 border-0 bg-transparent text-light"
+                 style="outline:none;font-family:'Courier New',monospace;
+                        font-size:0.85rem;padding:0 4px;"
+                 placeholder="e.g.  pip install requests  |  python --version  |  ls -la"
+                 autocomplete="off" autocorrect="off" spellcheck="false"
+                 onkeydown="termKeydown(event)">
+          <button class="btn btn-sm ms-2"
+                  style="background:#238636;color:#fff;border:none;
+                         padding:4px 14px;border-radius:6px;"
+                  onclick="termRun()">
+            <i class="fa-solid fa-play me-1" style="font-size:0.7rem;"></i>Run
+          </button>
+          <button class="btn btn-sm ms-1"
+                  style="background:#21262d;color:#8b949e;border:1px solid #30363d;
+                         padding:4px 10px;border-radius:6px;"
+                  onclick="termClear()" title="Clear terminal">
+            <i class="fa-solid fa-eraser"></i>
+          </button>
+        </div>
+      </div>
+      <p class="text-muted small mt-2 mb-0">
+        <i class="fa-solid fa-circle-info me-1"></i>
+        Runs in the project directory. Supports any shell command —
+        <code>pip install</code>, <code>python</code>, <code>ls</code>, etc.
+        Interactive commands (that need keyboard input) are not supported.
+        Timeout: 60 s.
+      </p>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+
+<!-- In-page action confirmation modal -->
+<div class="modal fade" id="bs-confirm-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header border-0 pb-1">
+        <h6 class="modal-title fw-bold" id="bs-confirm-title">Confirm Action</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body py-2 small text-muted" id="bs-confirm-body">Proceed?</div>
+      <div class="modal-footer border-0 pt-1">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-sm btn-danger" id="bs-confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let logs = {bot: []};
+
+function esc(t){ return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function fmtUptime(sec){
+  if(sec==null) return '—';
+  const d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60);
+  if(d) return d+'d '+h+'h';
+  if(h) return h+'h '+m+'m';
+  return m+'m '+(sec%60)+'s';
+}
+
+function msg(text, isErr){
+  const el = document.getElementById('bs-msg');
+  if(!text){ el.style.display='none'; return; }
+  el.textContent = text;
+  el.className = 'alert py-2 mt-3 mb-0 '+(isErr ? 'alert-danger' : 'alert-info');
+  el.style.display = 'block';
+}
+
+async function loadStatus(){
+  try{
+    const r = await window.apiFetch('/admin/api/bot/status');
+    const s = await r.json();
+
+    // ── Running state ──
+    const running = !!s.running;
+    const dot = document.getElementById('bs-dot');
+    dot.style.background    = running ? '#198754' : '#dc3545';
+    dot.style.boxShadow     = running
+      ? '0 0 0 4px rgba(25,135,84,.2)'
+      : '0 0 0 4px rgba(220,53,69,.15)';
+    document.getElementById('bs-state').textContent  = running ? 'Bot is RUNNING' : 'Bot is STOPPED';
+    document.getElementById('bs-state').className    = 'fs-5 fw-semibold '+(running ? 'text-success' : 'text-danger');
+    document.getElementById('bs-pid').textContent    = s.pid || '0';
+    document.getElementById('bs-uptime').textContent = running ? (s.uptime != null ? fmtUptime(s.uptime) : 'running') : '0s';
+    document.getElementById('bs-python').textContent = s.python || '—';
+    document.getElementById('bs-start').disabled   = running;
+    document.getElementById('bs-stop').disabled    = !running;
+    document.getElementById('bs-restart').disabled = !running;
+
+    // A bot the keep-alive cron (or a terminal) started: the panel can
+    // still stop it, but it must SAY so instead of showing a bare
+    // "running" the owner cannot explain.
+    const hint = document.getElementById('bs-hint');
+    const hintText = document.getElementById('bs-hint-text');
+    const forceBtn = document.getElementById('bs-force-stop');
+    if (running && s.started_outside) {
+      if (hint && hintText) {
+        hintText.textContent = 'Started outside this panel (the keep-alive cron or a terminal). '
+          + 'Use Stop \u2014 or Force Stop if it refuses to end.';
+        hint.style.display = '';
+      }
+      if (forceBtn) forceBtn.classList.remove('d-none');
+    } else {
+      if (hint) hint.style.display = 'none';
+      if (forceBtn) forceBtn.classList.add('d-none');
+    }
+
+    // Show project dir in terminal header
+    const pdEl = document.getElementById('term-projdir');
+    if (pdEl && s.project_dir) pdEl.textContent = s.project_dir;
+
+    // ── Cron Job box ──
+    const cronCmd  = document.getElementById('cron-cmd');
+    const cronSh   = document.getElementById('cron-sh-path');
+    if (cronCmd && s.keepalive_sh) {
+      const sh = s.keepalive_sh.replace(/\\/g, '/');  // normalize Windows \ → /
+      cronCmd.value = `*/5 * * * * /bin/bash ${sh} > /dev/null 2>&1`;
+    }
+    if (cronSh && s.keepalive_sh) {
+      cronSh.textContent = s.keepalive_sh.replace(/\\/g, '/');
+    }
+
+  }catch(e){ msg('Status load failed: '+e, true); }
+}
+
+// ── Formatting helpers for the resource cards ────────────────────
+function fmtBytes(b){
+  if(b==null || isNaN(b)) return '—';
+  const u=['B','KB','MB','GB','TB']; let i=0, v=Number(b);
+  while(v>=1024 && i<u.length-1){ v/=1024; i++; }
+  return (v>=100||i===0 ? Math.round(v) : v.toFixed(1))+' '+u[i];
+}
+function fmtDate(ts){
+  if(!ts) return '—';
+  try{
+    return new Date(ts*1000).toLocaleDateString(undefined,
+      {year:'numeric',month:'short',day:'numeric'});
+  }catch(e){ return '—'; }
+}
+function setBar(id, pct){
+  const el=document.getElementById(id); if(!el) return;
+  const p = Math.max(0, Math.min(100, Number(pct)||0));
+  el.style.width = p.toFixed(1)+'%';
+  // Over-quota turns the bar red so a violation never looks healthy.
+  if(id==='bs-quota-cpu'||id==='bs-quota-ram'||id==='bs-quota-storage'){
+    if(Number(pct) > 100) el.style.background = '#dc3545';
+  }
+}
+function setText(id, txt){ const e=document.getElementById(id); if(e) e.textContent=txt; }
+
+// ── Resource cards: Total/Used CPU, RAM, storage + plan + expiry ─
+// ── the live load gauges ─────────────────────────────────────────
+function bsGauge(pct, label, color, sub){
+  const p = Math.max(0, Math.min(100, Number(pct)||0));
+  const c = Number(pct) > 100 ? '#dc3545' : color;
+  const circ = 2 * Math.PI * 26;
+  return '<div class="col-4">'
+    + '<div style="position:relative;width:76px;height:76px;margin:0 auto;">'
+    + '<svg viewBox="0 0 60 60" style="width:76px;height:76px;transform:rotate(-90deg);">'
+    + '<circle cx="30" cy="30" r="26" fill="none" stroke="rgba(128,128,128,.18)" stroke-width="6"/>'
+    + '<circle cx="30" cy="30" r="26" fill="none" stroke="' + c + '" stroke-width="6"'
+    + ' stroke-linecap="round" stroke-dasharray="' + circ + '"'
+    + ' stroke-dashoffset="' + (circ * (1 - p/100)) + '"'
+    + ' style="transition:stroke-dashoffset .7s ease;"></circle>'
+    + '</svg>'
+    + '<div style="position:absolute;inset:0;display:flex;align-items:center;'
+    + 'justify-content:center;">'
+    + '<span style="font-size:1rem;font-weight:700;color:' + c + ';">' + p.toFixed(0) + '%</span>'
+    + '</div></div>'
+    + '<div style="font-size:0.78rem;font-weight:600;margin-top:5px;">' + label + '</div>'
+    + '<div class="text-muted" style="font-size:0.68rem;">' + (sub||'') + '</div>'
+    + '</div>';
+}
+
+function fmtMb(mb){
+  if(mb==null || isNaN(mb) || Number(mb)<=0) return '∞';
+  const v = Number(mb);
+  if(v >= 1024){
+    const gb = v / 1024;
+    return (Number.isInteger(gb) ? gb : gb.toFixed(1)) + ' GB';
+  }
+  return Math.round(v) + ' MB';
+}
+
+function askConfirmModal(title, body, btnLabel){
+  return new Promise(resolve => {
+    const el = document.getElementById('bs-confirm-modal');
+    if(!el || typeof bootstrap === 'undefined'){ resolve(true); return; }
+    setText('bs-confirm-title', title || 'Confirm Action');
+    setText('bs-confirm-body', body || 'Are you sure?');
+    const okBtn = document.getElementById('bs-confirm-ok');
+    if(okBtn) okBtn.textContent = btnLabel || 'Confirm';
+    const modal = bootstrap.Modal.getOrCreateInstance(el);
+    let settled = false;
+    const onOk = () => { settled = true; cleanup(); modal.hide(); resolve(true); };
+    const onHide = () => { if(!settled){ cleanup(); resolve(false); } };
+    const cleanup = () => {
+      if(okBtn) okBtn.removeEventListener('click', onOk);
+      el.removeEventListener('hidden.bs.modal', onHide);
+    };
+    if(okBtn) okBtn.addEventListener('click', onOk);
+    el.addEventListener('hidden.bs.modal', onHide);
+    modal.show();
+  });
+}
+
+async function loadResources(){
+  try{
+    const r = await window.apiFetch('/admin/api/resources');
+    if(!r.ok) return;
+    const j = await r.json();
+    if(!j.ok) return;
+    const cap = j.capacity || {}, use = j.usage || {}, pl = j.plan || {};
+    const isTenant = !!j.is_tenant;
+
+    // ── Row 1: capacity / container allocation ──
+    if(isTenant){
+      setText('bs-tot-cpu-lbl', 'Allocated CPU');
+      setText('bs-tot-ram-lbl', 'Allocated RAM');
+      setText('bs-tot-disk-lbl', 'Allocated Storage');
+      setText('bs-tot-cpu', pl.cpu_pct ? pl.cpu_pct + '%' : '∞');
+      setText('bs-tot-cpu-sub', 'isolated container limit');
+      setText('bs-tot-ram', cap.ram_total ? fmtBytes(cap.ram_total) : '∞');
+      setText('bs-tot-ram-sub', 'container memory quota');
+      setText('bs-tot-disk', cap.disk_total ? fmtBytes(cap.disk_total) : '∞');
+      setText('bs-tot-disk-sub', cap.disk_total ? (fmtBytes(cap.disk_free) + ' free') : 'workspace quota');
+    } else {
+      const cores = cap.cpu_count || 0;
+      setText('bs-tot-cpu', cores ? cores + ' cores' : '—');
+      setText('bs-tot-cpu-sub',
+        (cap.cpu_model ? cap.cpu_model : 'CPU')
+        + (cap.cpu_max_mhz ? ' · ' + Math.round(cap.cpu_max_mhz) + ' MHz' : ''));
+
+      setText('bs-tot-ram', fmtBytes(cap.ram_total));
+      setText('bs-tot-ram-sub',
+        (cap.cpu_count_physical ? cap.cpu_count_physical + ' physical cores' : 'installed memory'));
+
+      setText('bs-tot-disk', fmtBytes(cap.disk_total));
+      setText('bs-tot-disk-sub', fmtBytes(cap.disk_free) + ' free');
+    }
+
+    // ── Expiry + Plan ──
+    const hasPlan = !!pl.plan;
+    if(hasPlan){
+      setText('bs-expiry', pl.expires_at ? fmtDate(pl.expires_at) : '—');
+      let expSub = 'no expiry set';
+      if(pl.expires_at){
+        if(pl.expired){ expSub = 'EXPIRED'; }
+        else if(pl.days_left != null){
+          expSub = pl.days_left > 0 ? pl.days_left + ' day(s) left' : 'expires today';
+        }
+      }
+      setText('bs-expiry-sub', expSub);
+      const expCard = document.getElementById('bs-expiry');
+      if(expCard){
+        expCard.style.color = pl.expired ? '#dc3545' : '';
+      }
+      setText('bs-plan', pl.name || '—');
+      const bits = [];
+      if(pl.tier) bits.push(pl.tier);
+      if(pl.kind === 'bot') bits.push('Bot only');
+      else if(pl.kind === 'web') bits.push('Web + Bot');
+      if(pl.price != null && pl.price !== '') bits.push(pl.price + ' ' + (pl.plan && pl.plan.currency ? pl.plan.currency : (pl.currency || 'USDT')));
+      setText('bs-plan-sub', bits.join(' · ') || 'assigned');
+    } else {
+      setText('bs-expiry', '—');
+      setText('bs-expiry-sub', pl.expired ? 'package expired' : 'no package');
+      setText('bs-plan', 'No plan');
+      setText('bs-plan-sub', 'ask the Super Admin to assign one');
+    }
+
+    // ── Row 2: usage ──
+    const q = j.quota_used || {};
+    const cpuPct = Number(use.cpu_percent) || 0;
+    setText('bs-used-cpu', cpuPct.toFixed(1) + '%');
+    const botCpu = (j.bot && j.bot.cpu_percent != null) ? j.bot.cpu_percent : null;
+    if(isTenant){
+      setText('bs-used-cpu-sub', (q.cpu != null ? q.cpu + '% of allocated CPU' : 'bot container CPU'));
+      setBar('bs-bar-cpu', q.cpu != null ? q.cpu : cpuPct);
+    } else {
+      setText('bs-used-cpu-sub',
+        botCpu != null ? 'bot process ' + botCpu + '%' : 'whole machine');
+      setBar('bs-bar-cpu', cpuPct);
+    }
+
+    const ramUsed = Number(use.ram_used) || 0;
+    const ramTot  = Number(cap.ram_total) || 0;
+    setText('bs-used-ram', fmtBytes(ramUsed));
+    setText('bs-used-ram-sub', (ramTot ? 'of ' + fmtBytes(ramTot) : 'bot RAM')
+      + (use.ram_percent != null ? ' · ' + use.ram_percent + '%' : ''));
+    setBar('bs-bar-ram', use.ram_percent || 0);
+
+    const dTot = Number(cap.disk_total) || 0;
+    const dUsed = isTenant ? Number(use.disk_used || cap.disk_used || 0) : Number(cap.disk_used || 0);
+    setText('bs-used-disk', fmtBytes(dUsed));
+    setText('bs-used-disk-sub', (dTot ? 'of ' + fmtBytes(dTot) : 'workspace')
+      + (use.disk_percent != null ? ' · ' + use.disk_percent + '%' : ''));
+    setBar('bs-bar-disk', use.disk_percent || 0);
+
+    // ── the live gauges ──
+    const g = document.getElementById('bs-gauges');
+    if (g) {
+      const cpu = isTenant ? Number(q.cpu || 0) : (Number(use.cpu_percent) || 0);
+      const ram = Number(use.ram_percent) || 0;
+      const disk = Number(use.disk_percent) || 0;
+      const cpuSub = isTenant
+        ? (cpuPct.toFixed(1) + '% / ' + (pl.cpu_pct ? pl.cpu_pct + '%' : '∞'))
+        : (cpu.toFixed(1) + '% · ' + (cap.cpu_count||0) + ' cores');
+      g.innerHTML =
+          bsGauge(cpu,  'CPU',     '#e63946', cpuSub)
+        + bsGauge(ram,  'RAM',     '#4361ee', fmtBytes(ramUsed) + ' / ' + (ramTot ? fmtBytes(ramTot) : '∞'))
+        + bsGauge(disk, 'Storage', '#06d6a0', fmtBytes(dUsed) + ' / ' + (dTot ? fmtBytes(dTot) : '∞'));
+      const badge = document.getElementById('bs-load-badge');
+      if (badge) {
+        const worst = Math.max(cpu, ram, disk);
+        badge.textContent = worst > 85 ? 'HIGH' : (worst > 60 ? 'BUSY' : 'NORMAL');
+        badge.style.background = worst > 85 ? '#dc3545' : (worst > 60 ? '#f4a261' : '#198754');
+      }
+    }
+
+    // ── Package quota card ──
+    const qCard = document.getElementById('bs-quota-card');
+    if(qCard){
+      if(hasPlan && (pl.cpu_pct || pl.ram_mb || pl.storage_mb)){
+        qCard.style.display = '';
+        setText('bs-quota-name', pl.name || '—');
+        setText('bs-quota-kind',
+          (pl.kind === 'bot' ? 'BOT ONLY' : 'WEB + BOT')
+          + (pl.tier ? ' · ' + String(pl.tier).toUpperCase() : ''));
+
+        const put = (key, val, txt) => {
+          setBar('bs-quota-'+key, val);
+          const t = document.getElementById('bs-quota-'+key+'-txt');
+          if(t) t.textContent = txt;
+        };
+        put('cpu', q.cpu,
+          (pl.cpu_pct ? pl.cpu_pct + (isTenant ? '% limit · ' : '% of machine · ') : '')
+          + (q.cpu != null ? q.cpu + '% used' : '—'));
+        put('ram', q.ram,
+          (pl.ram_mb ? fmtMb(pl.ram_mb) + ' · ' : '')
+          + (q.ram != null ? q.ram + '% used' : '—'));
+        put('storage', q.storage,
+          (pl.storage_mb ? fmtMb(pl.storage_mb) + ' · ' : '')
+          + (q.storage != null ? q.storage + '% used' : '—'));
+
+        const warn = document.getElementById('bs-quota-warn');
+        if(warn){
+          if(q.over){
+            const parts = [];
+            if(q.cpu  != null && q.cpu  > 100) parts.push('CPU ' + q.cpu + '%');
+            if(q.ram  != null && q.ram  > 100) parts.push('RAM ' + q.ram + '%');
+            if(q.storage != null && q.storage > 100) parts.push('Storage ' + q.storage + '%');
+            warn.style.display = '';
+            warn.innerHTML = '<i class="fa-solid fa-triangle-exclamation me-1"></i>'
+              + 'Over package limit: <b>' + esc(parts.join(', ')) + '</b>'
+              + (isTenant ? ' · Auto-restart protection triggers if sustained above CPU/RAM quota.' : '');
+          } else {
+            warn.style.display = 'none';
+          }
+        }
+      } else {
+        qCard.style.display = 'none';
+      }
+    }
+  }catch(e){ /* resource cards are non-critical — keep the last values */ }
+}
+
+async function toggleAutoStop(on){
+  try{
+    const r = await window.apiFetch('/admin/api/quota/enforce', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({auto_stop: !!on}),
+    });
+    const j = await r.json();
+    setText('bs-autostop-state', j.ok ? (on ? ' · ON' : ' · OFF')
+      : (' · ' + (j.error || 'failed')));
+  }catch(e){ setText('bs-autostop-state', ' · failed'); }
+}
+
+async function loadEnforce(){
+  if(!document.getElementById('bs-autostop')) return;
+  try{
+    const r = await window.apiFetch('/admin/api/quota/enforce');
+    const j = await r.json();
+    const cb = document.getElementById('bs-autostop');
+    if(cb) cb.checked = !!j.auto_stop;
+    setText('bs-autostop-state', j.auto_stop ? ' · ON' : ' · OFF');
+  }catch(e){ /* ignore */ }
+}
+
+async function loadLog(){
+  try{
+    const r = await window.apiFetch('/admin/api/bot/log?lines=120');
+    const s = await r.json();
+    logs.bot = s.bot || s.lines || [];
+    renderLog();
+  }catch(e){ /* keep last log */ }
+}
+
+function renderLog(){
+  const lines = logs.bot || [];
+  const box = document.getElementById('bs-log');
+  if(!box) return;
+  box.textContent = lines.length ? lines.join('\n') : '(the log is empty)';
+  box.scrollTop = box.scrollHeight;
+}
+
+async function botAct(act){
+  if(act==='stop'||act==='restart'||act==='force-stop'){
+    const q = act==='force-stop'
+      ? 'Force stop EVERY bot process?'
+      : (act==='stop' ? 'Stop the bot now?' : 'Restart the bot now?');
+    const title = act==='stop' ? 'Stop Bot' : (act==='force-stop' ? 'Force Stop Bot' : 'Restart Bot');
+    const confirmed = await askConfirmModal(title, q, title);
+    if(!confirmed) return;
+  }
+  msg(act.charAt(0).toUpperCase()+act.slice(1)+'ing…');
+  document.querySelectorAll('#bs-start,#bs-stop,#bs-restart,#bs-force-stop')
+    .forEach(b=>b.disabled=true);
+  const url = act==='force-stop' ? '/admin/api/bot/force-stop' : '/admin/api/bot/'+act;
+  try{
+    const r = await window.apiFetch(url, {method:'POST'});
+    const s = await r.json();
+    if (s.already){
+      msg(s.message || s.error || 'The bot was already running.', false);
+    } else {
+      msg(s.message||s.error||(s.ok?'OK':'Failed'), !s.ok);
+    }
+  }catch(e){ msg('Failed: '+e, true); }
+  setTimeout(()=>{ loadStatus(); loadLog(); loadResources(); }, 600);
+  setTimeout(()=>{ loadStatus(); loadLog(); loadResources(); }, 2200);
+}
+
+async function clearLog(){
+  const confirmed = await askConfirmModal('Clear Log', 'Clear bot.log contents?', 'Clear Log');
+  if(!confirmed) return;
+  try{
+    const r = await window.apiFetch('/admin/api/bot/log/clear', {method:'POST'});
+    const s = await r.json();
+    msg(s.message||s.error||'', !s.ok);
+    loadLog();
+  }catch(e){ msg('Failed: '+e, true); }
+}
+
+window.onReady(function () {
+  loadStatus(); loadLog(); loadResources(); loadEnforce();
+  setInterval(loadStatus, 6000);
+  setInterval(loadLog,   12000);
+  setInterval(loadResources, 6000);
+});
+
+// ─── Tab switcher ───────────────────────────────────────────────
+let _currentTab = 'log';
+function switchTab(tab) {
+  _currentTab = tab;
+  const isLog  = tab === 'log';
+  const paneLog = document.getElementById('pane-log');
+  const paneTerm = document.getElementById('pane-terminal');
+  const logActs = document.getElementById('log-actions');
+  const logBtn = document.getElementById('tab-log-btn');
+  const termBtn = document.getElementById('tab-term-btn');
+  if (paneLog) paneLog.style.display = isLog ? '' : 'none';
+  if (paneTerm) paneTerm.style.display = isLog ? 'none' : '';
+  if (logActs) logActs.style.display = isLog ? '' : 'none';
+  if (logBtn) logBtn.className = 'btn btn-sm ' + (isLog ? 'btn-secondary' : 'btn-outline-secondary');
+  if (termBtn) termBtn.className = 'btn btn-sm ' + (!isLog ? 'btn-secondary' : 'btn-outline-secondary');
+  const termInp = document.getElementById('term-input');
+  if (!isLog && termInp) termInp.focus();
+}
+
+// ─── Terminal ───────────────────────────────────────────────────
+let _termHistory = [];
+let _termHistIdx = -1;
+
+function termKeydown(e) {
+  if (e.key === 'Enter') { e.preventDefault(); termRun(); return; }
+  if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (_termHistIdx < _termHistory.length - 1) {
+      _termHistIdx++;
+      document.getElementById('term-input').value = _termHistory[_termHistory.length - 1 - _termHistIdx] || '';
+    }
+    return;
+  }
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (_termHistIdx > 0) {
+      _termHistIdx--;
+      document.getElementById('term-input').value = _termHistory[_termHistory.length - 1 - _termHistIdx] || '';
+    } else {
+      _termHistIdx = -1;
+      document.getElementById('term-input').value = '';
+    }
+  }
+}
+
+function _termAppend(html) {
+  const out = document.getElementById('term-output');
+  out.innerHTML += html;
+  out.scrollTop = out.scrollHeight;
+}
+
+async function termRun() {
+  const inp = document.getElementById('term-input');
+  const cmd = (inp.value || '').trim();
+  if (!cmd) return;
+
+  // history
+  if (_termHistory[_termHistory.length - 1] !== cmd) _termHistory.push(cmd);
+  if (_termHistory.length > 100) _termHistory.shift();
+  _termHistIdx = -1;
+  inp.value = '';
+
+  // echo command
+  _termAppend(
+    '<span style="color:#8b949e;">$ </span>'
+    + '<span style="color:#e6edf3;">' + esc(cmd) + '</span><br>'
+  );
+
+  // spinner
+  const spinnerId = 'spin_' + Date.now();
+  _termAppend('<span id="' + spinnerId + '" style="color:#8b949e;">⟳ running…</span>');
+
+  const t0 = Date.now();
+  try {
+    const r = await window.apiFetch('/admin/api/bot/exec', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({cmd}),
+    });
+    const j = await r.json();
+    const ms = Date.now() - t0;
+
+    // remove spinner
+    const sp = document.getElementById(spinnerId);
+    if (sp) sp.remove();
+
+    const exitColor = (j.exit_code === 0) ? '#3fb950' : '#f85149';
+    const exitLabel = (j.exit_code === 0) ? '✓' : '✗ exit ' + j.exit_code;
+    _termAppend(
+      '<span style="color:' + exitColor + ';font-size:0.72rem;">[' + exitLabel + ' · ' + ms + 'ms]</span><br>'
+      + '<span style="color:#e6edf3;">' + esc(j.output || '') + '</span><br>'
+    );
+  } catch(e) {
+    const sp = document.getElementById(spinnerId);
+    if (sp) sp.remove();
+    _termAppend('<span style="color:#f85149;">Network error: ' + esc(String(e)) + '</span><br>');
+  }
+}
+
+function termClear() {
+  document.getElementById('term-output').innerHTML =
+    '<span style="color:#58a6ff;">Terminal cleared.</span><br>';
+}
+
+// ─── Cron copy helpers ──────────────────────────────────────────
+function copyCronCmd() {
+  const val = (document.getElementById('cron-cmd') || {}).value || '';
+  if (!val || val === 'Loading…') return;
+  navigator.clipboard.writeText(val).then(() => {
+    const btn = document.getElementById('cron-copy-btn');
+    if (btn) {
+      btn.innerHTML = '<i class="fa-solid fa-check"></i>';
+      btn.style.background = '#198754';
+      setTimeout(() => {
+        btn.innerHTML = '<i class="fa-solid fa-copy"></i>';
+        btn.style.background = '#4361ee';
+      }, 2000);
+    }
+  }).catch(() => {
+    // fallback for older browsers
+    const el = document.getElementById('cron-cmd');
+    if (el) { el.select(); document.execCommand('copy'); }
+  });
+}
+
+function copyCronScript(el) {
+  const val = el.textContent.trim();
+  if (!val || val === 'loading…') return;
+  navigator.clipboard.writeText(val).then(() => {
+    const orig = el.textContent;
+    el.textContent = '✅ Copied!';
+    el.style.color = '#198754';
+    setTimeout(() => { el.textContent = orig; el.style.color = '#3a0ca3'; }, 2000);
+  }).catch(() => { /* silent fail */ });
+}
+</script>
+{% endblock %}

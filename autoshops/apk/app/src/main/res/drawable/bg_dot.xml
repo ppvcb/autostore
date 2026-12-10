@@ -1,0 +1,4 @@
+﻿<!-- Auto Payment • com.autostore.sms • © Auto -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#E53E3E" />
+</shape>

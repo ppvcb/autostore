@@ -1,0 +1,391 @@
+{% extends "base.html" %}
+{% block title %}Broadcast — Auto Store Admin{% endblock %}
+{% block page_title %}Broadcast{% endblock %}
+
+{% block content %}
+
+<!-- ═══ Compose card ═══ -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <h5 class="mb-4" style="color:#3a0ca3;font-size:1rem;font-weight:700;">
+      <i class="fa-solid fa-bullhorn me-2"></i>Send a Broadcast
+    </h5>
+
+    <!-- Message -->
+    <div class="mb-3">
+      <label class="form-label fw-semibold">Message <span class="text-danger">*</span></label>
+      <textarea id="bc-text" class="form-control" rows="5"
+        placeholder="Write the message everyone will receive..."></textarea>
+      <div class="form-text">Formatting: *bold*, _italic_, `code`, [link](url)</div>
+    </div>
+
+    <!-- Image section -->
+    <div class="mb-3">
+      <label class="form-label fw-semibold">
+        Image <span class="text-muted fw-normal small">(optional)</span>
+      </label>
+      <!-- Uploaded / linked photos list -->
+      <div id="bc-photos-list" class="d-flex flex-wrap gap-2 mb-2"></div>
+      <!-- Add controls -->
+      <div class="d-flex gap-2 flex-wrap">
+        <!-- Upload button -->
+        <label class="btn btn-sm btn-outline-primary mb-0" style="cursor:pointer;">
+          <i class="fa-solid fa-image me-1"></i>Upload Image
+          <input type="file" id="bc-img-file" accept="image/*" style="display:none;" onchange="bcUploadImage(this)">
+        </label>
+        <!-- Link button -->
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="bcAddPhotoUrl()">
+          <i class="fa-solid fa-link me-1"></i>Add by URL / file_id
+        </button>
+      </div>
+      <div class="form-text mt-1">One photo per broadcast — the first image in this list is used. (Telegram albums are not sent.)</div>
+    </div>
+
+    <!-- Link Buttons -->
+    <div class="mb-3">
+      <label class="form-label fw-semibold">
+        Link Buttons <span class="text-muted fw-normal small">(optional)</span>
+      </label>
+      <div id="bc-buttons"></div>
+      <button type="button" class="btn btn-sm btn-outline-secondary mt-2" onclick="addButtonRow()">
+        <i class="fa-solid fa-plus me-1"></i>Add button
+      </button>
+      <div class="form-text">Each button opens a URL. Format: label + https:// link.</div>
+    </div>
+
+    <!-- Send Target -->
+    <div class="mb-4">
+      <label class="form-label fw-semibold">Send To</label>
+      <div class="d-flex gap-2 flex-wrap">
+        <button type="button" id="bc-target-users" class="btn btn-sm btn-primary"
+                onclick="setBcTarget('users')">
+          <i class="fa-solid fa-users me-1"></i>👥 All Users
+        </button>
+        <button type="button" id="bc-target-channel" class="btn btn-sm btn-outline-primary"
+                onclick="setBcTarget('channel')">
+          <i class="fa-solid fa-bullhorn me-1"></i>📢 Channel Only
+        </button>
+        <button type="button" id="bc-target-both" class="btn btn-sm btn-outline-primary"
+                onclick="setBcTarget('both')">
+          <i class="fa-solid fa-paper-plane me-1"></i>🌐 Users + Channel
+        </button>
+      </div>
+      <input type="hidden" id="bc-send-to" value="users">
+      <div class="form-text mt-1" id="bc-target-hint">Broadcast will go to all registered users.</div>
+    </div>
+
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+      <button id="bc-send" class="btn btn-primary px-4" onclick="sendBroadcast()">
+        <i class="fa-solid fa-paper-plane me-1"></i>Send Broadcast
+      </button>
+      <span id="bc-status" class="text-muted small"></span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Recent Broadcasts ═══ -->
+<div class="card border-0 shadow-sm">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="mb-0">📋 Recent Broadcasts</h6>
+      <button class="btn btn-sm btn-outline-danger" onclick="confirmClearHistory()">
+        <i class="fa-solid fa-trash-can me-1"></i>Clear
+      </button>
+    </div>
+    <div id="bc-list" class="text-muted small">Loading...</div>
+  </div>
+</div>
+
+<!-- ═══ Custom Confirm Modal ═══ -->
+<div class="modal fade" id="confirmModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:360px;">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-body text-center py-4 px-4">
+        <div id="confirmModal-icon" style="font-size:2.5rem;margin-bottom:10px;">⚠️</div>
+        <h5 id="confirmModal-title" class="fw-bold mb-2"></h5>
+        <p id="confirmModal-body" class="text-muted small mb-4"></p>
+        <div class="d-flex gap-2 justify-content-center">
+          <button class="btn btn-secondary" data-bs-dismiss="modal" id="confirmModal-cancel">Cancel</button>
+          <button class="btn btn-danger" id="confirmModal-ok">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let _bcPhotos = [];   // [{type:'upload'|'url', value:'file_id or url', thumb:''}]
+let _bcTarget = 'users';
+let _bcRefreshInterval = null;
+
+// ─── Target Selector ────────────────────────────────────────────
+const _targetHints = {
+  users:   '👥 Broadcast will go to all registered users.',
+  channel: '📢 Broadcast will be posted to the History Channel only.',
+  both:    '🌐 Broadcast will go to all users AND be posted to the History Channel.',
+};
+function setBcTarget(t) {
+  _bcTarget = t;
+  document.getElementById('bc-send-to').value = t;
+  ['users','channel','both'].forEach(k => {
+    const b = document.getElementById('bc-target-' + k);
+    b.className = 'btn btn-sm ' + (k === t ? 'btn-primary' : 'btn-outline-primary');
+  });
+  document.getElementById('bc-target-hint').textContent = _targetHints[t] || '';
+}
+
+// ─── Photos ────────────────────────────────────────────────────
+function _renderPhotoList() {
+  const el = document.getElementById('bc-photos-list');
+  if (!_bcPhotos.length) { el.innerHTML = ''; return; }
+  el.innerHTML = _bcPhotos.map((p, i) => {
+    const thumb = p.thumb || '';
+    const label = p.type === 'upload' ? '📸 Uploaded' : '🔗 URL';
+    const short = p.value.length > 30 ? p.value.slice(0,28) + '…' : p.value;
+    return `<div class="d-flex align-items-center gap-2 px-2 py-1 rounded"
+                  style="background:#f0f4ff;border:1px solid #c5d0ff;font-size:0.78rem;">
+      ${thumb ? `<img src="${escHtml(thumb)}" style="width:32px;height:32px;object-fit:cover;border-radius:4px;" alt="">` :
+                `<span style="width:32px;height:32px;background:#e8edff;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;">${label.split(' ')[0]}</span>`}
+      <span class="text-muted">${escHtml(short)}</span>
+      <button type="button" class="btn-close btn-close ms-1" style="font-size:0.6rem;"
+              onclick="_bcPhotos.splice(${i},1);_renderPhotoList()"></button>
+    </div>`;
+  }).join('');
+}
+
+async function bcUploadImage(input) {
+  const file = input.files[0];
+  if (!file) return;
+  input.value = '';
+  const statusEl = document.getElementById('bc-status');
+  statusEl.textContent = '📤 Uploading image…';
+  statusEl.style.color = '#6c757d';
+
+  const fd = new FormData();
+  fd.append('photo', file);
+  try {
+    const res = await window.apiFetch('/admin/api/broadcasts/upload-image', {method:'POST', body: fd});
+    const j = await res.json();
+    if (j.ok && j.file_id) {
+      _bcPhotos.push({type:'upload', value: j.file_id, thumb: URL.createObjectURL(file)});
+      _renderPhotoList();
+      statusEl.textContent = '✅ Image uploaded';
+      statusEl.style.color = '#198754';
+      setTimeout(() => { statusEl.textContent = ''; }, 3000);
+    } else {
+      statusEl.textContent = '⚠️ ' + (j.error || 'Upload failed');
+      statusEl.style.color = '#dc3545';
+    }
+  } catch(e) {
+    statusEl.textContent = '⚠️ Network error: ' + e.message;
+    statusEl.style.color = '#dc3545';
+  }
+}
+
+function bcAddPhotoUrl() {
+  const val = prompt('Telegram file_id or https:// image URL:');
+  if (!val || !val.trim()) return;
+  _bcPhotos.push({type:'url', value: val.trim(), thumb: val.startsWith('http') ? val.trim() : ''});
+  _renderPhotoList();
+}
+
+// ─── Buttons ────────────────────────────────────────────────────
+function addButtonRow(label, url) {
+  const wrap = document.getElementById('bc-buttons');
+  const row = document.createElement('div');
+  row.className = 'input-group mb-2 bc-btn-row';
+  row.innerHTML = `
+    <input type="text" class="form-control bc-label" placeholder="Button text" value="${escHtml(label||'')}">
+    <input type="text" class="form-control bc-url" placeholder="https://example.com" value="${escHtml(url||'')}">
+    <button type="button" class="btn btn-outline-danger" onclick="this.parentElement.remove()">
+      <i class="fa-solid fa-xmark"></i>
+    </button>`;
+  wrap.appendChild(row);
+}
+
+function collectButtons() {
+  return [...document.querySelectorAll('.bc-btn-row')].map(r => ({
+    label: r.querySelector('.bc-label').value.trim(),
+    url:   r.querySelector('.bc-url').value.trim(),
+  })).filter(b => b.url);
+}
+
+// ─── Send ────────────────────────────────────────────────────────
+async function sendBroadcast() {
+  const text   = document.getElementById('bc-text').value.trim();
+  const status = document.getElementById('bc-status');
+  if (!text) {
+    status.style.color = '#dc3545';
+    status.textContent = '⚠️ Message text is required.';
+    return;
+  }
+
+  const btn = document.getElementById('bc-send');
+  btn.disabled = true;
+  status.style.color = ''; status.textContent = 'Queuing…';
+
+  // First photo = main; rest = extra (album) — for now we pass only first to API
+  // (multi-photo album can be added later; Telegram sendMediaGroup needs separate logic)
+  const photo = _bcPhotos.length ? _bcPhotos[0].value : '';
+
+  try {
+    const res = await window.apiFetch('/admin/api/broadcasts', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        text,
+        photo,
+        buttons: collectButtons(),
+        send_to: _bcTarget,
+      }),
+    });
+    const json = await res.json();
+    if (json.ok) {
+      status.style.color = '#198754';
+      status.textContent = `✅ ${json.message || 'Broadcast started.'} (${json.targets} recipient(s))`;
+      document.getElementById('bc-text').value = '';
+      _bcPhotos = []; _renderPhotoList();
+      document.getElementById('bc-buttons').innerHTML = '';
+      addButtonRow();
+      loadBroadcasts();
+    } else {
+      status.style.color = '#dc3545';
+      status.textContent = '⚠️ ' + (json.error || 'Failed');
+    }
+  } catch (e) {
+    status.style.color = '#dc3545';
+    status.textContent = '⚠️ ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ─── Load / render broadcasts ────────────────────────────────────
+async function loadBroadcasts() {
+  const box = document.getElementById('bc-list');
+  try {
+    const res  = await window.apiFetch('/admin/api/broadcasts');
+    const json = await res.json();
+    if (!json.ok || !json.data.length) {
+      box.innerHTML = '<span class="text-muted">No broadcasts yet.</span>';
+      stopAutoRefresh();
+      return;
+    }
+
+    const badge = s => {
+      const map = {queued:'secondary', running:'primary', done:'success', failed:'danger'};
+      return `<span class="badge bg-${map[s]||'secondary'}">${escHtml(s)}</span>`;
+    };
+
+    // Progress bar helper
+    const progress = r => {
+      if (r.status === 'done' || r.status === 'failed') return '';
+      if (!r.targets) return '';
+      const pct = Math.round((r.done / r.targets) * 100);
+      return `<div class="progress mt-1" style="height:5px;">
+        <div class="progress-bar bg-primary" style="width:${pct}%"></div>
+      </div>
+      <div class="text-muted" style="font-size:0.7rem;">${pct}% — ${r.done}/${r.targets}</div>`;
+    };
+
+    const targetIcon = t => t === 'channel' ? '📢' : t === 'both' ? '🌐' : '👥';
+
+    box.innerHTML = `
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0" style="font-size:0.82rem;">
+          <thead style="background:#f0f2ff;">
+            <tr>
+              <th>Message</th>
+              <th>Media</th>
+              <th>Target</th>
+              <th>Sent</th>
+              <th>Status</th>
+              <th>When</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${json.data.map(r => `
+              <tr>
+                <td style="max-width:260px;">
+                  <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;"
+                       title="${escHtml(r.text)}">${escHtml(r.text)}</div>
+                  ${progress(r)}
+                </td>
+                <td>${r.photo ? '<span title="Has image">🖼️</span>' : ''}${r.buttons ? ' <span title="Has buttons">🔘×'+r.buttons+'</span>' : ''}</td>
+                <td>${targetIcon(r.send_to || 'users')}</td>
+                <td><b>${r.done}</b>/${r.targets}</td>
+                <td>${badge(r.status)}</td>
+                <td class="text-muted">${escHtml(r.time)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+
+    // Auto-refresh while any broadcast is running
+    const hasRunning = json.data.some(r => r.status === 'running' || r.status === 'queued');
+    if (hasRunning) startAutoRefresh();
+    else stopAutoRefresh();
+
+  } catch (e) { box.innerHTML = 'Failed to load.'; }
+}
+
+function startAutoRefresh() {
+  if (_bcRefreshInterval) return;
+  _bcRefreshInterval = setInterval(loadBroadcasts, 3000);
+}
+function stopAutoRefresh() {
+  if (_bcRefreshInterval) { clearInterval(_bcRefreshInterval); _bcRefreshInterval = null; }
+}
+
+// ─── Custom confirm modal ────────────────────────────────────────
+let _confirmModal = null;
+function showConfirm({icon='⚠️', title='Confirm', body='', okLabel='Confirm', okClass='btn-danger', onOk}) {
+  if (!_confirmModal) _confirmModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('confirmModal'));
+  document.getElementById('confirmModal-icon').textContent  = icon;
+  document.getElementById('confirmModal-title').textContent = title;
+  document.getElementById('confirmModal-body').innerHTML    = body;
+  document.getElementById('confirmModal-ok').textContent   = okLabel;
+  document.getElementById('confirmModal-ok').className     = 'btn ' + okClass;
+  const btn = document.getElementById('confirmModal-ok');
+  const newBtn = btn.cloneNode(true);
+  btn.parentNode.replaceChild(newBtn, btn);
+  newBtn.addEventListener('click', () => { _confirmModal.hide(); onOk && onOk(); });
+  _confirmModal.show();
+}
+
+function confirmClearHistory() {
+  showConfirm({
+    icon: '🗑️',
+    title: 'Clear Broadcast History?',
+    body: '📤 Messages still <b>queued/running</b> are kept.<br><span class="text-danger">This cannot be undone.</span>',
+    okLabel: 'Clear History',
+    okClass: 'btn-danger',
+    onOk: doClearHistory,
+  });
+}
+
+async function doClearHistory() {
+  const res  = await window.apiFetch('/admin/api/broadcasts/clear', {method: 'POST'});
+  const json = await res.json();
+  const status = document.getElementById('bc-status');
+  if (json.ok) {
+    status.style.color = '#198754';
+    status.textContent = `✅ ${json.cleared} broadcast(s) cleared.`;
+    setTimeout(() => { status.textContent = ''; }, 4000);
+  } else {
+    status.style.color = '#dc3545';
+    status.textContent = '⚠️ ' + (json.error || 'Failed');
+  }
+  loadBroadcasts();
+}
+
+window.onReady(() => {
+  addButtonRow();
+  loadBroadcasts();
+  setBcTarget('users');
+});
+</script>
+{% endblock %}

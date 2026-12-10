@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Plugins — Auto Store Admin{% endblock %}
+{% block page_title %}Plugins{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <h5 class="mb-0">Installed Plugins</h5>
+  <p class="text-muted small">Extend your store with powerful integrations.</p>
+</div>
+
+<div class="row g-3" id="plugins-grid">
+  <div class="col-12 text-muted text-center py-4">Loading...</div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function loadPlugins() {
+  const grid = document.getElementById('plugins-grid');
+  try {
+    const res = await window.apiFetch('/admin/api/plugins');
+    if (!res.ok) {
+      if (grid) grid.innerHTML = '<div class="col-12 text-danger text-center py-4">HTTP ' + res.status + ' loading plugins.</div>';
+      return;
+    }
+    const json = await res.json();
+    if (!json.ok) {
+      if (grid) grid.innerHTML = '<div class="col-12 text-danger text-center py-4">' + escHtml(json.error || 'Failed to load plugins') + '</div>';
+      return;
+    }
+    renderPlugins(json.data || []);
+  } catch (e) {
+    if (grid) grid.innerHTML = '<div class="col-12 text-danger text-center py-4">Network error loading plugins.</div>';
+  }
+}
+
+function renderPlugins(list) {
+  const grid = document.getElementById('plugins-grid');
+  if (!list.length) { grid.innerHTML = '<div class="col-12 text-muted text-center py-4">No plugins available.</div>'; return; }
+  grid.innerHTML = list.map(p => `
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid ${escHtml(p.color||'#793ef1')} !important; border-left-width:4px !important;">
+        <div class="card-body">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <div style="width:48px;height:48px;background:${escHtml(p.color||'#793ef1')}22;border-radius:10px;display:flex;align-items:center;justify-content:center;">
+              <i class="fa-solid ${escHtml(p.icon||'fa-puzzle-piece')}" style="color:${escHtml(p.color||'#793ef1')};font-size:1.4rem;"></i>
+            </div>
+            <div>
+              <div class="fw-semibold">${escHtml(p.name)}</div>
+              ${p.enabled
+                ? '<span class="badge bg-success" style="font-size:0.72rem;">Enabled</span>'
+                : '<span class="badge bg-secondary" style="font-size:0.72rem;">Disabled</span>'}
+            </div>
+          </div>
+          <p class="text-muted small mb-3">${escHtml(p.description)}</p>
+          <a href="${escHtml(window.panelUrl ? window.panelUrl(p.url || ('/admin/plugins/' + p.id)) : (p.url || ('/admin/plugins/' + p.id)))}" class="btn btn-sm" style="background:${escHtml(p.color||'#793ef1')};color:#fff;">
+            <i class="fa-solid fa-gear me-1"></i>Configure
+          </a>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+
+window.onReady(loadPlugins);
+</script>
+{% endblock %}
