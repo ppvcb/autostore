@@ -138,6 +138,7 @@
     <div class="d-flex gap-1 flex-wrap" id="wt-cats">
       <button type="button" class="wt-cat-tab active" onclick="setCat('system', this)">System &amp; GPU</button>
       <button type="button" class="wt-cat-tab" onclick="setCat('langs', this)">Languages &amp; Runtimes</button>
+      <button type="button" class="wt-cat-tab" onclick="setCat('runtest', this)">Run / Verify Code</button>
       <button type="button" class="wt-cat-tab" onclick="setCat('vps', this)">VPS Setup &amp; Services</button>
       <button type="button" class="wt-cat-tab" onclick="setCat('resources', this)">Disk &amp; RAM</button>
       <button type="button" class="wt-cat-tab" onclick="setCat('processes', this)">Processes &amp; Logs</button>
@@ -146,6 +147,7 @@
     <span class="text-muted" id="wt-mode-hint" style="font-size:0.71rem;"><i class="fa-solid fa-shield-halved me-1"></i>Select a connected VPS Hosting target for full A-to-Z root access &amp; runtime installs</span>
   </div>
   <div class="d-flex flex-wrap gap-2" id="wt-quick-list"></div>
+  <div id="wt-vps-runtimes-bar" class="d-flex flex-wrap align-items-center gap-1 mt-2 pt-2 border-top" style="display:none !important;font-size:0.71rem;"></div>
 </div>
 
 <!-- Windows Terminal / PowerShell Style Window (Direct Prompt Input, NO Run Button) -->
@@ -184,15 +186,30 @@ const QUICK_CATS = {
     ['ls -la', 'List Files'],
   ],
   langs: [
-    ['python3 --version; node -v; php -v; go version; docker --version; nginx -v', 'Detect All Runtimes'],
-    ['apt-get update && apt-get install -y python3 python3-pip python3-venv', 'Install Python + pip'],
-    ['curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && apt-get install -y nodejs', 'Install Node.js 20 LTS'],
-    ['npm install -g pm2', 'Install PM2 Manager'],
-    ['apt-get update && apt-get install -y php php-cli php-curl php-mbstring composer', 'Install PHP + Composer'],
-    ['apt-get update && apt-get install -y golang-go', 'Install Go'],
-    ['curl -fsSL https://get.docker.com | sh', 'Install Docker'],
-    ['apt-get update && apt-get install -y ruby-full default-jdk cargo', 'Install Ruby / Java / Rust'],
-    ['apt-get update && apt-get install -y nginx certbot python3-certbot-nginx git curl ufw', 'Install Nginx + Certbot + Git'],
+    ['for b in python3 pip3 node npm pm2 bun deno java javac php composer go rustc cargo ruby gcc g++ docker nginx git; do command -v "$b" >/dev/null 2>&1 && echo "$b: $("$b" --version 2>&1 | head -n1)"; done', 'Detect All Languages'],
+    ['__INSTALL__:all_viral', 'Install ALL Viral Stack'],
+    ['__INSTALL__:nodejs', 'Install Node.js 20 + PM2'],
+    ['__INSTALL__:python', 'Install Python 3 + pip'],
+    ['__INSTALL__:java', 'Install Java JDK + Maven'],
+    ['__INSTALL__:php', 'Install PHP + Composer'],
+    ['__INSTALL__:go', 'Install Go'],
+    ['__INSTALL__:rust', 'Install Rust + Cargo'],
+    ['__INSTALL__:cpp', 'Install C / C++ (GCC/G++)'],
+    ['__INSTALL__:bun_deno', 'Install Bun + Deno'],
+    ['__INSTALL__:ruby', 'Install Ruby + Bundler'],
+    ['__INSTALL__:docker', 'Install Docker'],
+    ['__INSTALL__:nginx', 'Install Nginx + Certbot + Git'],
+  ],
+  runtest: [
+    ['node -e "console.log(\'Node.js OK:\', process.version)"', 'Test Node.js'],
+    ['python3 -c "import sys; print(\'Python OK:\', sys.version.split()[0])"', 'Test Python'],
+    ['java -version && javac -version', 'Test Java JDK'],
+    ['php -r "echo \'PHP OK: \' . PHP_VERSION . PHP_EOL;"', 'Test PHP'],
+    ['go version', 'Test Go'],
+    ['gcc --version | head -n1 && g++ --version | head -n1', 'Test C / C++'],
+    ['rustc --version && cargo --version', 'Test Rust'],
+    ['ruby -e "puts \'Ruby OK: \' + RUBY_VERSION"', 'Test Ruby'],
+    ['bun --version || deno --version', 'Test Bun / Deno'],
   ],
   vps: [
     ['apt-get update && apt-get upgrade -y', 'Update & Upgrade OS'],
@@ -225,6 +242,7 @@ let CMD_HISTORY = [];
 let HIST_IDX = -1;
 let CURRENT_CWD = '';
 let BUSY = false;
+let NODES_CACHE = [];
 let INITIAL_NODE_PARAM = (new URLSearchParams(window.location.search).get('node') || '').trim();
 let INITIAL_NODE_APPLIED = false;
 
@@ -240,7 +258,13 @@ function setCat(cat, btn){
 function renderQuickCmds(){
   const list = QUICK_CATS[ACTIVE_CAT] || [];
   document.getElementById('wt-quick-list').innerHTML = list.map(function(pair){
-    return '<button type="button" class="wt-qcmd" onclick="runCommand(\'' + escJs(pair[0]) + '\')" title="' + esc(pair[0]) + '">'
+    const isAll = pair[0] === '__INSTALL__:all_viral';
+    const isInst = pair[0].startsWith('__INSTALL__:');
+    const style = isAll ? ' style="background:#673de6;color:#fff;border-color:#673de6;"' : (isInst ? ' style="border-color:#c4b5fd;background:#f5f3ff;color:#5b21b6;"' : '');
+    const action = isInst
+      ? ('installRuntimeFromTerm(\'' + escJs(pair[0].slice(12)) + '\', \'' + escJs(pair[1]) + '\')')
+      : ('runCommand(\'' + escJs(pair[0]) + '\')');
+    return '<button type="button" class="wt-qcmd"' + style + ' onclick="' + action + '" title="' + esc(pair[0]) + '">'
       + esc(pair[1]) + '</button>';
   }).join('');
 }
@@ -289,6 +313,27 @@ function toggleFullscreen(){
   focusPrompt();
 }
 
+function renderSelectedNodeRuntimes(){
+  const bar = document.getElementById('wt-vps-runtimes-bar');
+  const sel = document.getElementById('wt-target-sel');
+  if(!bar || !sel) return;
+  const val = sel.value || '';
+  if(!val.startsWith('node:')){
+    bar.style.setProperty('display', 'none', 'important');
+    bar.innerHTML = '';
+    return;
+  }
+  const nid = val.slice(5);
+  const nd = NODES_CACHE.find(x => x.id === nid);
+  const rts = (nd && (nd.runtimes || (nd.metrics && nd.metrics.runtimes))) || {};
+  const keys = Object.keys(rts).filter(k => !!rts[k]);
+  bar.style.removeProperty('display');
+  bar.innerHTML = '<span class="text-muted fw-semibold me-1">Active Runtimes:</span>'
+    + (keys.length
+      ? keys.map(k => '<span class="badge bg-light text-dark border" title="' + esc(rts[k]) + '">' + esc(k) + '</span>').join(' ')
+      : '<span class="text-muted">Not scanned yet — open Languages &amp; Runtimes tab to detect or install all stacks.</span>');
+}
+
 function updateModeUi(){
   const sel = document.getElementById('wt-target-sel');
   const val = sel ? (sel.value || '') : '';
@@ -299,11 +344,12 @@ function updateModeUi(){
   document.getElementById('wt-tab-title').textContent = 'Administrator: ' + label;
   if(val.startsWith('node:')){
     if(badge){ badge.className = 'badge bg-success'; badge.textContent = 'VPS Hosting · Full A-to-Z Root Access'; }
-    if(hint){ hint.innerHTML = '<i class="fa-solid fa-rocket me-1 text-success"></i>Full remote VPS control active — update OS, install Python/Node/PHP/Go/Docker/Nginx, run bots &amp; services.'; }
+    if(hint){ hint.innerHTML = '<i class="fa-solid fa-rocket me-1 text-success"></i>Full remote VPS control active — install &amp; run Node.js, Python, Java, PHP, Go, Rust, C/C++, Bun, Deno &amp; Docker.'; }
   } else {
     if(badge){ badge.className = 'badge bg-info'; badge.textContent = 'Local · Read-Only Sandbox'; }
-    if(hint){ hint.innerHTML = '<i class="fa-solid fa-shield-halved me-1"></i>Local server read-only mode. Select a connected VPS Hosting target for full A-to-Z root access.'; }
+    if(hint){ hint.innerHTML = '<i class="fa-solid fa-shield-halved me-1"></i>Local server read-only mode. Select a connected VPS Hosting target for full A-to-Z root access &amp; multi-language installs.'; }
   }
+  renderSelectedNodeRuntimes();
 }
 
 function onTargetChange(){
@@ -404,6 +450,42 @@ async function runCommand(cmd){
   }
 }
 
+async function installRuntimeFromTerm(runtimeId, label){
+  if(BUSY) return;
+  const selVal = document.getElementById('wt-target-sel').value || '';
+  if(!selVal.startsWith('node:')){
+    appendLog('[INFO] Select a connected VPS Host in the dropdown at top-right first (or open VPS Hosting -> Cubes icon) to install ' + (label || runtimeId) + '.', 'wt-err');
+    focusPrompt();
+    return;
+  }
+  const nodeId = selVal.slice(5);
+  appendPromptEcho('/', 'install-runtime ' + runtimeId);
+  const waitEl = appendLog('Installing ' + (label || runtimeId) + ' on VPS Hosting (supports Ubuntu/Debian/Alma/Rocky/Alpine)…', 'wt-mut');
+  BUSY = true;
+  try{
+    const r = await window.apiFetch('/admin/api/nodes/' + encodeURIComponent(nodeId) + '/install-runtime', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({runtime: runtimeId}),
+    });
+    const j = await r.json();
+    if(waitEl && waitEl.parentNode) waitEl.parentNode.removeChild(waitEl);
+    if(j.output) appendLog(j.output.replace(/\n+$/, ''));
+    if(!r.ok || !j.ok){
+      appendLog('[INSTALL ERROR] ' + (j.error || 'Failed'), 'wt-err');
+    } else {
+      appendLog('✓ ' + (j.message || 'Installed & synced runtimes.'), 'wt-ok');
+      await loadHeaderContext();
+    }
+  }catch(e){
+    if(waitEl && waitEl.parentNode) waitEl.parentNode.removeChild(waitEl);
+    appendLog('[NETWORK ERROR] ' + e, 'wt-err');
+  }finally{
+    BUSY = false;
+    focusPrompt();
+  }
+}
+
 async function termRestart(mode){
   if(mode === 'panel' && !confirm('Reload server panel now?')) return;
   appendLog('Sending ' + mode + ' restart signal...', 'wt-mut');
@@ -421,6 +503,7 @@ async function termRestart(mode){
 }
 
 function populateTargets(nodes, tenants){
+  NODES_CACHE = nodes || [];
   const sel = document.getElementById('wt-target-sel');
   if(!sel) return;
   const prev = sel.value || '';

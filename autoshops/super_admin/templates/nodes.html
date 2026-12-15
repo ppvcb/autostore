@@ -315,6 +315,40 @@
     </div>
   </div>
 </div>
+
+<!-- ═══ 1-Click Multi-Language & Stack Installer Modal ═══ -->
+<div class="modal fade" id="nodeRuntimesModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#14112e;color:#fff;">
+        <div>
+          <h5 class="modal-title mb-0"><i class="fa-solid fa-cubes me-2 text-info"></i><span id="rtm-title">Languages &amp; Runtimes</span></h5>
+          <small id="rtm-sub" class="opacity-75">Install Node.js, Python, Java, PHP, Go, Rust, C/C++, Bun, Deno &amp; Docker on this VPS</small>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="rtm-alert" class="alert py-2 mb-2" style="display:none;font-size:0.8rem;"></div>
+        <div class="mb-3">
+          <div class="fw-semibold mb-1" style="font-size:0.78rem;">Detected on VPS</div>
+          <div id="rtm-detected" class="d-flex flex-wrap gap-1"></div>
+        </div>
+        <div class="fw-semibold mb-2" style="font-size:0.78rem;">1-Click Install Runtime / Language Stack (Ubuntu, Debian, AlmaLinux, Rocky, Alpine)</div>
+        <div id="rtm-catalog" class="row g-2 mb-3"></div>
+        <div id="rtm-log-wrap" style="display:none;">
+          <div class="fw-semibold mb-1" style="font-size:0.76rem;">Installer Output</div>
+          <pre id="rtm-log" class="bg-dark text-light p-3 rounded-3 mono-code mb-0" style="font-size:0.73rem;max-height:220px;overflow:auto;"></pre>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <a id="rtm-shell-link" href="/super/terminal" class="btn btn-dark btn-sm">
+          <i class="fa-solid fa-terminal me-1"></i>Open Full Root Shell
+        </a>
+        <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal" style="background:#673de6;border:none;">Done</button>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -581,8 +615,10 @@ function renderNodes(){
       + '<td>' + statusBadge(n) + '</td>'
       + '<td class="text-muted tabular" style="font-size:0.75rem;">' + fmtDate(n.last_seen) + '</td>'
       + '<td class="text-nowrap">'
-      + '<a href="/super/terminal?node=' + encodeURIComponent(n.id) + '" class="btn btn-sm btn-dark me-1" title="Open Full Root Terminal &amp; Install Languages">'
+      + '<a href="/super/terminal?node=' + encodeURIComponent(n.id) + '" class="btn btn-sm btn-dark me-1" title="Open Full Root Terminal &amp; Run Any Language">'
       + '<i class="fa-solid fa-terminal me-1"></i>Shell</a>'
+      + '<button class="btn btn-sm btn-outline-info me-1" onclick="openRuntimesModal(\'' + escJs(n.id) + '\')" title="Install Node.js, Python, Java, Go, PHP, Rust, C++, Docker">'
+      + '<i class="fa-solid fa-cubes"></i></button>'
       + '<button class="btn btn-sm btn-outline-primary me-1" onclick="testNode(\'' + escJs(n.id) + '\', this)" title="Test Connection &amp; Sync Runtimes">'
       + '<i class="fa-solid fa-plug-circle-check"></i></button>'
       + (canAutoDeploy
@@ -758,7 +794,97 @@ async function deleteNode(id){
   }catch(e){ showAlert('Network error: ' + e); }
 }
 
+let RUNTIME_CATALOG = [];
+let RTM_NODE_ID = null;
+
+async function ensureRuntimeCatalog(){
+  if(RUNTIME_CATALOG.length) return;
+  try{
+    const r = await window.apiFetch('/admin/api/runtimes/catalog');
+    const j = await r.json();
+    if(j.ok) RUNTIME_CATALOG = j.data || [];
+  }catch(_e){}
+}
+
+function renderRuntimesModalState(n){
+  const rts = (n && (n.runtimes || (n.metrics && n.metrics.runtimes))) || {};
+  const entries = Object.entries(rts).filter(([, v]) => !!v);
+  const det = document.getElementById('rtm-detected');
+  if(det){
+    det.innerHTML = entries.length
+      ? entries.map(([k, v]) => '<span class="rt-chip" title="' + esc(v) + '">' + esc(k) + ': ' + esc(String(v).slice(0, 26)) + '</span>').join('')
+      : '<span class="text-muted small">No runtimes scanned yet — click Test or install a stack below.</span>';
+  }
+  const cat = document.getElementById('rtm-catalog');
+  if(cat){
+    cat.innerHTML = RUNTIME_CATALOG.map(item => (
+      '<div class="col-md-6">'
+      + '<div class="p-2 rounded-3 border h-100 d-flex flex-column justify-content-between" style="background:' + (item.id === 'all_viral' ? '#f5f3ff' : '#f8fafc') + ';border-color:' + (item.id === 'all_viral' ? '#c4b5fd' : '#e2e8f0') + ' !important;">'
+      + '  <div class="mb-2">'
+      + '    <div class="fw-bold" style="font-size:0.81rem;"><i class="' + esc(item.icon || 'fa-solid fa-cube') + ' me-1" style="color:#673de6;"></i>' + esc(item.label) + '</div>'
+      + '    <div class="text-muted" style="font-size:0.71rem;">' + esc(item.desc) + '</div>'
+      + '  </div>'
+      + '  <button type="button" class="btn btn-sm ' + (item.id === 'all_viral' ? 'btn-primary' : 'btn-outline-primary') + ' w-100 py-1 rtm-inst-btn"'
+      + (item.id === 'all_viral' ? ' style="background:#673de6;border:none;"' : '')
+      + ' onclick="installNodeRuntime(\'' + escJs(item.id) + '\', this)">'
+      + '    <i class="fa-solid fa-download me-1"></i>Install Now'
+      + '  </button>'
+      + '</div></div>'
+    )).join('');
+  }
+}
+
+async function openRuntimesModal(id){
+  RTM_NODE_ID = id;
+  showModalAlert('rtm-alert', '');
+  document.getElementById('rtm-log-wrap').style.display = 'none';
+  document.getElementById('rtm-log').textContent = '';
+  const n = NODES.find(x => x.id === id) || {};
+  document.getElementById('rtm-title').textContent = 'Languages & Runtimes — ' + (n.name || n.host || 'VPS');
+  document.getElementById('rtm-shell-link').href = '/super/terminal?node=' + encodeURIComponent(id);
+  await ensureRuntimeCatalog();
+  renderRuntimesModalState(n);
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('nodeRuntimesModal')).show();
+}
+
+async function installNodeRuntime(runtimeId, btn){
+  if(!RTM_NODE_ID) return;
+  showModalAlert('rtm-alert', 'Installing ' + runtimeId + ' on VPS… this can take 20–120 seconds, please wait.', 'info');
+  document.querySelectorAll('.rtm-inst-btn').forEach(b => b.disabled = true);
+  if(btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Installing…';
+  try{
+    const r = await window.apiFetch('/admin/api/nodes/' + encodeURIComponent(RTM_NODE_ID) + '/install-runtime', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({runtime: runtimeId}),
+    });
+    const j = await r.json();
+    const logWrap = document.getElementById('rtm-log-wrap');
+    const logPre = document.getElementById('rtm-log');
+    if(j.output){
+      logWrap.style.display = '';
+      logPre.textContent = j.output;
+      logPre.scrollTop = logPre.scrollHeight;
+    }
+    if(!r.ok || !j.ok){
+      showModalAlert('rtm-alert', j.error || 'Install failed', 'danger');
+    } else {
+      showModalAlert('rtm-alert', j.message || 'Installed successfully!', 'success');
+      await loadNodes();
+      const updated = NODES.find(x => x.id === RTM_NODE_ID);
+      if(updated) renderRuntimesModalState(updated);
+    }
+  }catch(e){
+    showModalAlert('rtm-alert', 'Network error: ' + e, 'danger');
+  }finally{
+    document.querySelectorAll('.rtm-inst-btn').forEach(b => b.disabled = false);
+    const updated = NODES.find(x => x.id === RTM_NODE_ID);
+    if(updated) renderRuntimesModalState(updated);
+  }
+}
+
 window.onReady(function(){
+  ensureRuntimeCatalog();
   loadSshKeys();
   loadNodes();
 });

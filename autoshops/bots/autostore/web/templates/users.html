@@ -229,11 +229,21 @@ function renderUsers(list) {
       <td>${u.username ? '@' + escHtml(u.username) : '—'}</td>
       <td>${balDisplay}</td>
       <td>${u.total_orders || 0}</td>
-      <td>${u.blocked
-        ? '<span class="badge bg-danger">Blocked</span>'
-        : '<span class="badge bg-success">Active</span>'}</td>
+      <td>
+        ${u.blocked
+          ? '<span class="badge bg-danger me-1">Blocked</span>'
+          : '<span class="badge bg-success me-1">Active</span>'}
+        ${u.is_premium
+          ? '<span class="badge bg-warning text-dark">👑 Premium</span>'
+          : '<span class="badge bg-secondary">Basic</span>'}
+      </td>
       <td class="small text-muted">${escHtml(u.joined || '')}</td>
       <td>
+        <button class="btn btn-sm ${u.is_premium ? 'btn-warning text-dark' : 'btn-outline-warning'} me-1"
+                onclick="toggleUserTier(${u.id}, ${u.is_premium ? 'false' : 'true'})"
+                title="${u.is_premium ? 'Switch to Basic Tier' : 'Upgrade to Premium Tier'}">
+          <i class="fa-solid fa-crown"></i>
+        </button>
         <button class="btn btn-sm btn-outline-primary me-1"
                 onclick="openBalModal(${u.id}, '${escJs(u.name||'')}', ${u.balance})"
                 title="Adjust Balance">
@@ -489,6 +499,24 @@ async function unblockUserDeposits(uid) {
     alert(json.ok ? (json.message || 'Done') : ('Error: ' + (json.error || 'Unknown')));
     loadUsers(currentPage, currentSearch, currentSort);
     if (udUid === uid && udModal) openUserDeposits(uid);
+  } catch (e) {
+    alert('Network error: ' + e);
+  }
+}
+
+async function toggleUserTier(uid, makePremium) {
+  try {
+    const res = await window.apiFetch(`/admin/api/users/${uid}/tier`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({premium: !!makePremium}),
+    });
+    const json = await res.json();
+    if (json.ok) {
+      loadUsers(currentPage, currentSearch, currentSort);
+    } else {
+      alert('Error: ' + (json.error || 'Could not update tier'));
+    }
   } catch (e) {
     alert('Network error: ' + e);
   }

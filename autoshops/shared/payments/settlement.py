@@ -165,23 +165,26 @@ async def settle(deposit: dict, amount: float, trxid: str,
     new_balance = await db.add_balance(user_id, usd_amount)
     await db.save()
 
-    # ---- 3. the referral commission ------------------------------
+    # ---- 3. the referral commission (5% for 30 days) ---------------
     payer_rec = db.get_user(user_id) or {}
     ref_by = payer_rec.get("ref_by")
-    if ref_by and int(ref_by) != user_id:
+    if (ref_by and int(ref_by) != user_id
+            and db.setting("referral_enabled") is not False
+            and db.referral_commission_eligible(payer_rec)):
         rate = float(db.setting("referral_commission") or 0)
         if rate > 0:
             referrer = db.get_user(int(ref_by))
             if referrer:
                 commission = round(usd_amount * rate / 100.0, 2)
-                referrer["ref_earnings"] = round(
-                    float(referrer.get("ref_earnings", 0)) + commission, 2)
-                referrer["balance"] = round(
-                    float(referrer.get("balance", 0)) + commission, 2)
-                await db.save()
-                await _notify_user(
-                    config.BOT_TOKEN, int(ref_by),
-                    f"🎁 *Referral commission!*\n💰 +{commission} {db.currency}")
+                if commission > 0:
+                    referrer["ref_earnings"] = round(
+                        float(referrer.get("ref_earnings", 0)) + commission, 2)
+                    referrer["balance"] = round(
+                        float(referrer.get("balance", 0)) + commission, 2)
+                    await db.save()
+                    await _notify_user(
+                        config.BOT_TOKEN, int(ref_by),
+                        f"🎁 *Referral commission!*\n💰 +{commission} {db.currency}")
 
     # ---- 4. tell everybody --------------------------------------
     gained = f"+{usd_amount} {cur}"

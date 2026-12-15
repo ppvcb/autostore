@@ -16,7 +16,9 @@ Proxy ফরম্যাট (এক লাইনে একটি):
 
 from __future__ import annotations
 
+import ipaddress
 import re
+import socket
 import ssl
 import time
 import urllib.error
@@ -28,7 +30,7 @@ import urllib.request
 #  Proxy parsing
 # ---------------------------------------------------------------
 
-_PROXY_SCHEMES = ("http", "https", "socks4", "socks5", "socks5h")
+_PROXY_SCHEMES = ("http", "https", "socks4", "socks4a", "socks5", "socks5h")
 
 
 def _valid_port(text) -> bool:
@@ -39,9 +41,37 @@ def _valid_port(text) -> bool:
     return 1 <= n <= 65535
 
 
+def _strip_host_port(host_part: str, port_part: str) -> tuple[str, str] | None:
+    h = str(host_part or "").strip().strip("[]")
+    p = str(port_part or "").strip()
+    if _is_host(h) and _is_port(p):
+        return h, p
+    return None
+
+
+def _split_hostport_str(text: str) -> tuple[str, str] | None:
+    s = str(text or "").strip()
+    if not s:
+        return None
+    if s.startswith("["):
+        m = re.fullmatch(r"\[([0-9A-Fa-f:]+)\]:(\d{1,5})", s)
+        if m and _is_host(m.group(1)) and _is_port(m.group(2)):
+            return m.group(1), m.group(2)
+        return None
+    if s.count(":") == 1:
+        h, p = s.split(":", 1)
+        return _strip_host_port(h, p)
+    return None
+
+
+def _fmt_host_for_url(host: str) -> str:
+    h = str(host or "").strip().strip("[]")
+    return f"[{h}]" if ":" in h else h
+
+
 def normalize_proxy(line: str) -> str | None:
     """এক লাইন → স্ট্যান্ডার্ড প্রক্সি URL (নাহলে None)।"""
-    s = (line or "").strip().strip('"').strip("'")
+    s = (line or "").strip().strip('"').strip("'").rstrip(",").strip()
     if not s or s.startswith("#"):
         return None
     if s.lower().startswith(("socks", "http")) and "://" in s:
@@ -53,7 +83,7 @@ def normalize_proxy(line: str) -> str | None:
         if scheme not in _PROXY_SCHEMES or not p.hostname:
             return None
         try:
-            port = p.port or (443 if scheme == "https" else 1080)
+            port = p.port or (443 if scheme == "https" else (80 if scheme == "http" else 1080))
         except ValueError:
             return None
         user = urllib.parse.unquote(p.username or "")
@@ -62,28 +92,20 @@ def normalize_proxy(line: str) -> str | None:
         if user:
             auth = (urllib.parse.quote(user, safe="") + ":"
                     + urllib.parse.quote(pw, safe="") + "@")
-        return "%s://%s%s:%d" % (scheme, auth, p.hostname, port)
-    if "@" in s:
-        cred, _, hostpart = s.rpartition("@")
-        parts = cred.split(":", 1)
-        user = parts[0]
-        pw = parts[1] if len(parts) > 1 else ""
-        hp = hostpart.split(":")
-        if len(hp) != 2 or not _valid_port(hp[1]):
-            return None
-        return "http://%s:%s@%s:%s" % (
-            urllib.parse.quote(user, safe=""),
-            urllib.parse.quote(pw, safe=""), hp[0], hp[1])
-    if "://" not in s:
-        parts = s.replace(";", ":").split(":")
-        if len(parts) == 2 and _valid_port(parts[1]):
-            return "http://%s:%s" % (parts[0].strip(), parts[1])
-        if len(parts) == 4 and _valid_port(parts[1]):
-            return "http://%s:%s@%s:%s" % (
-                urllib.parse.quote(parts[2].strip(), safe=""),
-                urllib.parse.quote(parts[3].strip(), safe=""),
-                parts[0].strip(), parts[1])
-    return None
+        return "%s://%s%s:%d" % (scheme, auth, _fmt_host_for_url(p.hostname), port)
+    parsed = parse_proxy(s)
+    if not parsed:
+        return None
+    auth = ""
+    if parsed.get("user"):
+        auth = (urllib.parse.quote(parsed["user"], safe="") + ":"
+                + urllib.parse.quote(parsed.get("pass") or "", safe="") + "@")
+    return "%s://%s%s:%d" % (
+        parsed["scheme"],
+        auth,
+        _fmt_host_for_url(parsed["host"]),
+        int(parsed["port"]),
+    )
 
 
 def parse_proxy_lines(raw: str) -> list:
@@ -103,29 +125,41 @@ def parse_proxy_lines(raw: str) -> list:
 # এটা আগে proxy_checker.py-তে ছিল; ইউজার-সাইডের চেকার মুছে ফেলার পর
 # অ্যাডমিন প্যানেলের প্রক্সি প্রোডাক্ট ডেলিভারি এখান থেকেই পড়ে।
 
-_PARSE_SCHEMES = ("http", "https", "socks5", "socks5h", "socks4")
-_HOST_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9\-\._]*[A-Za-z0-9])?|\[[0-9A-Fa-f:.]+\]")
+_PARSE_SCHEMES = ("http", "https", "socks5", "socks5h", "socks4", "socks4a")
+_HOST_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9\-\._]*[A-Za-z0-9])?")
+
+
+def _is_ip_literal(s: str) -> bool:
+    s_clean = str(s or "").strip().strip("[]")
+    if not s_clean:
+        return False
+    try:
+        ipaddress.ip_address(s_clean)
+        return True
+    except ValueError:
+        return False
+
+
+def _is_real_ip_or_domain(s: str) -> bool:
+    s_clean = str(s or "").strip().strip("[]")
+    if _is_ip_literal(s_clean):
+        return True
+    return "." in s_clean and _HOST_RE.fullmatch(s_clean) is not None
 
 
 def _is_host(s: str) -> bool:
-    """True when s looks like a hostname or IP (not a credential)."""
-    s = s.strip()
-    if not s:
+    """True when s looks like a hostname or IP (IPv4, IPv6, or domain)."""
+    s_clean = str(s or "").strip().strip("[]")
+    if not s_clean:
         return False
-    # IPv4
-    parts = s.split(".")
-    if len(parts) == 4:
-        try:
-            return all(0 <= int(p) <= 255 for p in parts)
-        except ValueError:
-            pass
-    # Hostname: contains a dot or is pure alphanumeric
-    return _HOST_RE.fullmatch(s) is not None
+    if _is_ip_literal(s_clean):
+        return True
+    return _HOST_RE.fullmatch(s_clean) is not None
 
 
 def _is_port(s: str) -> bool:
     try:
-        return 1 <= int(s.strip()) <= 65535
+        return 1 <= int(str(s).strip()) <= 65535
     except (ValueError, TypeError):
         return False
 
@@ -153,119 +187,149 @@ def parse_proxy(proxy_str: str):
     if not raw:
         return None
 
-    # Strip any leading/trailing non-ASCII characters (flag emojis, BOM, etc.)
-    # e.g. "🇧🇩gate.ipfoxy.io:58688:user:pass" → "gate.ipfoxy.io:58688:user:pass"
-    # Keep the raw original for display but parse the cleaned version.
+    # Strip any leading/trailing non-ASCII characters (flag emojis, BOM, quotes, commas)
     cleaned = re.sub(r'^[^\x00-\x7F\[]+', '', raw).strip()
-    if not cleaned:
-        return None
-    # Also strip trailing non-ASCII (rare but possible)
     cleaned = re.sub(r'[^\x00-\x7F\]]+$', '', cleaned).strip()
+    cleaned = cleaned.strip('"').strip("'").rstrip(",").strip()
     if not cleaned:
         return None
 
     scheme = "http"
-    body = cleaned  # parse the cleaned string, not the raw one
+    body = cleaned
 
     # ── 1. Strip explicit scheme prefix ──────────────────────────────
     if "://" in body:
         head, body = body.split("://", 1)
-        head_l = head.lower()
+        head_l = head.lower().strip()
         if head_l in _PARSE_SCHEMES:
             scheme = head_l
-    elif re.match(r"^(socks5h?|socks4|https?):", body, re.I):
-        # shorthand  socks5:host:port  or  socks5:user:pass@host:port
+    elif re.match(r"^(socks5h?|socks4a?|https?):", body, re.I):
         head, body = body.split(":", 1)
-        scheme = head.lower()
+        scheme = head.lower().strip()
         if scheme not in _PARSE_SCHEMES:
             scheme = "http"
 
     body = body.strip().strip("/").strip()
     user = pwd = ""
 
+    # Handle bracketed IPv6 prefix before general splitting if no '@'
+    # e.g. [2001:4860:4860::8888]:8080 or [2001:...]:8080:user:pass
+    if "@" not in body and body.startswith("["):
+        m_v6 = re.fullmatch(r"(\[[0-9A-Fa-f:]+\]:\d{1,5})(?:[:;](.+))?", body)
+        if m_v6:
+            body = m_v6.group(1)
+            extra = m_v6.group(2)
+            if extra:
+                if ":" in extra:
+                    user, pwd = extra.split(":", 1)
+                elif ";" in extra:
+                    user, pwd = extra.split(";", 1)
+                else:
+                    user = extra
+
+    # Support whitespace-delimited formats when no ':' exists (e.g. "1.2.3.4 8080 [user pass]")
+    if "@" not in body and ":" not in body:
+        if ";" in body:
+            body = body.replace(";", ":")
+        else:
+            ws_parts = body.split()
+            if len(ws_parts) == 2 and _is_host(ws_parts[0]) and _is_port(ws_parts[1]):
+                body = f"{ws_parts[0]}:{ws_parts[1]}"
+            elif len(ws_parts) == 4 and _is_host(ws_parts[0]) and _is_port(ws_parts[1]):
+                body = f"{ws_parts[0]}:{ws_parts[1]}"
+                user, pwd = ws_parts[2], ws_parts[3]
+
+    # Normalize semicolon-delimited proxy lines without '@' (e.g. host:port;user;pass)
+    if "@" not in body and ";" in body:
+        body = body.replace(";", ":")
+
     # ── 2. @-separated credentials ───────────────────────────────────
     if "@" in body:
         left, right = body.rsplit("@", 1)
-        # Decide which side is host:port
-        # right side must be  host:port  (exactly one colon for IPv4/hostname)
-        right_parts = right.split(":")
-        left_parts = left.split(":")
+        hp_right = _split_hostport_str(right)
+        hp_left = _split_hostport_str(left)
 
-        if len(right_parts) == 2 and _is_host(right_parts[0]) and _is_port(right_parts[1]):
-            # user:pass@host:port
-            body = right
+        if hp_right is not None:
+            # user:pass@host:port (including [ipv6]:port)
+            body = right.strip()
             if ":" in left:
                 user, pwd = left.split(":", 1)
             else:
                 user = left
-        elif len(left_parts) == 2 and _is_host(left_parts[0]) and _is_port(left_parts[1]):
-            # host:port@user:pass
-            body = left
+        elif hp_left is not None:
+            # host:port@user:pass (including [ipv6]:port)
+            body = left.strip()
             if ":" in right:
                 user, pwd = right.split(":", 1)
             else:
                 user = right
         else:
-            # Fall back: treat as user:pass@host:port
-            body = right
+            # Fall back: treat right as host:port
+            body = right.strip()
             if ":" in left:
                 user, pwd = left.split(":", 1)
             else:
                 user = left
 
     # ── 3. No @-separator — detect format from colon count ───────────
-    elif ":" in body:
+    elif ":" in body and not body.startswith("["):
         parts = body.split(":")
 
         if len(parts) == 2:
-            # host:port  (plain, no auth)
-            pass  # host & port parsed below
+            pass  # host:port parsed below
 
         elif len(parts) == 3:
-            # Ambiguous — could be  host:port:something  or  user:pass:???
-            # If parts[0] is a hostname/IP and parts[1] is a port → host:port:user
             if _is_host(parts[0]) and _is_port(parts[1]):
                 user = parts[2]
                 body = ":".join(parts[:2])
             else:
-                # user:pass:host  — unlikely but handle gracefully
                 user, pwd = parts[0], parts[1]
-                body = parts[2]  # just a bare host — no port, will fail below
+                body = parts[2]
 
         elif len(parts) == 4:
-            # Two main variants:
-            #   host:port:user:pass   →  parts[0]=host, parts[1]=port(int)
-            #   user:pass:host:port   →  parts[3]=port(int), parts[2]=host
             p0_host = _is_host(parts[0])
             p1_port = _is_port(parts[1])
             p2_host = _is_host(parts[2])
             p3_port = _is_port(parts[3])
+            p0_real = _is_real_ip_or_domain(parts[0])
+            p2_real = _is_real_ip_or_domain(parts[2])
 
-            if p0_host and p1_port and not p3_port:
-                # host:port:user:pass
+            if p0_host and p1_port and not (p2_host and p3_port):
                 user, pwd = parts[2], parts[3]
                 body = ":".join(parts[:2])
-            elif p2_host and p3_port and not p1_port:
-                # user:pass:host:port
+            elif p2_host and p3_port and not (p0_host and p1_port):
+                user, pwd = parts[0], parts[1]
+                body = ":".join(parts[2:4])
+            elif p0_real and p1_port and not p2_real:
+                user, pwd = parts[2], parts[3]
+                body = ":".join(parts[:2])
+            elif p2_real and p3_port and not p0_real:
                 user, pwd = parts[0], parts[1]
                 body = ":".join(parts[2:4])
             elif p0_host and p1_port:
-                # host:port:user:pass  (both p1 and p3 look like ports — pick by host check)
                 user, pwd = parts[2], parts[3]
                 body = ":".join(parts[:2])
             elif p2_host and p3_port:
-                # user:pass:host:port
                 user, pwd = parts[0], parts[1]
                 body = ":".join(parts[2:4])
             else:
-                # Last resort: treat first two as host:port
                 body = ":".join(parts[:2])
                 user, pwd = parts[2], parts[3]
 
         elif len(parts) >= 5:
-            # user might contain colons (rare but happens with some providers)
-            # Strategy: last two segments = host:port if last is port
-            if _is_port(parts[-1]) and _is_host(parts[-2]):
+            # Check for unbracketed IPv6? Only when not user:pass:host:port
+            if _is_port(parts[-1]) and _is_real_ip_or_domain(parts[-2]):
+                host_part = ":".join(parts[-2:])
+                cred_part = ":".join(parts[:-2])
+                cred_parts = cred_part.split(":", 1)
+                user = cred_parts[0]
+                pwd = cred_parts[1] if len(cred_parts) > 1 else ""
+                body = host_part
+            elif _is_real_ip_or_domain(parts[0]) and _is_port(parts[1]):
+                user = parts[2]
+                pwd = ":".join(parts[3:])
+                body = ":".join(parts[:2])
+            elif _is_port(parts[-1]) and _is_host(parts[-2]):
                 host_part = ":".join(parts[-2:])
                 cred_part = ":".join(parts[:-2])
                 cred_parts = cred_part.split(":", 1)
@@ -273,7 +337,6 @@ def parse_proxy(proxy_str: str):
                 pwd = cred_parts[1] if len(cred_parts) > 1 else ""
                 body = host_part
             elif _is_host(parts[0]) and _is_port(parts[1]):
-                # host:port:user:pass:extra
                 user = parts[2]
                 pwd = ":".join(parts[3:])
                 body = ":".join(parts[:2])
@@ -292,7 +355,7 @@ def parse_proxy(proxy_str: str):
         return None
     if not host or not (0 < port < 65536):
         return None
-    if not _HOST_RE.fullmatch(host):
+    if not _is_host(host):
         return None
 
     return {
@@ -313,9 +376,38 @@ TEST_URL = "https://api.telegram.org/"
 
 
 def _check_http_proxy(url: str, timeout: float) -> None:
-    handler = urllib.request.ProxyHandler({"http": url, "https": url})
-    opener = urllib.request.build_opener(handler)
-    opener.open(TEST_URL, timeout=timeout).read(64)
+    def _try_once(proxy_url: str, to: float) -> None:
+        try:
+            import requests as _req
+            r = _req.get(
+                TEST_URL,
+                proxies={"http": proxy_url, "https": proxy_url},
+                timeout=(min(to, 4.5), to),
+                headers={"User-Agent": "AutoStoreProxyCheck/1.0"},
+            )
+            if r.status_code == 407:
+                raise RuntimeError("HTTP 407 Proxy Authentication Required")
+            if r.status_code >= 500:
+                raise RuntimeError(f"HTTP {r.status_code}")
+            return
+        except ImportError:
+            pass
+        handler = urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url})
+        opener = urllib.request.build_opener(handler)
+        req = urllib.request.Request(TEST_URL, headers={"User-Agent": "AutoStoreProxyCheck/1.0"})
+        opener.open(req, timeout=to).read(64)
+
+    if url.lower().startswith("https://"):
+        connect_url = "http://" + url.split("://", 1)[1]
+        try:
+            _try_once(connect_url, timeout)
+            return
+        except Exception as exc:
+            if "407" in str(exc):
+                raise
+            _try_once(url, min(timeout, 5.0))
+            return
+    _try_once(url, timeout)
 
 
 def _check_socks_proxy(url: str, timeout: float) -> None:
@@ -327,21 +419,31 @@ def _check_socks_proxy(url: str, timeout: float) -> None:
             "pip install PySocks") from exc
     p = urllib.parse.urlsplit(url)
     scheme = (p.scheme or "socks5").lower()
-    ptype = socks.SOCKS4 if scheme == "socks4" else socks.SOCKS5
+    is_socks4 = scheme in ("socks4", "socks4a")
+    ptype = socks.SOCKS4 if is_socks4 else socks.SOCKS5
     user = urllib.parse.unquote(p.username or "") or None
     pw = urllib.parse.unquote(p.password or "") or None
+    target_host = "api.telegram.org"
+    target_port = 443
+    connect_target = target_host
+    rdns = True
+    if scheme == "socks4":
+        try:
+            connect_target = socket.gethostbyname(target_host)
+            rdns = False
+        except OSError:
+            rdns = True
     sock = socks.socksocket()
     sock.set_proxy(ptype, p.hostname, p.port or 1080,
-                   rdns=True, username=user, password=pw)
+                   rdns=rdns, username=user, password=pw)
     sock.settimeout(timeout)
     try:
-        sock.connect((p.hostname, p.port or 1080))
-        if scheme == "socks4":
-            return          # SOCKS4-এ HTTPS টানেল নিয়ে বিতর্ক আছে — TCP চললেই OK
+        sock.connect((connect_target, target_port))
         ctx = ssl.create_default_context()
-        tls = ctx.wrap_socket(sock, server_hostname=p.hostname)
+        tls = ctx.wrap_socket(sock, server_hostname=target_host)
         try:
-            tls.sendall(("GET / HTTP/1.1\r\nHost: api.telegram.org\r\n"
+            tls.sendall((f"GET / HTTP/1.1\r\nHost: {target_host}\r\n"
+                         "User-Agent: AutoStoreProxyCheck/1.0\r\n"
                          "Connection: close\r\n\r\n").encode())
             data = tls.recv(128)
             if not data:

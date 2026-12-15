@@ -351,29 +351,39 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
       position: sticky;
       top: 0;
       z-index: 900;
       box-shadow: 0 1px 0 rgba(109,40,217,.06);
+    }
+    #topbar .topbar-title-group {
+      min-width: 0;
+      flex: 0 1 auto;
     }
     #topbar .page-title {
       font-weight: 700;
       font-size: .97rem;
       color: var(--ink);
       letter-spacing: -.15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
     }
     #topbar .topbar-right a {
       color: var(--muted);
       text-decoration: none;
       font-size: .85rem;
-      margin-left: 12px;
-      padding: 6px 13px;
+      margin-left: 0;
+      padding: 6px 11px;
       border-radius: var(--radius-sm);
       border: 1px solid transparent;
       transition: all .15s;
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      white-space: nowrap;
     }
     #topbar .topbar-right a:hover {
       color: var(--danger);
@@ -898,9 +908,12 @@
       #sidebar.open { transform: translateX(0); box-shadow: 8px 0 40px rgba(18,8,42,.35); }
       #main-wrap { margin-left: 0; }
       #topbar { height: 50px; padding: 0 12px; gap: 8px; }
-      #topbar .page-title { font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
-      #topbar .topbar-right a { margin-left: 4px; padding: 6px 10px; min-height: 40px; }
-      #pgSearchWrap { max-width: 180px !important; }
+      #topbar .topbar-title-group { flex: 1 1 auto; min-width: 0; }
+      #topbar .page-title { font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: none; }
+      #topbar .topbar-right { gap: 6px; }
+      #topbar .topbar-right a { margin-left: 0; padding: 6px 8px; min-height: 36px; }
+      .lang-select { max-width: 100px; padding: 5px 6px; font-size: 0.74rem; }
+      #pgSearchWrap { max-width: 170px !important; }
       #content { padding: 14px 12px 72px; }
       .btn { min-height: 38px; }
       .btn-sm { min-height: 34px; }
@@ -913,6 +926,10 @@
     }
     @media (max-width: 540px) {
       #pgSearchWrap { display: none; }
+    }
+    @media (max-width: 440px) {
+      .lang-select { max-width: 88px; font-size: 0.72rem; }
+      #topbar .topbar-right .logout-txt { display: none; }
     }
 
     #sidebar nav a { justify-content: flex-start; }
@@ -990,14 +1007,19 @@
       font-weight: 600;
       cursor: pointer;
       outline: none;
-      max-width: 126px;
+      max-width: 124px;
     }
     .lang-select option,
     select[data-autostore-lang] option {
       background: #ffffff;
       color: #0f172a;
     }
-    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    html[dir="rtl"] #sidebar { left: 0; right: auto; }
+    html[dir="rtl"] #main-wrap { margin-left: 264px; margin-right: 0; }
+    @media (max-width: 768px) {
+      html[dir="rtl"] #main-wrap { margin-left: 0; }
+    }
 
     /* Ensure Bootstrap modals & backdrops always sit above #topbar, #sidebar, and #ai-bubble */
     .modal-backdrop { z-index: 10050 !important; }
@@ -1407,9 +1429,9 @@ _safeWrapFetch(function(_origFetch) {
 <!-- Main Wrapper -->
 <div id="main-wrap">
   <div id="topbar">
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2 topbar-title-group">
       <button class="btn btn-sm d-md-none" onclick="var s=document.getElementById('sidebar'),b=document.getElementById('sidebar-backdrop');s.classList.toggle('open');if(b)b.classList.toggle('show',s.classList.contains('open'));"
-              style="background:var(--primary-soft);color:var(--primary);border:0;padding:7px 10px;border-radius:9px;">
+              style="background:var(--primary-soft);color:var(--primary);border:0;padding:7px 10px;border-radius:9px;flex-shrink:0;">
         <i class="fa-solid fa-bars"></i>
       </button>
       <span class="page-title">{% block page_title %}Dashboard{% endblock %}</span>
@@ -1432,8 +1454,8 @@ _safeWrapFetch(function(_origFetch) {
     </div>
     <div class="topbar-right">
       <select id="globalLangSelect" data-autostore-lang aria-label="Language" class="lang-select" title="Language"></select>
-      <a href="{{ panel_prefix() }}/admin/logout">
-        <i class="fa-solid fa-right-from-bracket"></i>Logout
+      <a href="{{ panel_prefix() }}/admin/logout" title="Logout">
+        <i class="fa-solid fa-right-from-bracket"></i><span class="logout-txt">Logout</span>
       </a>
     </div>
   </div>
@@ -1922,6 +1944,9 @@ _safeWrapFetch(function(_origFetch) {
     if (!txt) return;
     qi.value = '';
     setLiveState('thinking');
+    const cap = $('ai-live-caption');
+    const you = cap && cap.querySelector('.you');
+    if (you) you.textContent = 'You: ' + txt;
     window.sendAiMsg(txt, { voice: true });
   };
 
@@ -2830,18 +2855,20 @@ _safeWrapFetch(function(_origFetch) {
       u.rate = window._aiSpeechRate || 0.98;
       u.pitch = 1.07;
       if (chosenVoice) u.voice = chosenVoice;
+      let started = false;
       clearTimeout(_ttsWatchdog);
-      _ttsWatchdog = setTimeout(function () { nextChunk(); }, Math.max(8000, u.text.length * 140));
+      _ttsWatchdog = setTimeout(function () { nextChunk(); }, Math.max(9000, u.text.length * 145));
+      u.onstart = function () { started = true; };
       u.onend = function () { clearTimeout(_ttsWatchdog); nextChunk(); };
       u.onerror = function () { clearTimeout(_ttsWatchdog); nextChunk(); };
       try {
         window.speechSynthesis.speak(u);
         setTimeout(function () {
-          if (seq === _ttsSeq && window.speechSynthesis && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
+          if (seq === _ttsSeq && !started && window.speechSynthesis && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
             clearTimeout(_ttsWatchdog);
             finishSpeaking(seq);
           }
-        }, 550);
+        }, 1600);
       } catch (_e) {
         finishSpeaking(seq);
       }
@@ -3026,7 +3053,10 @@ _safeWrapFetch(function(_origFetch) {
   paintAiVoiceOut();
 
   if (window.speechSynthesis) {
-    window.speechSynthesis.onvoiceschanged = function () {};
+    try { window.speechSynthesis.getVoices(); } catch (_e) {}
+    window.speechSynthesis.onvoiceschanged = function () {
+      try { window.speechSynthesis.getVoices(); } catch (_e) {}
+    };
   }
 })();
 </script>

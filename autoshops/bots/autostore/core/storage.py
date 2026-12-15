@@ -132,6 +132,13 @@ DEFAULT_SETTINGS = {
     "business_min_qty": 1000,
     "business_discount": 10.0,  # % off retail price, auto-applied
     "business_packs": [1000, 2000, 3000, 10000],
+    # ---- Storefront Live Tools, Redeem & Referral ----
+    "tools_2fa_enabled": True,
+    "tools_proxy_enabled": True,
+    "tools_number_enabled": True,
+    "redeem_enabled": True,
+    "referral_enabled": True,
+    "referral_commission": 5.0,
     # ---- Trusted Mail (temp-mail delivery via admin's own mail site) ----
     "trusted_mail_api_url": "",     # e.g. https://earnfast.cyou/api
     "trusted_mail_api_key": "",     # the site's API key
@@ -219,6 +226,8 @@ EMPTY_DB = {
     "counters": {"product": 0, "user": 0},
     # Promo codes: [{"code","amount","max_uses","uses":[uid1,uid2,...],"created","note"}]
     "promo_codes": [],
+    # Anonymized live storefront tool checks (2FA, Proxy): [{"user_id","label","text","time"}]
+    "live_activity": [],
     # NOTE: the Super Admin business layer (packages, subscriptions,
     # support chats, VPS nodes) is NOT here. It lives in its own file —
     # data/superadmin.json — because this file is rewritten wholesale by
@@ -1286,10 +1295,7 @@ class Database:
                           "extra_btn_mode",
                           # The Proxy Checker service is gone — its keys
                           # only piled up in the database.
-                          "proxy_checker_api_key", "proxy_checker_base_url",
-                          # The Refer & Earn switch was replaced by the
-                          # referral_commission percentage.
-                          "referral_enabled"):
+                          "proxy_checker_api_key", "proxy_checker_base_url"):
                 if _st.pop(_dead, None) is not None:
                     # The key WAS there — so the file must be rewritten,
                     # or it would come back on every restart.
@@ -1863,6 +1869,8 @@ class Database:
                 "name": "",
                 "username": "",
                 "balance": 0.0,
+                "tokens": 0,
+                "gems": 0,
                 "total_orders": 0,
                 "total_spent": 0.0,
                 "joined": now(),
@@ -1871,13 +1879,32 @@ class Database:
                 "ref_code": self._gen_ref_code(user_id),
                 "ref_earnings": 0.0,
                 "ref_count": 0,
+                "api_key": "",
+                "totp_keys": [],
+                "read_notifications": [],
+                "tier": "Basic Tier",
+                "is_premium": False,
             }
-        # Backfill ref_code and id for old/restored users
+        # Backfill ref_code, id, tokens, gems, and storefront fields for existing users
         record = users[key]
         if not record.get("ref_code"):
             record["ref_code"] = self._gen_ref_code(user_id)
         if not record.get("id"):
             record["id"] = user_id
+        if "tokens" not in record:
+            record["tokens"] = 0
+        if "gems" not in record:
+            record["gems"] = 0
+        if "api_key" not in record:
+            record["api_key"] = ""
+        if not isinstance(record.get("totp_keys"), list):
+            record["totp_keys"] = []
+        if not isinstance(record.get("read_notifications"), list):
+            record["read_notifications"] = []
+        if not record.get("tier"):
+            record["tier"] = "Basic Tier"
+        if "is_premium" not in record:
+            record["is_premium"] = "premium" in str(record.get("tier") or "").lower()
         return record
 
     async def touch_user(self, user_id: int, min_gap: float = 3600.0) -> bool:
@@ -1953,6 +1980,73 @@ class Database:
 
     def get_user(self, user_id: int):
         return self.data["users"].get(str(user_id))
+
+    @staticmethod
+    def is_premium_record(record: dict | None) -> bool:
+        if not isinstance(record, dict):
+            return False
+        return bool(record.get("is_premium")) or ("premium" in str(record.get("tier") or "").lower())
+
+    def set_user_tier_sync(self, user_id: int, premium: bool = True, save: bool = True) -> dict | None:
+        record = self.get_user(int(user_id)) if user_id else None
+        if not record:
+            return None
+        record["is_premium"] = bool(premium)
+        record["tier"] = "Premium Tier" if premium else "Basic Tier"
+        if save:
+            try:
+                self._sync_save()
+            except Exception:
+                pass
+        return record
+
+    REFERRAL_WINDOW_SECONDS = 30 * 86400  # 1 month (30 days)
+
+    @classmethod
+    def referral_commission_eligible(cls, payer: dict | None, at_time: float | None = None) -> bool:
+        """Return True only if referred user joined within the last 30 days (1 month)."""
+        if not isinstance(payer, dict):
+            return False
+        if not payer.get("ref_by"):
+            return False
+        joined_ts = safe_float(payer.get("joined") or 0)
+        if joined_ts <= 0:
+            return False
+        check_ts = safe_float(at_time) if at_time is not None else now()
+        elapsed = check_ts - joined_ts
+        return 0 <= elapsed <= cls.REFERRAL_WINDOW_SECONDS
+
+    @classmethod
+    def referral_days_left(cls, payer: dict | None, at_time: float | None = None) -> int:
+        if not isinstance(payer, dict) or not payer.get("ref_by"):
+            return 0
+        joined_ts = safe_float(payer.get("joined") or 0)
+        if joined_ts <= 0:
+            return 0
+        check_ts = safe_float(at_time) if at_time is not None else now()
+        rem = (joined_ts + cls.REFERRAL_WINDOW_SECONDS) - check_ts
+        if rem <= 0:
+            return 0
+        return max(1, int((rem + 86399) // 86400))
+
+    def upgrade_user_on_deposit(self, user_id: int, save: bool = False) -> bool:
+        """Auto-upgrade user to Premium Tier upon approved/credited deposit."""
+        if not user_id:
+            return False
+        if self.setting("auto_premium_on_deposit") is False:
+            return False
+        record = self.get_user(int(user_id))
+        if not record:
+            return False
+        changed = (not self.is_premium_record(record)) or (record.get("tier") != "Premium Tier")
+        record["is_premium"] = True
+        record["tier"] = "Premium Tier"
+        if changed and save:
+            try:
+                self._sync_save()
+            except Exception:
+                pass
+        return changed
 
     async def register(self, user, ref_by: int = None) -> dict:
         """Register / refresh a user.

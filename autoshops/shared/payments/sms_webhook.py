@@ -363,12 +363,13 @@ async def _approve_pgw_deposit(deposit: dict, amount: float, trxid: str) -> None
     deposit["pgw"]         = True
     deposit["approved_at"] = time.time()
     new_balance = await db.add_balance(user_id, usd_amount)
+    db.upgrade_user_on_deposit(user_id)
     await db.save()
 
     # Referral commission
     payer_rec = db.get_user(user_id) or {}
     ref_by = payer_rec.get("ref_by")
-    if ref_by and int(ref_by) != user_id:
+    if ref_by and int(ref_by) != user_id and db.setting("referral_enabled") is not False and db.referral_commission_eligible(payer_rec):
         rate = float(db.setting("referral_commission") or 0)
         if rate > 0:
             referrer = db.get_user(int(ref_by))
@@ -647,13 +648,14 @@ async def process_sms(parsed: dict) -> dict:
     deposit["auto"]        = True
     deposit["approved_at"] = time.time()
     new_balance = await db.add_balance(user_id, usd_credit)
+    db.upgrade_user_on_deposit(user_id)
     await db.save()
 
     # Referral commission
     payer_rec = db.get_user(user_id) or {}
     ref_by    = payer_rec.get("ref_by")
     reward_line = ""
-    if ref_by and int(ref_by) != user_id:
+    if ref_by and int(ref_by) != user_id and db.setting("referral_enabled") is not False and db.referral_commission_eligible(payer_rec):
         rate = float(db.setting("referral_commission") or 0)
         if rate > 0:
             referrer = db.get_user(int(ref_by))

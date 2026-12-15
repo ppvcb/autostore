@@ -1,6 +1,6 @@
 {
   "settings": {
-    "welcome": "আসসালামু আলাইকুম {name} ! 👋\n\nআমাদের শপে আপনাকে স্বাগতম! নিচ থেকে যে কোনো অপশন সিলেক্ট করুন:",
+    "welcome": "\u0986\u09b8\u09b8\u09be\u09b2\u09be\u09ae\u09c1 \u0986\u09b2\u09be\u0987\u0995\u09c1\u09ae {name} ! \ud83d\udc4b\n\n\u0986\u09ae\u09be\u09a6\u09c7\u09b0 \u09b6\u09aa\u09c7 \u0986\u09aa\u09a8\u09be\u0995\u09c7 \u09b8\u09cd\u09ac\u09be\u0997\u09a4\u09ae! \u09a8\u09bf\u099a \u09a5\u09c7\u0995\u09c7 \u09af\u09c7 \u0995\u09cb\u09a8\u09cb \u0985\u09aa\u09b6\u09a8 \u09b8\u09bf\u09b2\u09c7\u0995\u09cd\u099f \u0995\u09b0\u09c1\u09a8:",
     "min_deposit": 0.16,
     "dollar_rate": 125.0,
     "history_channel": "@BTM_Digital_Store",
@@ -8,7 +8,7 @@
     "deposit_channel": "",
     "currency": "USDT",
     "maintenance": false,
-    "maintenance_text": "🛠️ বটটি এখন মেইনটেন্যান্সে আছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+    "maintenance_text": "\ud83d\udee0\ufe0f \u09ac\u099f\u099f\u09bf \u098f\u0996\u09a8 \u09ae\u09c7\u0987\u09a8\u099f\u09c7\u09a8\u09cd\u09af\u09be\u09a8\u09cd\u09b8\u09c7 \u0986\u099b\u09c7\u0964 \u0995\u09bf\u099b\u09c1\u0995\u09cd\u09b7\u09a3 \u09aa\u09b0 \u0986\u09ac\u09be\u09b0 \u099a\u09c7\u09b7\u09cd\u099f\u09be \u0995\u09b0\u09c1\u09a8\u0964",
     "referral_commission": 5.0,
     "backup_enabled": true,
     "backup_chat": "",
@@ -21,54 +21,61 @@
         "account": "01332339641",
         "account_type": "Personal (Send Money)",
         "currency": "BDT",
-        "emoji": "💗",
+        "emoji": "\ud83d\udc97",
         "icon": "6237975191784266396",
         "kind": "number",
-        "label": "💗 bKash",
+        "label": "\ud83d\udc97 bKash",
         "logo": "",
         "name": "bKash",
-        "note": "💡 Send the money to this bKash personal number (Send Money), then give the TrxID and the screenshot.",
-        "on": true
+        "note": "\ud83d\udca1 Send the money to this bKash personal number (Send Money), then give the TrxID and the screenshot.",
+        "on": true,
+        "email": "",
+        "category": "local"
       },
       "nagad": {
         "account": "01XXXXXXXXX",
         "account_type": "Personal (Send Money)",
         "currency": "BDT",
-        "emoji": "🧡",
+        "emoji": "\ud83e\udde1",
         "icon": "6235336389647407554",
         "kind": "number",
-        "label": "🧡 Nagad",
+        "label": "\ud83e\udde1 Nagad",
         "logo": "",
         "name": "Nagad",
-        "note": "💡 Send the money to this Nagad personal number (Send Money), then give the TrxID and the screenshot.",
-        "on": false
+        "note": "\ud83d\udca1 Send the money to this Nagad personal number (Send Money), then give the TrxID and the screenshot.",
+        "on": true,
+        "email": "",
+        "category": "local"
       },
       "rocket": {
-        "account": "01XXXXXXXXX",
+        "account": "01900000000",
         "account_type": "Personal (Send Money)",
         "currency": "BDT",
-        "emoji": "🚀",
+        "emoji": "\ud83d\ude80",
         "icon": "6152466352880754888",
         "kind": "number",
-        "label": "🚀 Rocket",
+        "label": "\ud83d\ude80 Rocket",
         "logo": "",
         "name": "Rocket",
-        "note": "💡 Send the money to this Rocket personal number (Send Money), then give the TrxID and the screenshot.",
-        "on": false
+        "note": "\ud83d\udca1 Send the money to this Rocket personal number (Send Money), then give the TrxID and the screenshot.",
+        "on": true,
+        "email": "",
+        "category": "local"
       },
       "usdt": {
-        "account": "812368747",
+        "account": "123456789",
         "account_type": "Binance Pay ID",
+        "category": "crypto",
         "currency": "USD",
-        "emoji": "🟡",
-        "emoji_plain": "💛",
+        "email": "",
+        "emoji": "\ud83d\udfe1",
         "icon": "6152433968827344079",
         "kind": "wallet",
-        "label": "🟡 Binance Pay",
+        "label": "\ud83d\udfe1 Binance Pay",
         "logo": "",
         "name": "Binance Pay",
         "network": "TRC20 / BEP20",
-        "note": "💡 Send the USDT to this Binance Pay ID — it works 24/7. Then give the Order ID.",
+        "note": "\ud83d\udca1 Send USDT to this Binance Pay ID or Email, then enter the Order ID and upload screenshot.",
         "on": true,
         "trx_digits": [
           18,
@@ -81,14 +88,15 @@
     "icons": {},
     "fake_mode": false,
     "fake_total": 1000,
-    "business_enabled": false,
-    "business_min_qty": 1000,
+    "business_enabled": true,
+    "business_min_qty": 5,
     "business_discount": 10.0,
     "business_packs": [
-      1000,
-      2000,
-      3000,
-      10000
+      5,
+      10,
+      25,
+      50,
+      100
     ],
     "trusted_mail_api_url": "",
     "trusted_mail_api_key": "",
@@ -126,20 +134,20 @@
     {
       "id": "vpn",
       "name": "ALL VPN",
-      "emoji": "🔑",
+      "emoji": "\ud83d\udd11",
       "on": false
     },
     {
       "id": "mail",
       "name": "Trusted Mail",
-      "emoji": "✉️",
+      "emoji": "\u2709\ufe0f",
       "on": false,
       "sub_categories": []
     },
     {
       "id": "proxy",
       "name": "Proxy",
-      "emoji": "🧿",
+      "emoji": "\ud83e\uddff",
       "on": true,
       "sub_categories": []
     }
@@ -181,7 +189,14 @@
       "active_days": [
         "2026-11-12"
       ],
-      "last_active": 1794491713.1694417
+      "last_active": 1794491713.1694417,
+      "tokens": 0,
+      "gems": 60,
+      "api_key": "",
+      "totp_keys": [],
+      "read_notifications": [],
+      "tier": "Basic Tier",
+      "is_premium": false
     }
   },
   "products": [
@@ -196,7 +211,7 @@
       "item_format": "email_pass",
       "stock": 0,
       "sold": 3,
-      "emoji": "🧿",
+      "emoji": "\ud83e\uddff",
       "items": [],
       "content": "",
       "kind": "proxy",
@@ -211,35 +226,7 @@
     }
   ],
   "deposits": [],
-  "orders": [
-    {
-      "id": "ord_9lxnftx30ofw",
-      "invoice": "INV99775632270345",
-      "user_id": 7672601379,
-      "product_id": 1,
-      "cat": "proxy",
-      "cat_name": "Proxy",
-      "name": "Proxy",
-      "emoji": "🧿",
-      "kind": "proxy",
-      "qty": 1,
-      "unit": 0.25,
-      "total": 0.25,
-      "status": "delivered",
-      "time": 1794469006.0724738,
-      "handled_by": 0,
-      "delivered": [
-        "gate.ipfoxy.io:58688:customer-l0vNJUzOUF-cc-US-sessid-1794073350_10001:aXY2RqimVtvMHfz"
-      ],
-      "handled_at": 1794469006.8632336,
-      "adm_cards": [
-        {
-          "chat": 7672601379,
-          "id": 164
-        }
-      ]
-    }
-  ],
+  "orders": [],
   "broadcasts": [],
   "dead_users": [],
   "backups": [],
@@ -254,5 +241,13 @@
     "product": 4,
     "user": 0
   },
-  "promo_codes": []
+  "promo_codes": [],
+  "live_activity": [
+    {
+      "uid": 0,
+      "username": "@Live****",
+      "text": "generated 2FA live OTP",
+      "time": 1797240882.2401073
+    }
+  ]
 }

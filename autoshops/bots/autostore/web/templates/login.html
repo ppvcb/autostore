@@ -70,10 +70,18 @@
     }
     .login-top {
       background: linear-gradient(135deg, #673de6 0%, #5b21b6 100%);
-      padding: 24px 28px 20px;
+      padding: 14px 22px 22px;
       text-align: center;
       position: relative;
       overflow: hidden;
+    }
+    .login-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      margin-bottom: 12px;
+      position: relative;
+      z-index: 2;
     }
     .login-logo-wrap {
       width: 68px; height: 68px;
@@ -133,23 +141,52 @@
     .btn-login:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(103,61,230,.38); }
     .btn-login:active { transform: scale(.98); }
     .login-footer { text-align: center; margin-top: 18px; font-size: .75rem; color: #94a3b8; }
+    .login-lang-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,.16);
+      border: 1px solid rgba(255,255,255,.30);
+      border-radius: 9px;
+      padding: 4px 8px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 2px 8px rgba(0,0,0,.12);
+    }
+    .login-lang-wrap i {
+      color: rgba(255,255,255,.9);
+      font-size: .76rem;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
     .login-lang-select {
-      position: absolute; top: 12px; right: 12px; z-index: 5;
-      background: rgba(255,255,255,.95); color: #1a1630;
-      border: 1px solid rgba(255,255,255,.65); border-radius: 9px;
-      padding: 5px 9px; font-size: .76rem; font-weight: 600;
-      outline: none; cursor: pointer; max-width: 140px;
-      box-shadow: 0 2px 8px rgba(0,0,0,.18); font-family: inherit;
+      background: transparent;
+      color: #ffffff;
+      border: 0;
+      padding: 0;
+      font-size: .76rem;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+      max-width: 132px;
+      font-family: inherit;
     }
     .login-lang-select option {
-      background: #ffffff; color: #1a1630; font-weight: 500;
+      background: #ffffff;
+      color: #1a1630;
+      font-weight: 500;
     }
   </style>
 </head>
 <body>
   <div class="login-wrap">
     <div class="login-top">
-      <select data-autostore-lang aria-label="Language" class="login-lang-select"></select>
+      <div class="login-top-bar">
+        <div class="login-lang-wrap">
+          <i class="fa-solid fa-globe"></i>
+          <select data-autostore-lang aria-label="Language" class="login-lang-select"></select>
+        </div>
+      </div>
       <div class="login-logo-wrap">
         <img src="/static/logo.png" alt="Logo"
              onerror="this.style.display='none';this.parentElement.innerHTML='<i class=\'fa-solid fa-store\'></i>'">

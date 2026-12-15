@@ -21,8 +21,46 @@ _events = []
 _cpu_strikes = {}            # tid -> consecutive CPU over-limit checks
 _ram_strikes = {}            # tid -> consecutive RAM over-limit checks
 _restart_cooldown = {}       # tid -> timestamp of last auto-restart
+_restart_history = {}        # tid -> list[float] timestamps of auto-restarts in last 10m
+_QG_CPU_PREV = {}            # (pid, ctime) -> (mono_ts, total_cpu_sec)
 _RESTART_COOLDOWN_SEC = 25.0
+_MAX_RESTARTS_10M = 3
 _root_strikes = 0            # consecutive over-limit checks for root bot
+
+
+def _qg_sample_cpu_ram(pid: int):
+    """Independent CPU% & RAM MB measurement using cpu_times() delta so UI polling cannot reset measurements."""
+    if not pid or pid <= 0:
+        return None, None
+    try:
+        import psutil as _ps
+    except Exception:
+        return None, None
+    key = None
+    try:
+        proc = _ps.Process(int(pid))
+        ctime = proc.create_time()
+        key = (int(pid), ctime)
+        ct = proc.cpu_times()
+        tot_cpu = float(getattr(ct, "user", 0.0) or 0.0) + float(getattr(ct, "system", 0.0) or 0.0)
+        ram_mb = round(float(proc.memory_info().rss) / (1024.0 * 1024.0), 1)
+        now_m = time.monotonic()
+        prev = _QG_CPU_PREV.get(key)
+        if len(_QG_CPU_PREV) > 128:
+            _QG_CPU_PREV.clear()
+        _QG_CPU_PREV[key] = (now_m, tot_cpu)
+        if prev is None:
+            return None, ram_mb
+        dt = now_m - prev[0]
+        if dt <= 0.2:
+            return None, ram_mb
+        ncpu = float(_ps.cpu_count(logical=True) or 1)
+        cpu_pct = round(max(0.0, (tot_cpu - prev[1]) / dt / ncpu * 100.0), 1)
+        return cpu_pct, ram_mb
+    except Exception:
+        if key is not None:
+            _QG_CPU_PREV.pop(key, None)
+        return None, None
 
 
 def _log(text: str, tid: str = "") -> None:
@@ -147,6 +185,26 @@ def enforce_all_tenants() -> dict:
         st = _tn.status(tid)
         q = _tn.quota(tid)
         running = bool(st.get("running"))
+        pid = int(st.get("pid") or 0)
+        if running and pid:
+            qg_cpu, qg_ram = _qg_sample_cpu_ram(pid)
+            lim = _tn.plan_limits(tid)
+            if qg_cpu is not None and lim.get("cpu_pct"):
+                q["used_cpu"] = qg_cpu
+                q["cpu"] = round(qg_cpu / float(lim["cpu_pct"]) * 100.0, 1)
+                q["over"] = bool(
+                    (q.get("cpu") is not None and q["cpu"] > 100)
+                    or (q.get("ram") is not None and q["ram"] > 100)
+                    or (q.get("storage") is not None and q["storage"] > 100)
+                )
+            if qg_ram is not None and lim.get("ram_mb"):
+                q["used_ram_mb"] = qg_ram
+                q["ram"] = round(qg_ram / float(lim["ram_mb"]) * 100.0, 1)
+                q["over"] = bool(
+                    (q.get("cpu") is not None and q["cpu"] > 100)
+                    or (q.get("ram") is not None and q["ram"] > 100)
+                    or (q.get("storage") is not None and q["storage"] > 100)
+                )
 
         sub_status = str(t.get("sub_status") or "active").lower()
         exp = float(t.get("expires_at") or 0)
@@ -195,7 +253,12 @@ def enforce_all_tenants() -> dict:
                 _cpu_strikes.pop(tid, None)
 
             if dyn_reasons and not stop_reason:
-                restart_reason = ", ".join(dyn_reasons)
+                hist = [ts for ts in _restart_history.get(tid, []) if (now_ts - ts) < 600]
+                _restart_history[tid] = hist
+                if len(hist) >= _MAX_RESTARTS_10M:
+                    stop_reason = f"Repeated over-quota ({', '.join(dyn_reasons)})"
+                else:
+                    restart_reason = ", ".join(dyn_reasons)
         else:
             _cpu_strikes.pop(tid, None)
             _ram_strikes.pop(tid, None)
@@ -260,6 +323,7 @@ def enforce_all_tenants() -> dict:
             if strict and running and not on_cooldown:
                 try:
                     _restart_cooldown[tid] = now_ts
+                    _restart_history.setdefault(tid, []).append(now_ts)
                     _cpu_strikes.pop(tid, None)
                     _ram_strikes.pop(tid, None)
                     res = _tn.restart(tid)

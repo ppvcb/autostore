@@ -24,7 +24,9 @@ const CORE_PACKAGES = [
   'psutil==6.1.0',
   'requests==2.32.3',
   'PySocks==1.7.1',
+  'cryptography==44.0.0',
   'paramiko==3.5.1',
+  'mysql-connector-python==9.3.0',
   'python-telegram-bot[job-queue]==21.10',
 ];
 
@@ -259,13 +261,14 @@ function installOptionalMysqlInBackground(pyBin: string) {
   optionalDepsStarted = true;
   void (async () => {
     try {
-      const checkSsh = await runCommand(pyBin, ['-c', 'import paramiko'], {timeoutMs: 8000, quiet: true});
+      const checkSsh = await runCommand(pyBin, ['-c', 'import paramiko, cryptography'], {timeoutMs: 8000, quiet: true});
       const checkMysql = await runCommand(pyBin, ['-c', 'import mysql.connector'], {timeoutMs: 8000, quiet: true});
       const pkgs: string[] = [];
-      if (checkSsh.code !== 0) pkgs.push('paramiko==3.5.1');
+      if (checkSsh.code !== 0) pkgs.push('cryptography==44.0.0', 'paramiko==3.5.1');
       if (checkMysql.code !== 0) pkgs.push('mysql-connector-python==9.3.0');
       if (!pkgs.length) return;
       console.log(`[proxy] Installing missing runtime packages in background: ${pkgs.join(', ')}...`);
+      await ensurePipInVenv(pyBin).catch(() => false);
       if (uvBinaryPath && fs.existsSync(uvBinaryPath)) {
         const tmpBase = path.join(os.tmpdir(), 'autostore-runtime');
         await runCommand(
@@ -313,6 +316,7 @@ async function resolvePythonBin(): Promise<string | null> {
   for (const cand of candidates) {
     if (await hasCoreMods(cand)) {
       resolvedPython = cand;
+      installOptionalMysqlInBackground(cand);
       return cand;
     }
   }

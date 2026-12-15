@@ -69,6 +69,7 @@
   "support_tickets": [],
   "support_messages": [],
   "nodes": [],
+  "ssh_keys": [],
   "tenants": [
     {
       "id": "tn_fa1a77453ce0",
@@ -85,7 +86,8 @@
       "created": 1794614208.6846855,
       "last_error": "This client has no Telegram bot token yet",
       "admin_token": "cs_0b75b041ae00906d",
-      "sub_status": "active"
+      "sub_status": "active",
+      "short_code": "hypq32"
     }
   ],
   "settings": {
@@ -104,6 +106,34 @@
     }
   },
   "audit_log": [
+    {
+      "at": 1797244410.78,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1797095308.75,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1797094933.87,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
+      "at": 1797094696.85,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
     {
       "at": 1796825811.76,
       "action": "auth.login",
@@ -610,6 +640,348 @@
     }
   ],
   "ai_activity": [
+    {
+      "at": 1797095344.64,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "কোনো ডিপোজিটে সমস্যা আছে?",
+      "reply": "ডিপোজিট — অপেক্ষমাণ 0 টা, আটকা 0 টা, মোট 0 টা 👀",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797095344.64,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "কতজন ইউজার আছে",
+      "reply": "মোট 3 জন ইউজার, 0 জন ব্লকড। ওয়ালেটে মিলিয়ে 1042.25 টাকা 💰",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797095344.64,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 আনব্লক করো",
+      "reply": "✅ AI Test Buyer (999999001) — আবার চালু করা হয়েছে।",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797095344.63,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 ব্লক করো",
+      "reply": "🚫 AI Test Buyer (999999001) — ব্লক করা হয়েছে।",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797095344.62,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 40 কাটো",
+      "reply": "✅ 40 টাকা কেটে দেওয়া হয়েছে।\n👤 AI Test Buyer (999999001)\n💳 নতুন ব্যালেন্স: 810.00",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797095344.62,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 100 যোগ করো",
+      "reply": "✅ 100 টাকা যোগ করে দেওয়া হয়েছে।\n👤 AI Test Buyer (999999001)\n💳 নতুন ব্যালেন্স: 850.00",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797095344.61,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "ডিপোজিট পেজ খোলো",
+      "reply": "ঠিক আছে, ডিপোজিট পেজে যাচ্ছি।",
+      "navigate": "/admin/deposits",
+      "tools": [
+        {
+          "name": "shop_navigate",
+          "ok": true
+        }
+      ],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797095344.61,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "ড্যাশবোর্ড পেজ খোলো",
+      "reply": "ঠিক আছে, ড্যাশবোর্ড পেজে যাচ্ছি।",
+      "navigate": "/admin/dashboard",
+      "tools": [
+        {
+          "name": "shop_navigate",
+          "ok": true
+        }
+      ],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094928.88,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "কোনো ডিপোজিটে সমস্যা আছে?",
+      "reply": "ডিপোজিট — অপেক্ষমাণ 0 টা, আটকা 0 টা, মোট 0 টা 👀",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094928.87,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "কতজন ইউজার আছে",
+      "reply": "মোট 3 জন ইউজার, 0 জন ব্লকড। ওয়ালেটে মিলিয়ে 1042.25 টাকা 💰",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094928.87,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 আনব্লক করো",
+      "reply": "✅ AI Test Buyer (999999001) — আবার চালু করা হয়েছে।",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094928.86,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 ব্লক করো",
+      "reply": "🚫 AI Test Buyer (999999001) — ব্লক করা হয়েছে।",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094928.86,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 40 কাটো",
+      "reply": "✅ 40 টাকা কেটে দেওয়া হয়েছে।\n👤 AI Test Buyer (999999001)\n💳 নতুন ব্যালেন্স: 810.00",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094928.85,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 100 যোগ করো",
+      "reply": "✅ 100 টাকা যোগ করে দেওয়া হয়েছে।\n👤 AI Test Buyer (999999001)\n💳 নতুন ব্যালেন্স: 850.00",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094928.85,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "ডিপোজিট পেজ খোলো",
+      "reply": "ঠিক আছে, ডিপোজিট পেজে যাচ্ছি।",
+      "navigate": "/admin/deposits",
+      "tools": [
+        {
+          "name": "shop_navigate",
+          "ok": true
+        }
+      ],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094928.84,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "ড্যাশবোর্ড পেজ খোলো",
+      "reply": "ঠিক আছে, ড্যাশবোর্ড পেজে যাচ্ছি।",
+      "navigate": "/admin/dashboard",
+      "tools": [
+        {
+          "name": "shop_navigate",
+          "ok": true
+        }
+      ],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094689.03,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "কোনো ডিপোজিটে সমস্যা আছে?",
+      "reply": "ডিপোজিট — অপেক্ষমাণ 0 টা, আটকা 0 টা, মোট 0 টা 👀",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094689.02,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "কতজন ইউজার আছে",
+      "reply": "মোট 3 জন ইউজার, 0 জন ব্লকড। ওয়ালেটে মিলিয়ে 1042.25 টাকা 💰",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094689.01,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 আনব্লক করো",
+      "reply": "✅ AI Test Buyer (999999001) — আবার চালু করা হয়েছে।",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094689.0,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 ব্লক করো",
+      "reply": "🚫 AI Test Buyer (999999001) — ব্লক করা হয়েছে।",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094688.99,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 40 কাটো",
+      "reply": "✅ 40 টাকা কেটে দেওয়া হয়েছে।\n👤 AI Test Buyer (999999001)\n💳 নতুন ব্যালেন্স: 810.00",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094688.98,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "999999001 100 যোগ করো",
+      "reply": "✅ 100 টাকা যোগ করে দেওয়া হয়েছে।\n👤 AI Test Buyer (999999001)\n💳 নতুন ব্যালেন্স: 850.00",
+      "navigate": "",
+      "tools": [],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094688.96,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "ডিপোজিট পেজ খোলো",
+      "reply": "ঠিক আছে, ডিপোজিট পেজে যাচ্ছি।",
+      "navigate": "/admin/deposits",
+      "tools": [
+        {
+          "name": "shop_navigate",
+          "ok": true
+        }
+      ],
+      "voice": false,
+      "offline": true
+    },
+    {
+      "at": 1797094688.95,
+      "actor": "super",
+      "tenant_id": "",
+      "tenant_name": "",
+      "model": "Built-in Brain",
+      "message": "ড্যাশবোর্ড পেজ খোলো",
+      "reply": "ঠিক আছে, ড্যাশবোর্ড পেজে যাচ্ছি।",
+      "navigate": "/admin/dashboard",
+      "tools": [
+        {
+          "name": "shop_navigate",
+          "ok": true
+        }
+      ],
+      "voice": false,
+      "offline": true
+    },
     {
       "at": 1796825773.76,
       "actor": "super",

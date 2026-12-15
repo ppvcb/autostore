@@ -274,8 +274,12 @@ def _tenant_pids(tenant_id: str) -> list[int]:
         try:
             with open(path, encoding="utf-8") as fh:
                 pid = int((fh.read() or "0").strip() or 0)
-            if pid and pid != me and pid not in found and _alive(pid):
-                found.append(pid)
+            if not pid or pid == me or pid in found or not _alive(pid):
+                continue
+            if os.name != "nt" and tid and os.path.isdir(f"/proc/{pid}"):
+                if not _proc_matches_tenant(pid, tid):
+                    continue
+            found.append(pid)
         except (OSError, ValueError):
             continue
     if os.name != "nt" and tid:
@@ -608,6 +612,9 @@ def start(tenant_id: str):
                     tail = "".join(fh.readlines()[-6:])
             except OSError:
                 pass
+            t["status"] = "stopped"
+            t["last_error"] = (tail.strip().splitlines()[-1] if tail.strip() else "Bot exited on boot")[:220]
+            sstore.save()
             return {
                 "ok": False,
                 "running": False,

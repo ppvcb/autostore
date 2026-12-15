@@ -1,6 +1,6 @@
 {
   "settings": {
-    "welcome": "আসসালামু আলাইকুম {name} ! 👋\n\nআমাদের শপে আপনাকে স্বাগতম! নিচ থেকে যে কোনো অপশন সিলেক্ট করুন:",
+    "welcome": "\u0986\u09b8\u09b8\u09be\u09b2\u09be\u09ae\u09c1 \u0986\u09b2\u09be\u0987\u0995\u09c1\u09ae {name} ! \ud83d\udc4b\n\n\u0986\u09ae\u09be\u09a6\u09c7\u09b0 \u09b6\u09aa\u09c7 \u0986\u09aa\u09a8\u09be\u0995\u09c7 \u09b8\u09cd\u09ac\u09be\u0997\u09a4\u09ae! \u09a8\u09bf\u099a \u09a5\u09c7\u0995\u09c7 \u09af\u09c7 \u0995\u09cb\u09a8\u09cb \u0985\u09aa\u09b6\u09a8 \u09b8\u09bf\u09b2\u09c7\u0995\u09cd\u099f \u0995\u09b0\u09c1\u09a8:",
     "min_deposit": 10.0,
     "dollar_rate": 127.0,
     "history_channel": "",
@@ -9,7 +9,7 @@
     "admin_username": "",
     "currency": "USDT",
     "maintenance": false,
-    "maintenance_text": "🛠️ বটটি এখন মেইনটেন্যান্সে আছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+    "maintenance_text": "\ud83d\udee0\ufe0f \u09ac\u099f\u099f\u09bf \u098f\u0996\u09a8 \u09ae\u09c7\u0987\u09a8\u099f\u09c7\u09a8\u09cd\u09af\u09be\u09a8\u09cd\u09b8\u09c7 \u0986\u099b\u09c7\u0964 \u0995\u09bf\u099b\u09c1\u0995\u09cd\u09b7\u09a3 \u09aa\u09b0 \u0986\u09ac\u09be\u09b0 \u099a\u09c7\u09b7\u09cd\u099f\u09be \u0995\u09b0\u09c1\u09a8\u0964",
     "backup_enabled": true,
     "backup_chat": "",
     "backup_interval_hours": 24,
@@ -18,58 +18,61 @@
     "late_claim_minutes": 1440,
     "payment_methods_config": {
       "bkash": {
-        "label": "💗 bKash",
+        "label": "\ud83d\udc97 bKash",
         "name": "bKash",
-        "emoji": "💗",
+        "emoji": "\ud83d\udc97",
         "icon": "6237975191784266396",
         "currency": "BDT",
         "kind": "number",
         "account_type": "Personal (Send Money)",
         "account": "01XXXXXXXXX",
-        "note": "💡 Send the money to this bKash personal number (Send Money), then give the TrxID and the screenshot.",
+        "note": "\ud83d\udca1 Send the money to this bKash personal number (Send Money), then give the TrxID and the screenshot.",
         "on": true
       },
       "nagad": {
-        "label": "🧡 Nagad",
+        "label": "\ud83e\udde1 Nagad",
         "name": "Nagad",
-        "emoji": "🧡",
+        "emoji": "\ud83e\udde1",
         "icon": "6235336389647407554",
         "currency": "BDT",
         "kind": "number",
         "account_type": "Personal (Send Money)",
         "account": "01XXXXXXXXX",
-        "note": "💡 Send the money to this Nagad personal number (Send Money), then give the TrxID and the screenshot.",
+        "note": "\ud83d\udca1 Send the money to this Nagad personal number (Send Money), then give the TrxID and the screenshot.",
         "on": true
       },
       "rocket": {
-        "label": "🚀 Rocket",
+        "label": "\ud83d\ude80 Rocket",
         "name": "Rocket",
-        "emoji": "🚀",
+        "emoji": "\ud83d\ude80",
         "icon": "6152466352880754888",
         "currency": "BDT",
         "kind": "number",
         "account_type": "Personal (Send Money)",
         "account": "01XXXXXXXXX",
-        "note": "💡 Send the money to this Rocket personal number (Send Money), then give the TrxID and the screenshot.",
+        "note": "\ud83d\udca1 Send the money to this Rocket personal number (Send Money), then give the TrxID and the screenshot.",
         "on": true
       },
       "usdt": {
-        "label": "🟡 Binance Pay",
-        "name": "Binance Pay",
-        "emoji": "🟡",
-        "icon": "6152433968827344079",
-        "currency": "USD",
-        "kind": "wallet",
-        "account_type": "Binance Pay ID",
         "account": "123456789",
+        "account_type": "Binance Pay ID",
+        "category": "crypto",
+        "currency": "USD",
+        "email": "",
+        "emoji": "\ud83d\udfe1",
+        "icon": "6152433968827344079",
+        "kind": "wallet",
+        "label": "\ud83d\udfe1 Binance Pay",
+        "logo": "",
+        "name": "Binance Pay",
         "network": "TRC20 / BEP20",
-        "trx_label": "Binance Pay Order ID",
+        "note": "\ud83d\udca1 Send USDT to this Binance Pay ID or Email, then enter the Order ID and upload screenshot.",
+        "on": true,
         "trx_digits": [
           18,
           20
         ],
-        "note": "💡 Send the USDT to this Binance Pay ID — it works 24/7. Then give the Order ID.",
-        "on": true
+        "trx_label": "Binance Pay Order ID"
       }
     },
     "force_join_channels": [],
@@ -88,7 +91,7 @@
     "trusted_mail_api_url": "",
     "trusted_mail_api_key": "",
     "trusted_mail_domain": "",
-    "web_store_url": "https://ais-dev-4gelbxmgmnveifp7z4su6e-43453002613.asia-east1.run.app/t/tn_fa1a77453ce0/store/",
+    "web_store_url": "https://ais-pre-4gelbxmgmnveifp7z4su6e-43453002613.asia-east1.run.app/s/hypq32",
     "ai_agent": {
       "provider": "gemini",
       "api_key": "",
@@ -105,19 +108,19 @@
     {
       "id": "vpn",
       "name": "ALL VPN",
-      "emoji": "🔑",
+      "emoji": "\ud83d\udd11",
       "on": true
     },
     {
       "id": "mail",
       "name": "Trusted Mail",
-      "emoji": "✉️",
+      "emoji": "\u2709\ufe0f",
       "on": true
     },
     {
       "id": "proxy",
       "name": "Proxy",
-      "emoji": "🧿",
+      "emoji": "\ud83e\uddff",
       "on": true
     }
   ],

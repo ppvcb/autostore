@@ -161,6 +161,65 @@
         </div>
       </div>
 
+      <!-- Storefront Live Tools, Redeem & Referral -->
+      <div class="card mb-3" style="border-left:4px solid #f59e0b !important;background:#f8f9fb;">
+        <div class="card-body py-3">
+          <div class="fw-semibold mb-2" style="color:#d97706;">⚡ Storefront Live Tools, Redeem &amp; Referral</div>
+          <div class="form-text mt-0 mb-2">Control which live tools, promo redeem, and referral features appear in your Mini App store</div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-4 col-sm-6">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="tool-2fa-enabled">
+                <label class="form-check-label" for="tool-2fa-enabled">2FA Authenticator ON</label>
+              </div>
+            </div>
+            <div class="col-md-4 col-sm-6">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="tool-proxy-enabled">
+                <label class="form-check-label" for="tool-proxy-enabled">Proxy Live Check ON</label>
+              </div>
+            </div>
+            <div class="col-md-4 col-sm-6">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="tool-number-enabled">
+                <label class="form-check-label" for="tool-number-enabled">Number / SIM Live ON</label>
+              </div>
+            </div>
+            <div class="col-md-4 col-sm-6">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="tool-redeem-enabled">
+                <label class="form-check-label" for="tool-redeem-enabled">Redeem Promo Codes ON</label>
+              </div>
+            </div>
+            <div class="col-md-4 col-sm-6">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="tool-referral-enabled">
+                <label class="form-check-label" for="tool-referral-enabled">Referral / Invite &amp; Earn ON</label>
+              </div>
+            </div>
+            <div class="col-md-4 col-sm-6">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="g-auto-premium-deposit">
+                <label class="form-check-label" for="g-auto-premium-deposit">Auto Premium Tier on Deposit</label>
+              </div>
+            </div>
+            <div class="col-md-4 col-sm-6">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="g-telegram-only">
+                <label class="form-check-label" for="g-telegram-only">Telegram Mini App Only (Block Browser)</label>
+              </div>
+            </div>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Referral Deposit Commission (% · Active 30 Days)</label>
+              <input type="number" class="form-control" id="ref-comm-pct" min="0" max="100" step="0.5" placeholder="5">
+              <div class="form-text">Earned on referred users' deposits for 30 days after they join.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <button class="btn btn-primary mb-4" onclick="saveGeneral()"><i class="fa-solid fa-save me-1"></i>Save General</button>
 
       <hr>
@@ -241,6 +300,94 @@
         </div>
       </div>
 
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <div class="fw-semibold small text-muted">Configured Methods (synced with Bot &amp; Mini App)</div>
+        <button type="button" class="btn btn-sm btn-success" onclick="toggleAddPmBox()">
+          <i class="fa-solid fa-plus me-1"></i>Add Payment Method
+        </button>
+      </div>
+
+      <!-- Add New Payment Method Panel -->
+      <div id="add-pm-box" class="card mb-3 border-success d-none" style="background:rgba(25,135,84,0.04);">
+        <div class="card-body py-3 px-3">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <div class="fw-semibold text-success"><i class="fa-solid fa-circle-plus me-1"></i>New Payment Method</div>
+            <button type="button" class="btn-close btn-sm" onclick="toggleAddPmBox(false)" aria-label="Close"></button>
+          </div>
+          <div class="mb-2 d-flex flex-wrap gap-1 align-items-center">
+            <span class="small text-muted me-1">Quick Add:</span>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:11px;" onclick="pmFillPreset('upay','Upay','💚','local','Personal (Send Money)','')">+ Upay</button>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:11px;" onclick="pmFillPreset('cellfin','CellFin','💎','local','Personal / Bank','')">+ CellFin</button>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:11px;" onclick="pmFillPreset('tap','Tap','🔷','local','Personal (Send Money)','')">+ Tap</button>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:11px;" onclick="pmFillPreset('bitget','Bitget','⚡','crypto','Bitget Pay ID','Bitget Pay / UID')">+ Bitget</button>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:11px;" onclick="pmFillPreset('gateio','Gate.io','🌐','crypto','Gate.io UID / Pay ID','Gate.io Pay / UID')">+ Gate.io</button>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:11px;" onclick="pmFillPreset('usdt_trc20','USDT (TRC20)','🟢','crypto','TRC20 Address','TRON (TRC20)')">+ USDT TRC20</button>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:11px;" onclick="pmFillPreset('bitcoin','Bitcoin (BTC)','₿','crypto','Bitcoin Address','Bitcoin Network')">+ Bitcoin</button>
+          </div>
+          <div class="row g-2">
+            <div class="col-md-4">
+              <label class="form-label small mb-1">Method Name *</label>
+              <input type="text" class="form-control form-control-sm" id="pm-new-name" placeholder="e.g. Upay or USDT BEP20" oninput="pmAutoSlugNew()">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Method Key *</label>
+              <input type="text" class="form-control form-control-sm" id="pm-new-key" placeholder="e.g. upay">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Section / Category</label>
+              <select class="form-select form-select-sm" id="pm-new-cat" onchange="pmNewCatSync()">
+                <option value="local">📱 Local Mobile Banking (BDT)</option>
+                <option value="crypto">🪙 Crypto / Exchange Wallet (USD)</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small mb-1">Emoji</label>
+              <div class="input-group input-group-sm">
+                <input type="text" class="form-control form-control-sm text-center" id="pm-emoji-new" value="💳" maxlength="22">
+                <button class="btn btn-outline-secondary pc-open" type="button" onclick="pmOpenPicker('new')">😀</button>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small mb-1">Account / Wallet / Pay ID *</label>
+              <input type="text" class="form-control form-control-sm" id="pm-new-acc" placeholder="01XXXXXXXXX or wallet address">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small mb-1">Account Type</label>
+              <input type="text" class="form-control form-control-sm" id="pm-new-atype" value="Personal (Send Money)" placeholder="Personal (Send Money) / TRC20">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small mb-1">Currency</label>
+              <select class="form-select form-select-sm" id="pm-new-cur">
+                <option value="BDT">BDT (TK)</option>
+                <option value="USD">USD (1:1)</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small mb-1">Min (opt.)</label>
+              <input type="number" class="form-control form-control-sm" id="pm-new-min" step="0.01" min="0" placeholder="Global">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small mb-1">Email / Secondary Address (optional)</label>
+              <input type="text" class="form-control form-control-sm" id="pm-new-email" placeholder="Optional email or BEP20 address">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small mb-1">Network / Subtitle (optional)</label>
+              <input type="text" class="form-control form-control-sm" id="pm-new-net" placeholder="e.g. TRC20 / BEP20 or Instant">
+            </div>
+            <div class="col-12">
+              <label class="form-label small mb-1">Customer Instruction Note (optional)</label>
+              <input type="text" class="form-control form-control-sm" id="pm-new-note" placeholder="💡 Send money and submit TrxID + screenshot">
+            </div>
+          </div>
+          <div class="mt-2 d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-success" onclick="addNewPaymentMethod()">
+              <i class="fa-solid fa-check me-1"></i>Add &amp; Save Method
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleAddPmBox(false)">Cancel</button>
+          </div>
+        </div>
+      </div>
+
       <div id="payment-methods-list">Loading...</div>
       <button class="btn btn-primary mt-3" onclick="savePaymentMethods()"><i class="fa-solid fa-save me-1"></i>Save Payment Methods</button>
     </div>
@@ -253,12 +400,12 @@
     <div class="card-body">
       <h6 class="mb-3">Support Settings</h6>
       <div class="mb-3">
-        <label class="form-label">Admin Username (Telegram)</label>
+        <label class="form-label">Admin Username / Link (Telegram)</label>
         <div class="input-group">
           <span class="input-group-text">@</span>
-          <input type="text" class="form-control" id="s-admin-username" placeholder="yourname">
+          <input type="text" class="form-control" id="s-admin-username" placeholder="yourname or https://t.me/yourname">
         </div>
-        <div class="form-text">When a customer presses the Support button, a chat opens with this username.</div>
+        <div class="form-text">When a customer presses the Support button, a chat opens with this username (<code>@name</code>, <code>name</code>, or <code>https://t.me/name</code> all work).</div>
       </div>
 
       <button class="btn btn-primary mt-1" onclick="saveSupport()">
@@ -1182,6 +1329,24 @@ async function loadSettings() {
   if (bizPacks) bizPacks.value =
     (settingsData.business_packs || [1000, 2000, 3000, 10000]).join(', ');
 
+  // ---- Storefront Live Tools & Referral ----
+  const t2fa = document.getElementById('tool-2fa-enabled');
+  if (t2fa) t2fa.checked = settingsData.tools_2fa_enabled !== false;
+  const tProxy = document.getElementById('tool-proxy-enabled');
+  if (tProxy) tProxy.checked = settingsData.tools_proxy_enabled !== false;
+  const tNum = document.getElementById('tool-number-enabled');
+  if (tNum) tNum.checked = settingsData.tools_number_enabled !== false;
+  const tRedeem = document.getElementById('tool-redeem-enabled');
+  if (tRedeem) tRedeem.checked = settingsData.redeem_enabled !== false;
+  const tRef = document.getElementById('tool-referral-enabled');
+  if (tRef) tRef.checked = settingsData.referral_enabled !== false;
+  const tPrem = document.getElementById('g-auto-premium-deposit');
+  if (tPrem) tPrem.checked = settingsData.auto_premium_on_deposit !== false;
+  const tTgOnly = document.getElementById('g-telegram-only');
+  if (tTgOnly) tTgOnly.checked = !!settingsData.telegram_only;
+  const rComm = document.getElementById('ref-comm-pct');
+  if (rComm) rComm.value = (settingsData.referral_commission != null) ? settingsData.referral_commission : 5;
+
   // ---- bKash SMS webhook secret (show the value actually in force) ----
   renderSmsSecretState(
     settingsData.sms_webhook_secret,
@@ -1212,16 +1377,34 @@ async function loadSettings() {
 
 function renderPaymentMethods(pmc) {
   const container = document.getElementById('payment-methods-list');
-  if (!Object.keys(pmc).length) { container.innerHTML = '<p class="text-muted">No payment methods configured.</p>'; return; }
-  container.innerHTML = Object.entries(pmc).map(([key, m]) => `
-    <div class="card mb-2 pm-card">
+  if (!Object.keys(pmc).length) {
+    container.innerHTML = '<p class="text-muted">No payment methods configured. Click <b>Add Payment Method</b> above to create one.</p>';
+    return;
+  }
+  container.innerHTML = Object.entries(pmc).map(([key, m]) => {
+    const curVal = String(m.currency || (String(m.category || '').toLowerCase() === 'local' ? 'BDT' : 'USD')).toUpperCase() === 'BDT' ? 'BDT' : 'USD';
+    const catVal = (String(m.category || '').toLowerCase() === 'local' || (String(m.category || '') === '' && curVal === 'BDT')) ? 'local' : 'crypto';
+    const catBadge = catVal === 'local'
+      ? '<span class="badge bg-info text-dark" style="font-size:10px;">📱 Local</span>'
+      : '<span class="badge bg-warning text-dark" style="font-size:10px;">🪙 Crypto</span>';
+    return `
+    <div class="card mb-2 pm-card" id="pm-card-${key}">
       <div class="card-body py-2 px-3">
-        <div class="d-flex align-items-center gap-2 mb-2">
+        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
           <span class="pm-face" id="pm-face-${key}">${renderFace(key, m)}</span>
-          <span class="fw-semibold">${escHtml(m.name || key)}</span>
-          <div class="form-check form-switch ms-auto mb-0">
-            <input class="form-check-input" type="checkbox" id="pm-on-${key}" ${m.on !== false ? 'checked' : ''}>
-            <label class="form-check-label" for="pm-on-${key}">Enabled</label>
+          <input type="text" class="form-control form-control-sm fw-semibold" id="pm-name-${key}"
+                 value="${escHtml(m.name || key)}" style="max-width:175px;" placeholder="Display name">
+          ${catBadge}
+          <code class="small text-muted">${escHtml(key)}</code>
+          <div class="ms-auto d-flex align-items-center gap-3">
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="pm-on-${key}" ${m.on !== false ? 'checked' : ''}>
+              <label class="form-check-label" for="pm-on-${key}">Enabled</label>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" id="pm-del-${key}"
+                    onclick="pmDeleteMethod('${key}')" title="Delete method">
+              <i class="fa-solid fa-trash"></i>
+            </button>
           </div>
         </div>
         <div class="pm-grid">
@@ -1241,14 +1424,12 @@ function renderPaymentMethods(pmc) {
               </label>
             </div>
             <div class="form-text" style="font-size:11px;line-height:1.35;margin-top:2px">
-              Inside Telegram a button can only draw Telegram's own emoji — so use the
-              🏷 <b>Premium emoji id</b> to shine inside the button.
-              An <b>uploaded picture</b> is shown with the payment instructions
-              (the customer sees your real logo), not inside the button.
+              Inside Telegram use 🏷 <b>Premium emoji id</b> or any emoji.
+              An <b>uploaded picture</b> shows on the Mini App card &amp; Bot instruction.
             </div>
           </div>
           <div class="pm-cell pm-cell-acc">
-            <label class="form-label small mb-1">Account</label>
+            <label class="form-label small mb-1">Account / Wallet / ID</label>
             <input type="text" class="form-control form-control-sm" id="pm-acc-${key}" value="${escHtml(m.account || '')}">
           </div>
           <div class="pm-cell pm-cell-type">
@@ -1256,14 +1437,36 @@ function renderPaymentMethods(pmc) {
             <input type="text" class="form-control form-control-sm" id="pm-atype-${key}" value="${escHtml(m.account_type || '')}">
           </div>
         </div>
-        <div class="mt-2">
-          <label class="form-label small mb-1">Payment currency
-            <span class="text-muted">(BDT converts by the Dollar Rate — USD credits 1:1)</span></label>
-          <select class="form-select form-select-sm" id="pm-cur-${key}"
-                  onchange="pmSetCurrency('${key}', this.value)">
-            <option value="BDT" ${String(m.currency || '').toUpperCase() === 'BDT' ? 'selected' : ''}>BDT — TK (converted)</option>
-            <option value="USD" ${String(m.currency || 'USD').toUpperCase() === 'USD' ? 'selected' : ''}>USD — shop currency (1:1)</option>
-          </select>
+        <div class="row g-2 mt-1">
+          <div class="col-md-4">
+            <label class="form-label small mb-1">Section / Category</label>
+            <select class="form-select form-select-sm" id="pm-cat-${key}" onchange="pmSetCategory('${key}', this.value)">
+              <option value="local" ${catVal === 'local' ? 'selected' : ''}>📱 Local Mobile Banking</option>
+              <option value="crypto" ${catVal === 'crypto' ? 'selected' : ''}>🪙 Crypto / Exchange Wallet</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small mb-1">Payment Currency</label>
+            <select class="form-select form-select-sm" id="pm-cur-${key}" onchange="pmSetCurrency('${key}', this.value)">
+              <option value="BDT" ${curVal === 'BDT' ? 'selected' : ''}>BDT — TK (converted)</option>
+              <option value="USD" ${curVal === 'USD' ? 'selected' : ''}>USD — shop currency (1:1)</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small mb-1">Custom Min (0 = Global)</label>
+            <input type="number" class="form-control form-control-sm" id="pm-min-${key}" step="0.01" min="0"
+                   value="${m.min_amount ? escHtml(m.min_amount) : ''}" placeholder="Global min">
+          </div>
+        </div>
+        <div class="row g-2 mt-1">
+          <div class="col-md-6">
+            <label class="form-label small mb-1">Email / Secondary Address <span class="text-muted">(optional)</span></label>
+            <input type="text" class="form-control form-control-sm" id="pm-email-${key}" value="${escHtml(m.email || '')}" placeholder="e.g. pay@example.com or BEP20 address">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-1">Network / Subtitle <span class="text-muted">(optional)</span></label>
+            <input type="text" class="form-control form-control-sm" id="pm-net-${key}" value="${escHtml(m.network || '')}" placeholder="e.g. TRC20 / BEP20">
+          </div>
         </div>
         <div class="mt-2">
           <label class="form-label small mb-1">Note shown to customer <span class="text-muted">(instruction under the number)</span></label>
@@ -1271,8 +1474,8 @@ function renderPaymentMethods(pmc) {
                     placeholder="💡 Write here how the customer receives it…">${escHtml(m.note || '')}</textarea>
         </div>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
 
 // ---- Branded SVG logos for known payment methods ----
@@ -1610,6 +1813,14 @@ async function saveGeneral() {
     business_min_qty: parseInt(document.getElementById('biz-min').value, 10) || 1000,
     business_discount: parseFloat(document.getElementById('biz-disc').value) || 0,
     business_packs: packs.length ? packs : [1000, 2000, 3000, 10000],
+    tools_2fa_enabled: !!document.getElementById('tool-2fa-enabled')?.checked,
+    tools_proxy_enabled: !!document.getElementById('tool-proxy-enabled')?.checked,
+    tools_number_enabled: !!document.getElementById('tool-number-enabled')?.checked,
+    redeem_enabled: !!document.getElementById('tool-redeem-enabled')?.checked,
+    referral_enabled: !!document.getElementById('tool-referral-enabled')?.checked,
+    auto_premium_on_deposit: !!document.getElementById('g-auto-premium-deposit')?.checked,
+    telegram_only: !!document.getElementById('g-telegram-only')?.checked,
+    referral_commission: parseFloat(document.getElementById('ref-comm-pct')?.value || '0') || 0,
   };
   await doSave(body, 'General settings saved!');
 }
@@ -1652,9 +1863,11 @@ async function saveBotCredentials() {
 }
 
 async function saveSupport() {
-  const body = {
-    admin_username: document.getElementById('s-admin-username').value.replace(/^@/,''),
-  };
+  let raw = (document.getElementById('s-admin-username').value || '').trim();
+  if (/t\.me\//i.test(raw)) raw = raw.split(/t\.me\//i)[1].split(/[?#]/)[0];
+  raw = raw.replace(/^[@/]+/, '').replace(/\/+$/, '').trim();
+  document.getElementById('s-admin-username').value = raw;
+  const body = { admin_username: raw };
   await doSave(body, 'Support settings saved!');
 }
 
@@ -1796,58 +2009,182 @@ function pmMinPreview() {
   el.textContent = text;
 }
 
-// 💱 The money a method takes: BDT rows are converted by the rate, USD
-// rows credit 1:1. Kept in pmcData directly so Save always carries it.
+// 💱 The money a method takes & its section (local / crypto).
 function pmSetCurrency(key, val) {
   const v = String(val || '').toUpperCase() === 'BDT' ? 'BDT' : 'USD';
   if (pmcData && pmcData[key]) pmcData[key].currency = v;
 }
+function pmSetCategory(key, val) {
+  const c = String(val || '').toLowerCase() === 'local' ? 'local' : 'crypto';
+  if (pmcData && pmcData[key]) {
+    pmcData[key].category = c;
+    const curSel = document.getElementById('pm-cur-' + key);
+    const wantCur = c === 'local' ? 'BDT' : 'USD';
+    pmcData[key].currency = wantCur;
+    if (curSel) curSel.value = wantCur;
+  }
+}
 
-async function savePaymentMethods() {
-  // Money rules first — validated exactly like the Telegram panel so a
-  // blank/zero minimum can never slip in from one side only.
-  const md = parseFloat(document.getElementById('pm-min-deposit').value);
-  if (!(md > 0)) {
-    alert('Minimum Deposit must be a number greater than zero (e.g. 10).');
-    document.getElementById('pm-min-deposit').focus();
-    return;
+let _pmNewKeyTouched = false;
+function toggleAddPmBox(forceState) {
+  const box = document.getElementById('add-pm-box');
+  if (!box) return;
+  const show = typeof forceState === 'boolean' ? forceState : box.classList.contains('d-none');
+  box.classList.toggle('d-none', !show);
+  if (show) {
+    _pmNewKeyTouched = false;
+    document.getElementById('pm-new-name')?.focus();
   }
-  const cur = document.getElementById('pm-currency').value.trim();
-  if (!cur) {
-    alert('Currency code is required (e.g. USDT, TK, BDT).');
-    document.getElementById('pm-currency').focus();
-    return;
+}
+function pmAutoSlugNew() {
+  if (_pmNewKeyTouched) return;
+  const nm = document.getElementById('pm-new-name')?.value || '';
+  const kEl = document.getElementById('pm-new-key');
+  if (kEl) {
+    kEl.value = nm.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
   }
-  const rate = parseFloat(document.getElementById('pm-dollar-rate').value);
-  if (!(rate > 0)) {
-    alert('Dollar Rate must be a number greater than zero (TK per 1 USD, e.g. 127).');
-    document.getElementById('pm-dollar-rate').focus();
-    return;
+}
+function pmNewCatSync() {
+  const cat = document.getElementById('pm-new-cat')?.value || 'local';
+  const curSel = document.getElementById('pm-new-cur');
+  const atEl = document.getElementById('pm-new-atype');
+  if (curSel) curSel.value = cat === 'local' ? 'BDT' : 'USD';
+  if (atEl && (!atEl.value || atEl.value === 'Personal (Send Money)' || atEl.value === 'Wallet / Pay ID')) {
+    atEl.value = cat === 'local' ? 'Personal (Send Money)' : 'Wallet / Pay ID';
   }
+}
+function pmFillPreset(key, name, emoji, cat, atype, net) {
+  _pmNewKeyTouched = true;
+  document.getElementById('pm-new-key').value = key;
+  document.getElementById('pm-new-name').value = name;
+  document.getElementById('pm-emoji-new').value = emoji;
+  document.getElementById('pm-new-cat').value = cat;
+  document.getElementById('pm-new-cur').value = cat === 'local' ? 'BDT' : 'USD';
+  document.getElementById('pm-new-atype').value = atype;
+  document.getElementById('pm-new-net').value = net || '';
+  document.getElementById('pm-new-acc')?.focus();
+}
+function pmCollectFormData() {
   const updated = {};
   for (const [key, m] of Object.entries(pmcData)) {
     const emojiVal = (document.getElementById('pm-emoji-' + key)?.value ?? m.emoji ?? '').trim();
-    // pmcData[key].logo is kept in sync by pmPickEmoji/pmUploadLogo —
-    // an uploaded logo clears the emoji, typing an emoji clears the logo.
     const logoVal = m.logo || '';
-    updated[key] = Object.assign({}, m, {
+    const catVal = document.getElementById('pm-cat-' + key)?.value || m.category || 'crypto';
+    const curVal = document.getElementById('pm-cur-' + key)?.value || m.currency || (catVal === 'local' ? 'BDT' : 'USD');
+    const nameVal = (document.getElementById('pm-name-' + key)?.value ?? m.name ?? key).trim() || key;
+    const minVal = parseFloat(document.getElementById('pm-min-' + key)?.value || '0') || 0;
+    const row = Object.assign({}, m, {
+      name: nameVal,
+      label: (emojiVal && !isEmoId(emojiVal)) ? (emojiVal + ' ' + nameVal) : nameVal,
       on: document.getElementById('pm-on-' + key)?.checked ?? m.on,
       account: document.getElementById('pm-acc-' + key)?.value ?? m.account,
       account_type: document.getElementById('pm-atype-' + key)?.value ?? m.account_type,
+      email: (document.getElementById('pm-email-' + key)?.value ?? m.email ?? '').trim(),
+      network: (document.getElementById('pm-net-' + key)?.value ?? m.network ?? '').trim(),
       note: (document.getElementById('pm-note-' + key)?.value ?? m.note ?? '').trim(),
       emoji: emojiVal,
       logo: logoVal,
-      // 💱 kept current by pmSetCurrency (the dropdown writes it live)
-      currency: pmcData[key]?.currency || 'USD',
+      category: catVal,
+      kind: catVal === 'local' ? 'number' : 'wallet',
+      currency: curVal,
     });
+    if (minVal > 0) row.min_amount = Math.round(minVal * 100) / 100;
+    else delete row.min_amount;
+    updated[key] = row;
   }
+  return updated;
+}
+async function addNewPaymentMethod() {
+  const rawName = (document.getElementById('pm-new-name')?.value || '').trim();
+  const rawKey = (document.getElementById('pm-new-key')?.value || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  const cat = document.getElementById('pm-new-cat')?.value === 'local' ? 'local' : 'crypto';
+  const cur = document.getElementById('pm-new-cur')?.value === 'BDT' ? 'BDT' : 'USD';
+  const emoji = (document.getElementById('pm-emoji-new')?.value || '').trim() || (cat === 'local' ? '📱' : '🪙');
+  const acc = (document.getElementById('pm-new-acc')?.value || '').trim();
+  const atype = (document.getElementById('pm-new-atype')?.value || '').trim() || (cat === 'local' ? 'Personal (Send Money)' : 'Wallet / Pay ID');
+  const email = (document.getElementById('pm-new-email')?.value || '').trim();
+  const net = (document.getElementById('pm-new-net')?.value || '').trim();
+  const note = (document.getElementById('pm-new-note')?.value || '').trim();
+  const minAmt = parseFloat(document.getElementById('pm-new-min')?.value || '0') || 0;
+  if (!rawName) { showToast('Method name is required', 'danger'); document.getElementById('pm-new-name')?.focus(); return; }
+  if (!rawKey) { showToast('Method key is required (letters/numbers/underscore)', 'danger'); document.getElementById('pm-new-key')?.focus(); return; }
+  if (pmcData[rawKey]) { showToast('Key "' + rawKey + '" already exists — edit it below or pick another key', 'warning'); return; }
+  pmcData = pmCollectFormData();
+  const entry = {
+    name: rawName,
+    label: isEmoId(emoji) ? rawName : `${emoji} ${rawName}`.trim(),
+    emoji,
+    logo: '',
+    kind: cat === 'local' ? 'number' : 'wallet',
+    category: cat,
+    currency: cur,
+    account_type: atype,
+    account: acc,
+    email,
+    network: net,
+    note,
+    on: true,
+  };
+  if (minAmt > 0) entry.min_amount = Math.round(minAmt * 100) / 100;
+  pmcData[rawKey] = entry;
+  renderPaymentMethods(pmcData);
+  const saved = await savePaymentMethods(rawName + ' added & saved!');
+  if (saved) {
+    ['pm-new-name', 'pm-new-key', 'pm-new-acc', 'pm-new-email', 'pm-new-net', 'pm-new-note', 'pm-new-min'].forEach(id => {
+      const el = document.getElementById(id); if (el) el.value = '';
+    });
+    toggleAddPmBox(false);
+  }
+}
+const _pmDeleteArm = {};
+async function pmDeleteMethod(key) {
+  const btn = document.getElementById('pm-del-' + key);
+  if (!_pmDeleteArm[key]) {
+    _pmDeleteArm[key] = setTimeout(() => {
+      delete _pmDeleteArm[key];
+      if (btn) btn.innerHTML = '<i class="fa-solid fa-trash"></i>';
+    }, 3000);
+    if (btn) btn.innerHTML = 'Confirm?';
+    return;
+  }
+  clearTimeout(_pmDeleteArm[key]);
+  delete _pmDeleteArm[key];
+  pmcData = pmCollectFormData();
+  const label = (pmcData[key] && pmcData[key].name) || key;
+  delete pmcData[key];
+  renderPaymentMethods(pmcData);
+  await savePaymentMethods(label + ' deleted & saved!');
+}
+
+async function savePaymentMethods(customToastMsg) {
+  const md = parseFloat(document.getElementById('pm-min-deposit').value);
+  if (!(md > 0)) {
+    showToast('Minimum Deposit must be greater than zero (e.g. 1)', 'danger');
+    document.getElementById('pm-min-deposit').focus();
+    return false;
+  }
+  const cur = document.getElementById('pm-currency').value.trim();
+  if (!cur) {
+    showToast('Currency code is required (e.g. USDT, TK, BDT)', 'danger');
+    document.getElementById('pm-currency').focus();
+    return false;
+  }
+  const rate = parseFloat(document.getElementById('pm-dollar-rate').value);
+  if (!(rate > 0)) {
+    showToast('Dollar Rate must be greater than zero (e.g. 127)', 'danger');
+    document.getElementById('pm-dollar-rate').focus();
+    return false;
+  }
+  const updated = pmCollectFormData();
+  pmcData = updated;
   await doSave({
     payment_methods_config: updated,
-    // money setup rides along so the whole tab saves in one click
     min_deposit: md,
     currency: cur,
     dollar_rate: rate,
-  }, 'Payment methods saved!');
+  }, customToastMsg || 'Payment methods saved!');
+  renderPaymentMethods(pmcData);
+  return true;
 }
 
 // ---- Force Join (Settings tab) ----

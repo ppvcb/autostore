@@ -19,18 +19,37 @@ const CORE_PACKAGES = [
   'psutil==6.1.0',
   'requests==2.32.3',
   'PySocks==1.7.1',
+  'cryptography==44.0.0',
+  'paramiko==3.5.1',
+  'mysql-connector-python==9.3.0',
   'python-telegram-bot[job-queue]==21.10',
 ];
 
-function checkMods(pyPath) {
+function checkMods(pyPath, includeOptional = false) {
   try {
     if (!pyPath) return false;
     if (path.isAbsolute(pyPath) && !fs.existsSync(pyPath)) return false;
-    execFileSync(pyPath, ['-c', 'import flask, flask_session, msgspec, psutil, requests, telegram'], {
+    const stmt = includeOptional
+      ? 'import flask, flask_session, msgspec, psutil, requests, telegram, paramiko, cryptography'
+      : 'import flask, flask_session, msgspec, psutil, requests, telegram';
+    execFileSync(pyPath, ['-c', stmt], {
       stdio: 'ignore',
       timeout: 8000,
     });
     return true;
+  } catch {
+    return false;
+  }
+}
+
+function ensureMissingPkgs(pyPath) {
+  try {
+    execFileSync(
+      pyPath,
+      ['-m', 'pip', 'install', '--no-cache-dir', '--prefer-binary', ...CORE_PACKAGES],
+      {stdio: 'inherit', timeout: 240000},
+    );
+    return checkMods(pyPath, true);
   } catch {
     return false;
   }
@@ -88,7 +107,7 @@ async function setupViaUv(venvDir) {
     env,
     timeout: 180000,
   });
-  return checkMods(PY_BIN);
+  return checkMods(PY_BIN, true);
 }
 
 async function main() {
@@ -101,9 +120,16 @@ async function main() {
   ].filter(Boolean);
 
   for (const c of candidates) {
-    if (checkMods(c)) {
+    if (checkMods(c, true)) {
       console.log(`[setup-python] Python runtime ready: ${c}`);
       return;
+    }
+    if (checkMods(c, false)) {
+      console.log(`[setup-python] Updating Python runtime packages in ${c}...`);
+      if (ensureMissingPkgs(c)) {
+        console.log(`[setup-python] Python runtime updated & ready: ${c}`);
+        return;
+      }
     }
   }
 

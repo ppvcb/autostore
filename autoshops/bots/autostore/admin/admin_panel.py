@@ -957,6 +957,8 @@ async def approve_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE,
     dep["handled_at"] = now()
 
     balance = await db.add_balance(dep["user_id"], amount)
+    if db.upgrade_user_on_deposit(dep["user_id"]):
+        await db.save()
 
     # A part-paid deposit must not silently look complete. `remaining`
     # already reflects the money just written above — never subtract the
@@ -982,27 +984,28 @@ async def approve_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE,
     reward = ""
     payer = db.get_user(dep["user_id"]) or {}
     ref_by = payer.get("ref_by")
-    if ref_by and int(ref_by) != int(dep["user_id"]):
+    if (ref_by and int(ref_by) != int(dep["user_id"])
+            and db.setting("referral_enabled") is not False
+            and db.referral_commission_eligible(payer)):
         rate = float(db.setting("referral_commission") or 0)
         if rate > 0:
             referrer = db.get_user(int(ref_by))
             if referrer:
-                commission = safe_float(amount * rate / 100.0)
-                referrer["ref_earnings"] = safe_float(
-                    referrer.get("ref_earnings", 0) + commission
-                )
-                referrer["balance"] = safe_float(
-                    referrer.get("balance", 0) + commission
-                )
-                await db.save()
-                await safe_send(
-                    context.bot, int(ref_by),
-                    "🎁 *Referral commission!*\n━━━━━━━━━━━━━━━━━\n"
-                    f"Your referral user made a deposit.\n"
-                    f"💰 Commission: *+{money(commission)} {db.currency}*\n"
-                    f"🏦 Balance: *{money(referrer['balance'])} {db.currency}*",
-                )
-                reward = f"\n🎁 Referral commission: +{money(commission)} {db.currency}"
+                commission = round(safe_float(amount * rate / 100.0), 2)
+                if commission > 0:
+                    referrer["ref_earnings"] = round(safe_float(
+                        referrer.get("ref_earnings", 0)) + commission, 2)
+                    referrer["balance"] = round(safe_float(
+                        referrer.get("balance", 0)) + commission, 2)
+                    await db.save()
+                    await safe_send(
+                        context.bot, int(ref_by),
+                        "🎁 *Referral commission!*\n━━━━━━━━━━━━━━━━━\n"
+                        f"Your referral user made a deposit.\n"
+                        f"💰 Commission: *+{money(commission)} {db.currency}*\n"
+                        f"🏦 Balance: *{money(referrer['balance'])} {db.currency}*",
+                    )
+                    reward = f"\n🎁 Referral commission: +{money(commission)} {db.currency}"
 
     await _drop_waiting(dep, context.bot)
     await safe_send(
@@ -6116,7 +6119,7 @@ HELPER_FORBIDDEN_EXACT = frozenset({
 })
 HELPER_FORBIDDEN_PREFIXES = (
     "au:", "ub:", "st:", "db:", "ad:set:",
-    "ptm:", "pmd:", "pmn", "pen:", "fjm:", "icn:", "biz:",
+    "ptm:", "pmd:", "pmn", "pmtype:", "pen:", "fjm:", "icn:", "biz:",
     "pcrc:",   # 💱 per-method currency flip — a settings call
     "rmadm:", "rmhlp:", "admu:", "bc:", "ap:",
     "ad:users",   # paginated list: ad:users, ad:users:2:buyers, ...
@@ -6197,7 +6200,7 @@ def _helper_denied(user_id: int, data: str) -> bool:
 ADMIN_CALLBACK_PREFIXES = (
     "ad:", "dp:", "dn:", "ds:", "du:", "dfa:", "ov:", "oa:", "or:", "orx:", "pm:", "ps:", "pr:", "pd:",
     "ct:", "cd:", "cacat:", "cacatnew", "cadd", "sc:", "k:", "au:", "ub:", "st:", "stm",
-    "bc:", "noop", "ptm:", "pmd:", "pmn", "ba:", "wk:", "wskip", "clr:",
+    "bc:", "noop", "ptm:", "pmd:", "pmn", "pmtype:", "ba:", "wk:", "wskip", "clr:",
     "dtm:", "pen:", "addadm", "rmadm:", "db:", "icn:", "fjm:", "biz:",
     "admu:", "ref:", "oa:", "or:",
     "pcrc:",   # 💱 per-method currency flip (BDT ↔ USD)

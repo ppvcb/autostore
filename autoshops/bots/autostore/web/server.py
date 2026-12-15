@@ -657,7 +657,7 @@ def index():
         return redirect(panel_prefix() + "/admin/dashboard")
     if config.get_active_tenant_id():
         return redirect(panel_prefix() + "/admin/login")
-    return redirect("/admin/login?panel=super")
+    return redirect("/admin/login")
 
 
 @app.route("/hub/status")
@@ -1087,7 +1087,7 @@ def admin_terminal():
 
     node_id = str(body.get("node_id") or "").strip()
     tenant_id = str(body.get("tenant_id") or "").strip()
-    max_len = 2000 if node_id else 400
+    max_len = 4000 if node_id else 400
     if len(cmd) > max_len:
         return jsonify({"ok": False, "error": f"Command too long (max {max_len} chars)"}), 400
 
@@ -1114,7 +1114,7 @@ def admin_terminal():
                     agent_url + "/",
                     headers={"X-Agent-Key": str(nd.get("agent_key") or "")},
                     json={"cmd": cmd, "cwd": req_cwd or "/"},
-                    timeout=95,
+                    timeout=245,
                 )
                 j = r.json()
                 if not j.get("ok"):
@@ -1135,7 +1135,7 @@ def admin_terminal():
                     return jsonify({"ok": False, "error": f"VPS Agent error: {exc}"}), 502
 
         if has_ssh:
-            res = vps_ssh.run_ssh_command(nd, cmd, cwd=req_cwd, timeout=90.0)
+            res = vps_ssh.run_ssh_command(nd, cmd, cwd=req_cwd, timeout=240)
             status = int(res.pop("status", 200 if res.get("ok") else 502))
             res["target"] = nd.get("name") or node_id
             res["via"] = "ssh"
@@ -1178,14 +1178,25 @@ def admin_terminal():
         return jsonify({"ok": False, "error": "Command blocked. Package installs and destructive operations are not allowed."}), 403
 
     try:
+        local_env = dict(os.environ)
+        home_dir = os.path.expanduser("~")
+        extra_paths = [
+            os.path.dirname(sys.executable),
+            "/usr/local/go/bin",
+            os.path.join(home_dir, ".cargo", "bin"),
+            os.path.join(home_dir, ".bun", "bin"),
+            os.path.join(home_dir, ".deno", "bin"),
+            os.path.join(home_dir, ".local", "bin"),
+        ]
+        local_env["PATH"] = os.pathsep.join([p for p in extra_paths if p] + [local_env.get("PATH", "")])
         result = subprocess.run(
-            cmd, shell=True, cwd=cwd,
-            capture_output=True, timeout=15,
+            cmd, shell=True, cwd=cwd, env=local_env,
+            capture_output=True, timeout=20,
             text=True, encoding="utf-8", errors="replace",
         )
         output = ((result.stdout or "") + (result.stderr or ""))[:8000]
     except subprocess.TimeoutExpired:
-        return jsonify({"ok": False, "error": "Command timed out (15s)"}), 408
+        return jsonify({"ok": False, "error": "Command timed out (20s)"}), 408
     except Exception as exc:
         return jsonify({"ok": False, "error": str(exc)}), 500
     return jsonify({"ok": True, "output": output, "cwd": cwd})

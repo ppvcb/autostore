@@ -28,5 +28,10 @@ PySocks==1.7.1
 # start cleanly without it after install.
 mysql-connector-python==9.3.0
 
+# SSH Client library for VPS Hosting & Remote Terminal management
+paramiko==3.5.1
+cryptography==44.0.0
+
 # Production WSGI server (optional standalone Python entrypoint)
 gunicorn==23.0.0
+

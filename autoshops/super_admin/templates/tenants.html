@@ -822,7 +822,11 @@ async function quickAct(id,act){
   try{
     const r=await window.apiFetch('/admin/api/tenants/'+id+'/'+act,{method:'POST'});
     const j=await readJsonSafe(r);
-    if(!r.ok || !j.ok)showAlert(j.error||'Failed');
+    if(!r.ok || !j.ok){
+      showAlert(j.error||'Failed');
+    } else {
+      showAlert(j.message || ('Bot ' + (act==='start'?'started':'stopped') + '.'), 'success');
+    }
     await loadTenants();
     if(VIEW_ID===id) refreshView();
   }catch(e){showAlert('Network error: '+e);}
@@ -903,6 +907,7 @@ async function refreshView(){
     :'<span class="badge bg-secondary">STOPPED</span>';
   document.getElementById('tv-btn-start').style.display=live?'none':'';
   document.getElementById('tv-btn-stop').style.display=live?'':'none';
+  document.getElementById('tv-btn-restart').style.display=live?'':'none';
 
   const st=t.stats||{};
   const plan=PLANS.find(p=>p.id===t.package_id)||{};
@@ -970,6 +975,7 @@ async function tvAct(act){
     const r=await window.apiFetch('/admin/api/tenants/'+VIEW_ID+'/'+act,{method:'POST'});
     const j=await readJsonSafe(r);
     if(!r.ok || !j.ok){showAlert(j.error||'Failed');return;}
+    showAlert(j.message || ('Action '+act+' completed.'), 'success');
     await loadTenants();
     refreshView();
   }catch(e){showAlert('Network error: '+e);}
@@ -1092,7 +1098,9 @@ async function runTermCmd(overrideCmd){
 
 window.onReady(function () {
   loadTenants();
-  setInterval(loadTenants, 12000);
+  setInterval(()=>{ if(!document.hidden) loadTenants(); }, 6000);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) loadTenants(); });
+  window.addEventListener('focus', ()=>{ loadTenants(); });
 });
 </script>
 {% endblock %}

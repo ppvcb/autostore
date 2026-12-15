@@ -1160,6 +1160,53 @@ def node_agent_script(node_id):
     return jsonify({"ok": True, "agent_key": key, "port": 9105, "command": script})
 
 
+@super_bp.route("/runtimes/catalog", methods=["GET"])
+@superadmin_required
+def runtimes_catalog():
+    """Return installable programming language runtimes & stacks for VPS Hosting."""
+    from super_admin import vps_ssh
+    return jsonify({"ok": True, "data": vps_ssh.get_runtime_catalog()})
+
+
+@super_bp.route("/nodes/<node_id>/install-runtime", methods=["POST"])
+@superadmin_required
+def install_node_runtime(node_id):
+    """Install Node.js, Python, Java, PHP, Go, Rust, C/C++, Bun/Deno, Docker, or All Viral Stack on a VPS."""
+    from super_admin import vps_ssh
+    node = next((n for n in sstore.nodes() if str(n.get("id")) == str(node_id)), None)
+    if not node:
+        return jsonify({"ok": False, "error": "VPS host not found"}), 404
+    body = request.get_json(force=True, silent=True) or {}
+    runtime_id = str(body.get("runtime") or "").strip()
+    if not runtime_id:
+        return jsonify({"ok": False, "error": "Runtime ID is required"}), 400
+
+    res = vps_ssh.install_runtime_on_node(node, runtime_id, timeout=240)
+    if not res.get("ok"):
+        return jsonify({
+            "ok": False,
+            "error": res.get("error") or "Runtime installation failed",
+            "output": res.get("output") or "",
+        }), 502
+
+    # Re-probe node immediately so detected language badges update right away
+    try:
+        test_node(node_id)
+        db.reload()
+        node = next((n for n in sstore.nodes() if str(n.get("id")) == str(node_id)), node)
+    except Exception:
+        pass
+
+    sstore.append_audit("node.install_runtime", f"Installed {res.get('label') or runtime_id} on {node.get('name')}", target=node_id)
+    return jsonify({
+        "ok": True,
+        "message": f"{res.get('label') or runtime_id} installed successfully.",
+        "output": res.get("output") or "",
+        "node": _safe_node_payload(node),
+        "runtimes": dict((node.get("metrics") or {}).get("runtimes") or {}),
+    })
+
+
 # ===============================================================
 # QUOTA ENFORCEMENT — warn, strict per-tenant limits, & auto-stop
 # ===============================================================
@@ -1851,6 +1898,8 @@ def install_requirements():
         ("msgspec",           "msgspec"),
         ("socks",             "PySocks"),
         ("psutil",            "psutil"),
+        ("cryptography",      "cryptography"),
+        ("paramiko",          "paramiko"),
     ]
     for mod, label in mods:
         try:

@@ -1076,6 +1076,8 @@ def get_users():
             "total_orders": u.get("total_orders", order_counts.get(key, 0)),
             "total_spent": round(u.get("total_spent", 0.0), 2),
             "blocked": u.get("blocked", False),
+            "tier": str(u.get("tier") or "Basic Tier"),
+            "is_premium": db.is_premium_record(u),
             "fraud_count": u.get("fraud_count", 0),
             "deposits": dep_counts.get(key, 0),
             "stuck_deposits": stuck_counts.get(key, 0),
@@ -1083,6 +1085,28 @@ def get_users():
         })
 
     return jsonify({"ok": True, "data": result, "total": total, "page": page, "per_page": per_page})
+
+
+@api_bp.route("/users/<int:uid>/tier", methods=["POST"])
+@login_required
+def set_user_tier_route(uid):
+    body = request.get_json(force=True, silent=True) or {}
+    db.reload()
+    record = db.get_user(uid)
+    if not record:
+        return jsonify({"ok": False, "error": "Not found"}), 404
+    if "premium" in body:
+        premium = bool(body.get("premium"))
+    else:
+        raw_tier = str(body.get("tier") or "").strip().lower()
+        premium = ("premium" in raw_tier) if raw_tier else (not db.is_premium_record(record))
+    db.set_user_tier_sync(uid, premium=premium, save=True)
+    return jsonify({
+        "ok": True,
+        "id": uid,
+        "tier": record.get("tier") or ("Premium Tier" if premium else "Basic Tier"),
+        "is_premium": bool(record.get("is_premium")),
+    })
 
 
 @api_bp.route("/users/<int:uid>", methods=["GET"])
@@ -1949,6 +1973,8 @@ def approve_deposit(dep_id):
         dep["handled_at"] = time.time()
 
         balance = _run(db.add_balance(uid, amount)) if uid else 0.0
+        if uid:
+            db.upgrade_user_on_deposit(uid)
 
         # Re-read after the save so no stale object can be written later.
         fresh = next((d for d in db.data.get("deposits", [])
@@ -1964,25 +1990,28 @@ def approve_deposit(dep_id):
     reward = ""
     payer = db.get_user(uid) if uid else None
     ref_by = (payer or {}).get("ref_by")
-    if payer and ref_by and int(ref_by) != uid:
+    if (payer and ref_by and int(ref_by) != uid
+            and db.setting("referral_enabled") is not False
+            and db.referral_commission_eligible(payer)):
         rate = float(db.setting("referral_commission") or 0)
         if rate > 0:
             referrer = db.get_user(int(ref_by))
             if referrer:
-                commission = safe_float(amount * rate / 100.0)
-                referrer["ref_earnings"] = safe_float(
-                    referrer.get("ref_earnings", 0)) + commission
-                referrer["balance"] = safe_float(
-                    referrer.get("balance", 0)) + commission
-                _fast_save()
-                _tg_notify(int(ref_by),
-                           "🎁 *Referral commission!*\n"
-                           "━━━━━━━━━━━━━━━━━━━━\n"
-                           "Your referral user made a deposit.\n"
-                           f"💰 Commission: *+{money(commission)} {db.currency}*\n"
-                           f"🏦 Balance: *{money(referrer['balance'])} {db.currency}*")
-                reward = (f"🎁 Referral commission: "
-                          f"+{money(commission)} {db.currency}")
+                commission = round(safe_float(amount * rate / 100.0), 2)
+                if commission > 0:
+                    referrer["ref_earnings"] = round(safe_float(
+                        referrer.get("ref_earnings", 0)) + commission, 2)
+                    referrer["balance"] = round(safe_float(
+                        referrer.get("balance", 0)) + commission, 2)
+                    _fast_save()
+                    _tg_notify(int(ref_by),
+                               "🎁 *Referral commission!*\n"
+                               "━━━━━━━━━━━━━━━━━━━━\n"
+                               "Your referral user made a deposit.\n"
+                               f"💰 Commission: *+{money(commission)} {db.currency}*\n"
+                               f"🏦 Balance: *{money(referrer['balance'])} {db.currency}*")
+                    reward = (f"🎁 Referral commission: "
+                              f"+{money(commission)} {db.currency}")
 
     # A part-paid deposit must not silently look complete: tell the user
     # exactly how much landed and how much is still owed — worded exactly
@@ -2992,6 +3021,14 @@ ALLOWED_SETTINGS_KEYS = {
     "business_min_qty",       # minimum quantity for business orders
     "business_discount",      # % OFF retail price for resellers
     "business_packs",         # quick quantity packs on the business screen
+    "tools_2fa_enabled",      # 🔐 Storefront 2FA authenticator live tool
+    "tools_proxy_enabled",    # 🛡️ Storefront Proxy live check tool
+    "tools_number_enabled",   # 📞 Storefront Number / SIM live tool
+    "redeem_enabled",         # 🎟️ Storefront Redeem Code
+    "referral_enabled",       # 🎁 Storefront Referral / Invite & Earn section on/off
+    "telegram_only",          # 🤖 Lock Mini App outside Telegram when ON
+    "auto_premium_on_deposit",# 👑 Auto-upgrade user to Premium Tier after deposit
+    "referral_commission",    # 🎁 Referral deposit commission % (active 30 days)
     "agent_api_key",     # Novis AI agent key (X-Agent-Key) — full shop access
     # ☁️ Auto backup (chat/interval/keep live in the /backup/* endpoints
     # because they need Telegram-side validation; the on/off toggle rides
@@ -3369,19 +3406,37 @@ def get_settings():
     # The JS BRAND_LOGOS dict in settings.html does the same rendering —
     # this just makes sure the data model stays consistent.
     pmc = data.get("payment_methods_config")
-    if isinstance(pmc, dict):
-        from config import DEPOSIT_METHODS as _DM
+    from config import DEPOSIT_METHODS as _DM
+    if not isinstance(pmc, dict) or not pmc:
+        pmc = {}
+        for _k, _def in _DM.items():
+            if isinstance(_def, dict):
+                has_acct = bool(str(_def.get("account") or "").strip())
+                pmc[_k] = dict(_def, on=(_k in ("bkash", "nagad", "rocket", "usdt") or has_acct))
+    else:
         for _k, _row in pmc.items():
             if not isinstance(_row, dict):
                 continue
-            # Pull icon from config defaults if missing
             _def = _DM.get(_k, {})
             if "icon" not in _row and _def.get("icon"):
                 _row["icon"] = _def["icon"]
-        data["payment_methods_config"] = pmc
+            if "email" not in _row:
+                _row["email"] = _def.get("email", "")
+            if not str(_row.get("currency") or "").strip():
+                _row["currency"] = str(_def.get("currency") or (
+                    "BDT" if str(_row.get("category") or "").lower() == "local" else "USD"
+                )).upper()
+            if not str(_row.get("category") or "").strip():
+                _row["category"] = str(_def.get("category") or (
+                    "local" if str(_row["currency"]).upper() == "BDT" else "crypto"
+                )).lower()
+    data["payment_methods_config"] = pmc
 
     data["admin_id_env"] = str(config.get_active_admin_id() or "")
     data["bot_token_set"] = bool(config.get_bot_token())
+    data["telegram_only"] = bool(data.get("telegram_only", False))
+    data["referral_enabled"] = data.get("referral_enabled") is not False
+    data["auto_premium_on_deposit"] = data.get("auto_premium_on_deposit") is not False
 
     return jsonify({"ok": True, "data": data})
 
@@ -3433,14 +3488,28 @@ def save_settings():
                                   "than zero."),
                     }), 400
                 value = round(value, 4)
-            elif key == "fake_mode":
+            elif key in ("fake_mode", "business_enabled", "tools_2fa_enabled",
+                         "tools_proxy_enabled", "tools_number_enabled",
+                         "redeem_enabled", "referral_enabled",
+                         "telegram_only", "auto_premium_on_deposit"):
                 value = bool(value)
-            elif key == "fake_total":
+            elif key == "admin_username":
+                _raw_sup = str(value or "").strip()
+                if "t.me/" in _raw_sup.lower():
+                    _raw_sup = _raw_sup.split("t.me/", 1)[1].split("?", 1)[0].strip().strip("/")
+                value = _raw_sup.lstrip("@").strip()
+            elif key in ("fake_total", "business_min_qty"):
                 try:
                     value = int(value)
                 except (TypeError, ValueError):
-                    value = 1000
-                value = max(0, value)
+                    value = 1000 if key == "fake_total" else 1
+                value = max(0 if key != "business_min_qty" else 1, value)
+            elif key in ("business_discount", "referral_commission"):
+                try:
+                    value = float(value)
+                except (TypeError, ValueError):
+                    value = 0.0
+                value = max(0.0, min(100.0, round(value, 2)))
             elif key == "history_channel":
                 # The same channel can be EITHER the Force Join gate or
                 # the public Product History channel — never both, or
@@ -3463,11 +3532,7 @@ def save_settings():
                             }), 400
             elif key == "payment_methods_config":
                 # The Payment Methods page is the ONE source for a deposit
-                # method's face and name. When the owner changes the face
-                # here, the OLD exact id in button_icons would keep drawing
-                # the PREVIOUS picture — the new emoji would look like it
-                # did nothing. So a changed face clears the stale id, and a
-                # Premium id typed in the box becomes the id itself.
+                # method's face, name, category, and account.
                 if isinstance(value, dict):
                     from keyboards import _deposit_pmc_key
                     cur = db.data.get("settings")
@@ -3477,13 +3542,41 @@ def save_settings():
                     old_pmc = old_pmc if isinstance(old_pmc, dict) else {}
                     icons = cur.get("button_icons")
                     icons = dict(icons) if isinstance(icons, dict) else {}
-                    for pkey, prow in value.items():
-                        if not isinstance(prow, dict):
+                    sanitized = {}
+                    for raw_pkey, prow in value.items():
+                        pkey = re.sub(r"[^a-z0-9_]", "_", str(raw_pkey or "").strip().lower()).strip("_")[:40]
+                        if not pkey or not isinstance(prow, dict):
                             continue
+                        row_clean = dict(prow)
+                        pcur = str(row_clean.get("currency") or "USD").strip().upper()
+                        pcur = "BDT" if pcur == "BDT" else "USD"
+                        pcat = str(row_clean.get("category") or "").strip().lower()
+                        if pcat not in ("local", "crypto"):
+                            pcat = "local" if pcur == "BDT" else "crypto"
+                        row_clean["currency"] = pcur
+                        row_clean["category"] = pcat
+                        row_clean["kind"] = row_clean.get("kind") or ("number" if pcat == "local" else "wallet")
+                        row_clean["on"] = prow.get("on") is not False
+                        pname = str(row_clean.get("name") or pkey).strip()
+                        row_clean["name"] = pname
+                        face = str(row_clean.get("emoji") or "").strip()
+                        row_clean["emoji"] = face
+                        row_clean["label"] = (f"{face} {pname}".strip()
+                                              if face and not (face.isdigit() and 15 <= len(face) <= 25)
+                                              else pname)
+                        try:
+                            ma = float(row_clean.get("min_amount") or 0)
+                            if ma > 0:
+                                row_clean["min_amount"] = round(ma, 2)
+                            else:
+                                row_clean.pop("min_amount", None)
+                        except (TypeError, ValueError):
+                            row_clean.pop("min_amount", None)
+                        sanitized[pkey] = row_clean
+
                         bkey = f"dep_{pkey}"
                         if not _deposit_pmc_key(bkey):
                             continue
-                        face = str(prow.get("emoji") or "").strip()
                         old_face = ""
                         old_row = old_pmc.get(pkey)
                         if isinstance(old_row, dict):
@@ -3494,6 +3587,7 @@ def save_settings():
                             icons.pop(bkey, None)    # the old picture goes
                     cur["button_icons"] = icons
                     db.data["settings"] = cur
+                    value = sanitized
             db.data["settings"][key] = value
         else:
             # Silently dropping a key and still answering "ok" is how a
@@ -3887,13 +3981,44 @@ def _brain(user_msg: str) -> str:
     if "ব্যালেন্স" in m or "balance" in m or "ওয়ালেট" in m:
         return ("সব ইউজারের ওয়ালেটে এখন মিলিয়ে %.2f টাকা আছে 💳"
                 % sum(float(u.get("balance", 0) or 0) for u in users.values()))
-    return ("বলো কী দরকার 😊 আমি পারি —\n"
-            "• ব্যালেন্স যোগ/কাটা: `123456789 500 যোগ করো`\n"
-            "• ইউজার ব্লক: `123456789 কে ব্লক করো`\n"
-            "• পেজ খোলা: `ডিপোজিট পেজ খোলো`\n"
-            "• হিসাব: ইউজার, অর্ডার, ডিপোজিট, আয়, স্টক\n\n"
-            "🔑 AI key বসালে প্রোডাক্ট, ক্যাটাগরি, ব্রডকাস্ট, প্রোমো, "
-            "বট কন্ট্রোল — সবকিছু করে দেবে।")
+
+    # ── Super Admin live fleet query without external AI key ─────────────
+    if has_request_context() and current_role() == "super" and any(
+        w in m for w in ("ক্লায়েন্ট", "client", "clients", "tenant", "bots", "বট")
+    ):
+        try:
+            from super_admin import store as sstore, tenants as _tn
+            ts = sstore.tenants() or []
+            live_cnt = sum(1 for x in ts if (_tn.status(x.get("id") or "") or {}).get("running"))
+            nodes_cnt = len(sstore.nodes() or [])
+            return f"📊 Super Admin Status: {len(ts)} clients ({live_cnt} bots LIVE), {nodes_cnt} VPS host(s) configured."
+        except Exception:
+            pass
+
+    # ── Natural bilingual greetings & help ───────────────────────────────
+    is_bn = bool(re.search(r"[\u0980-\u09FF]", user_msg or ""))
+    clean_words = re.sub(r"[^\w\s\u0980-\u09FF]+", " ", m).strip().split()
+    greet_tokens = {
+        "hi", "hello", "hey", "hlo", "yo", "hola", "salam", "assalamu", "alaikum",
+        "good", "morning", "evening", "night", "হাই", "হ্যালো", "সালাম", "নমস্কার", "কেমন", "kemon",
+    }
+    if clean_words and len(clean_words) <= 4 and any(w in greet_tokens for w in clean_words):
+        if is_bn or any(w in ("সালাম", "নমস্কার", "হাই", "হ্যালো", "কেমন", "kemon") for w in clean_words):
+            return "হ্যালো! আমি ভালো আছি 😊 বলো, কী সাহায্য করতে পারি? ডিপোজিট, অর্ডার, ইউজার, ব্যালেন্স বা পেজ খুলতে চাইলে বলো।"
+        return "Hey! I'm doing great 😊 How can I help? Ask me about orders, deposits, users, balances, or tell me which page to open."
+
+    if is_bn:
+        return ("বলো কী দরকার 😊 আমি পারি —\n"
+                "• ব্যালেন্স যোগ/কাটা: `123456789 500 যোগ করো`\n"
+                "• ইউজার ব্লক: `123456789 কে ব্লক করো`\n"
+                "• পেজ খোলা: `ডিপোজিট পেজ খোলো`\n"
+                "• হিসাব: ইউজার, অর্ডার, ডিপোজিট, আয়, স্টক\n\n"
+                "🔑 AI Plugin-এ সঠিক API key দিলে সব AI কাজও অটোমেটিক চলবে।")
+    return ("Here is what I can do right away 😊\n"
+            "• Check live stats: orders, deposits, users, stock, revenue\n"
+            "• Balance updates: `123456789 500 add`\n"
+            "• Navigate: `open orders page` or `open vps nodes`\n\n"
+            "🔑 Add a valid AI key in Plugins → AI Agent for full conversational tools.")
 
 
 AI_MODEL_PROVIDERS = (
@@ -4455,9 +4580,11 @@ def ai_voice_turn():
             user_msg = "Listen carefully to the admin's spoken audio command, run any requested tools or navigation, and reply concisely in the same language."
         else:
             return jsonify({
-                "ok": False,
-                "error": "Could not hear clearly — try speaking closer or add a Gemini key for multi-language voice.",
-            }), 400
+                "ok": True,
+                "offline": True,
+                "transcript": "",
+                "reply": "ভয়েস ঠিকমতো শোনা যায়নি বা Gemini ভয়েস key নেই — আবার বলুন অথবা নিচে টাইপ করে কথা বলুন।",
+            })
     else:
         user_msg = transcript
 
@@ -4496,7 +4623,22 @@ def ai_voice_turn():
             "failover": bool(result.get("failover")),
         })
     except Exception as exc:
-        return jsonify({"ok": False, "error": f"Voice processing failed: {exc}"}), 502
+        print(f"[warn] ai-voice-turn fallback: {exc}")
+        fallback_reply = _brain(transcript) if transcript else "ভয়েস প্রসেস করতে সাময়িক সমস্যা হয়েছে — আবার চেষ্টা করুন বা নিচে টাইপ করুন।"
+        nav = None
+        if fallback_reply.startswith("__NAVIGATE__:"):
+            parts = fallback_reply.split(":", 2)
+            if len(parts) == 3:
+                nav = parts[1]
+                fallback_reply = parts[2]
+        return jsonify({
+            "ok": True,
+            "offline": True,
+            "transcript": transcript,
+            "reply": fallback_reply,
+            "tools": [],
+            "navigate": nav,
+        })
 
 
 @api_bp.route("/ai-activity", methods=["GET"])
@@ -4767,17 +4909,27 @@ def bot_exec():
     # On cPanel 'python' may not exist — auto-alias it to python3 or
     # the virtualenv binary so common commands like 'python script.py' work.
     import sys as _sys
-    py_bin = _sys.executable   # the Python running THIS web process
-    # Prepend a tiny shim: if the command starts with 'python ' or is just
-    # 'python', replace with the real interpreter path.
-    import shlex as _shlex
-    try:
-        tokens = _shlex.split(cmd)
-        if tokens and tokens[0] in ("python", "python3"):
-            tokens[0] = py_bin
-            cmd = " ".join(_shlex.quote(t) for t in tokens)
-    except Exception:
-        pass
+    py_dir = os.path.dirname(_sys.executable)
+    home_dir = os.path.expanduser("~")
+    extra_paths = [
+        py_dir,
+        "/usr/local/go/bin",
+        os.path.join(home_dir, ".cargo", "bin"),
+        os.path.join(home_dir, ".bun", "bin"),
+        os.path.join(home_dir, ".deno", "bin"),
+        os.path.join(home_dir, ".local", "bin"),
+    ]
+    env["PATH"] = os.pathsep.join([p for p in extra_paths if p] + [env.get("PATH", "")])
+
+    if not any(op in cmd for op in ("&&", "||", ";", "|", ">", "<")):
+        import shlex as _shlex
+        try:
+            tokens = _shlex.split(cmd)
+            if tokens and tokens[0] in ("python", "python3"):
+                tokens[0] = _sys.executable
+                cmd = " ".join(_shlex.quote(t) for t in tokens)
+        except Exception:
+            pass
 
     try:
         result = _sp.run(
@@ -4785,7 +4937,7 @@ def bot_exec():
             shell=True,
             cwd=project_dir,
             capture_output=True,
-            timeout=60,
+            timeout=120,
             env=env,
         )
         # Decode bytes safely — try utf-8 first, fall back to latin-1
@@ -4806,7 +4958,7 @@ def bot_exec():
     except _sp.TimeoutExpired:
         return jsonify({
             "ok": False,
-            "output": "⏱ Command timed out after 60 seconds.",
+            "output": "⏱ Command timed out after 120 seconds.",
             "exit_code": -1,
         })
     except Exception as exc:
@@ -5587,15 +5739,7 @@ def db_export():
     db.reload()
     snapshot = _copy.deepcopy(db.data)
 
-    # Remove the 3 server-specific / installer-wizard values from settings
-    settings = snapshot.get("settings")
-    if isinstance(settings, dict):
-        for _k in ("bot_token", "admin_id", "admin_username",
-                   "mysql_host", "mysql_port", "mysql_db",
-                   "mysql_user", "mysql_pass"):
-            settings.pop(_k, None)
-
-    # Stamp the export for identification
+    # Stamp the export for identification — full A to Z backup
     snapshot["_exported_at"] = int(_time.time())
 
     try:

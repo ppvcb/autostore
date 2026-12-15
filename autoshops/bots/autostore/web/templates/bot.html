@@ -497,26 +497,44 @@ async function loadStatus(){
     document.getElementById('bs-pid').textContent    = s.pid || '0';
     document.getElementById('bs-uptime').textContent = running ? (s.uptime != null ? fmtUptime(s.uptime) : 'running') : '0s';
     document.getElementById('bs-python').textContent = s.python || '—';
-    document.getElementById('bs-start').disabled   = running;
-    document.getElementById('bs-stop').disabled    = !running;
-    document.getElementById('bs-restart').disabled = !running;
 
-    // A bot the keep-alive cron (or a terminal) started: the panel can
-    // still stop it, but it must SAY so instead of showing a bare
-    // "running" the owner cannot explain.
+    const startBtn = document.getElementById('bs-start');
+    const stopBtn = document.getElementById('bs-stop');
+    const restartBtn = document.getElementById('bs-restart');
+    if (startBtn) {
+      startBtn.classList.toggle('d-none', running);
+      startBtn.disabled = running;
+    }
+    if (stopBtn) {
+      stopBtn.classList.toggle('d-none', !running);
+      stopBtn.disabled = !running;
+    }
+    if (restartBtn) {
+      restartBtn.classList.toggle('d-none', !running);
+      restartBtn.disabled = !running;
+    }
+
+    // A bot the keep-alive cron (or a terminal / Super Admin) started:
+    // the panel keeps everything synced and offers Force Stop if needed.
     const hint = document.getElementById('bs-hint');
     const hintText = document.getElementById('bs-hint-text');
     const forceBtn = document.getElementById('bs-force-stop');
     if (running && s.started_outside) {
       if (hint && hintText) {
-        hintText.textContent = 'Started outside this panel (the keep-alive cron or a terminal). '
+        hintText.textContent = 'Started outside this panel (keep-alive cron, terminal, or Super Admin). '
           + 'Use Stop \u2014 or Force Stop if it refuses to end.';
         hint.style.display = '';
       }
-      if (forceBtn) forceBtn.classList.remove('d-none');
+      if (forceBtn) {
+        forceBtn.classList.remove('d-none');
+        forceBtn.disabled = false;
+      }
     } else {
       if (hint) hint.style.display = 'none';
-      if (forceBtn) forceBtn.classList.add('d-none');
+      if (forceBtn) {
+        forceBtn.classList.add('d-none');
+        forceBtn.disabled = true;
+      }
     }
 
     // Show project dir in terminal header
@@ -842,8 +860,8 @@ async function botAct(act){
       msg(s.message||s.error||(s.ok?'OK':'Failed'), !s.ok);
     }
   }catch(e){ msg('Failed: '+e, true); }
-  setTimeout(()=>{ loadStatus(); loadLog(); loadResources(); }, 600);
-  setTimeout(()=>{ loadStatus(); loadLog(); loadResources(); }, 2200);
+  setTimeout(()=>{ loadStatus(); loadLog(); loadResources(); }, 450);
+  setTimeout(()=>{ loadStatus(); loadLog(); loadResources(); }, 1800);
 }
 
 async function clearLog(){
@@ -859,9 +877,13 @@ async function clearLog(){
 
 window.onReady(function () {
   loadStatus(); loadLog(); loadResources(); loadEnforce();
-  setInterval(loadStatus, 6000);
-  setInterval(loadLog,   12000);
-  setInterval(loadResources, 6000);
+  setInterval(()=>{ if(!document.hidden) loadStatus(); }, 3500);
+  setInterval(()=>{ if(!document.hidden) loadLog(); },   10000);
+  setInterval(()=>{ if(!document.hidden) loadResources(); }, 5000);
+  document.addEventListener('visibilitychange', ()=>{
+    if(!document.hidden){ loadStatus(); loadResources(); }
+  });
+  window.addEventListener('focus', ()=>{ loadStatus(); });
 });
 
 // ─── Tab switcher ───────────────────────────────────────────────
