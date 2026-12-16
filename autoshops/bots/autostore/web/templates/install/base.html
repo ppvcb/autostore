@@ -1,91 +1,107 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <title>{% block title %}{% endblock %} &mdash; Auto Store Installer</title>
+    <title>{% block title %}{% endblock %} — Platform Setup</title>
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css-all.min.css') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='install/css/install.css') }}" />
 </head>
-
 <body>
-    <!-- Steps Page -->
     <div class="steps-page">
         <aside class="steps-sidebar">
-            <div class="steps-sidebar-header">
-
+            <div class="inst-brand">
+                <div class="inst-brand-mark">
+                    <i class="fa-solid fa-server"></i>
+                </div>
+                <div>
+                    <div class="inst-brand-name">Platform Installer</div>
+                    <div class="inst-brand-sub">SaaS Hosting &amp; Store Setup</div>
+                </div>
             </div>
+
             <div class="steps-sidebar-body">
-                <div
-                    class="steps-sidebar-item {{ 'checked' if current_step >= 1 else '' }} {{ 'active' if current_step == 0 else '' }}">
+                <div class="steps-sidebar-item {{ 'checked' if current_step >= 1 else '' }} {{ 'active' if current_step == 0 else '' }}">
                     <div class="steps-sidebar-item-icon">
-                        <div class="steps-sidebar-item-number">1</div>
-                        <div class="steps-sidebar-item-checked"><i class="fa fa-check"></i></div>
+                        <span class="steps-sidebar-item-number">1</span>
+                        <span class="steps-sidebar-item-checked"><i class="fa fa-check"></i></span>
                     </div>
-                    <h6 class="steps-sidebar-item-title">Welcome</h6>
-                </div>
-                <div
-                    class="steps-sidebar-item {{ 'checked' if current_step >= 2 else '' }} {{ 'active' if current_step == 1 else '' }}">
-                    <div class="steps-sidebar-item-icon">
-                        <div class="steps-sidebar-item-number">2</div>
-                        <div class="steps-sidebar-item-checked"><i class="fa fa-check"></i></div>
+                    <div>
+                        <h6 class="steps-sidebar-item-title">Welcome</h6>
+                        <div class="steps-sidebar-item-desc">Architecture &amp; checklist</div>
                     </div>
-                    <h6 class="steps-sidebar-item-title">Requirements</h6>
-                </div>
-                <div
-                    class="steps-sidebar-item {{ 'checked' if current_step >= 3 else '' }}{{ 'active' if current_step == 2 else '' }}">
-                    <div class="steps-sidebar-item-icon">
-                        <div class="steps-sidebar-item-number">3</div>
-                        <div class="steps-sidebar-item-checked"><i class="fa fa-check"></i></div>
-                    </div>
-                    <h6 class="steps-sidebar-item-title">File Permissions</h6>
                 </div>
 
-                <div
-                    class="steps-sidebar-item {{ 'checked current' if current_step >= 4 else '' }}{{ 'active' if current_step == 3 else '' }}">
+                <div class="steps-sidebar-item {{ 'checked' if current_step >= 2 else '' }} {{ 'active' if current_step == 1 else '' }}">
                     <div class="steps-sidebar-item-icon">
-                        <div class="steps-sidebar-item-number">4</div>
-                        <div class="steps-sidebar-item-checked"><i class="fa fa-check"></i></div>
+                        <span class="steps-sidebar-item-number">2</span>
+                        <span class="steps-sidebar-item-checked"><i class="fa fa-check"></i></span>
                     </div>
-                    <h6 class="steps-sidebar-item-title">Database Information</h6>
+                    <div>
+                        <h6 class="steps-sidebar-item-title">System Checks</h6>
+                        <div class="steps-sidebar-item-desc">Python &amp; packages</div>
+                    </div>
                 </div>
-                <div
-                    class="steps-sidebar-item {{ 'checked' if current_step >= 5 else '' }}{{ 'active' if current_step == 4 else '' }}">
+
+                <div class="steps-sidebar-item {{ 'checked' if current_step >= 3 else '' }} {{ 'active' if current_step == 2 else '' }}">
                     <div class="steps-sidebar-item-icon">
-                        <div class="steps-sidebar-item-number">5</div>
-                        <div class="steps-sidebar-item-checked"><i class="fa fa-check"></i></div>
+                        <span class="steps-sidebar-item-number">3</span>
+                        <span class="steps-sidebar-item-checked"><i class="fa fa-check"></i></span>
                     </div>
-                    <h6 class="steps-sidebar-item-title">Database Import</h6>
+                    <div>
+                        <h6 class="steps-sidebar-item-title">Directory Access</h6>
+                        <div class="steps-sidebar-item-desc">Data &amp; workspace paths</div>
+                    </div>
                 </div>
-                <div
-                    class="steps-sidebar-item {{ 'checked' if current_step >= 6 else '' }}{{ 'active' if current_step == 5 else '' }}">
+
+                <div class="steps-sidebar-item {{ 'checked' if current_step >= 4 else '' }} {{ 'active' if current_step == 3 else '' }}">
                     <div class="steps-sidebar-item-icon">
-                        <div class="steps-sidebar-item-number">6</div>
-                        <div class="steps-sidebar-item-checked"><i class="fa fa-check"></i></div>
+                        <span class="steps-sidebar-item-number">4</span>
+                        <span class="steps-sidebar-item-checked"><i class="fa fa-check"></i></span>
                     </div>
-                    <h6 class="steps-sidebar-item-title">Site Information</h6>
+                    <div>
+                        <h6 class="steps-sidebar-item-title">Database Setup</h6>
+                        <div class="steps-sidebar-item-desc">MySQL or built-in store</div>
+                    </div>
+                </div>
+
+                <div class="steps-sidebar-item {{ 'checked' if current_step >= 5 else '' }} {{ 'active' if current_step == 4 else '' }}">
+                    <div class="steps-sidebar-item-icon">
+                        <span class="steps-sidebar-item-number">5</span>
+                        <span class="steps-sidebar-item-checked"><i class="fa fa-check"></i></span>
+                    </div>
+                    <div>
+                        <h6 class="steps-sidebar-item-title">Schema Sync</h6>
+                        <div class="steps-sidebar-item-desc">Create &amp; seed tables</div>
+                    </div>
+                </div>
+
+                <div class="steps-sidebar-item {{ 'checked' if current_step >= 6 else '' }} {{ 'active' if current_step == 5 else '' }}">
+                    <div class="steps-sidebar-item-icon">
+                        <span class="steps-sidebar-item-number">6</span>
+                        <span class="steps-sidebar-item-checked"><i class="fa fa-check"></i></span>
+                    </div>
+                    <div>
+                        <h6 class="steps-sidebar-item-title">Bots &amp; Security</h6>
+                        <div class="steps-sidebar-item-desc">Hosting Bot &amp; Super Key</div>
+                    </div>
                 </div>
             </div>
-            <div class="steps-sidebar-footer mt-auto d-none d-lg-block">
-                <a href="{{ url_for('install.welcome') }}" class="d-block">
-                    <i class="fa-regular fa-life-ring me-1"></i>
-                    <span>Get help</span>
-                </a>
+
+            <div class="steps-sidebar-footer">
+                <div>Step {{ (current_step + 1) if current_step < 6 else 6 }} of 6 &middot; Safe Atomic Config</div>
             </div>
         </aside>
+
         {% block content %}{% endblock %}
     </div>
 
-    <!-- /Steps Page -->
     <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
     {% block scripts %}{% endblock %}
-
 </body>
-
 </html>

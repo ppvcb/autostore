@@ -22,6 +22,7 @@ from web.api import api_bp
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 
 from super_admin.api import super_bp
+from super_admin.portal import saas_portal_bp
 from web.auth import (
     SESSION_ROLE,
     clear_session,
@@ -32,6 +33,7 @@ from web.auth import (
     login_role,
     panel_prefix,
     superadmin_required,
+    super_admin_token,
     verify_tenant_login,
 )
 from web.public_api import public_api
@@ -76,6 +78,7 @@ app.json.ensure_ascii = False
 app.secret_key = _secret_key()
 app.register_blueprint(api_bp)
 app.register_blueprint(super_bp)
+app.register_blueprint(saas_portal_bp)
 app.register_blueprint(public_api)
 
 # Session cookies configuration
@@ -192,7 +195,8 @@ class _TenantPrefixMiddleware:
             return self.wsgi_app(environ, start_response)
 
         if not (
-            path in ("/health", "/healthz", "/ping")
+            path in ("/health", "/healthz", "/ping", "/hosting", "/cloud", "/plans-store")
+            or path.startswith("/hosting/")
             or path.startswith("/static/")
             or path.startswith("/store/static/")
             or path.startswith("/super/")
@@ -348,6 +352,15 @@ def _resume_live_bots_on_boot():
                 tok = str(_cfg.get_active_bot_token() or "").strip()
                 if tok and ":" in tok and "PUT_YOUR" not in tok.upper():
                     _botsrv.start()
+        except Exception:
+            pass
+        try:
+            from super_admin import hosting_bot_srv as _hbsrv
+            import config as _cfg
+            if _hbsrv.is_wanted() and not _hbsrv.current_pid():
+                htok = str(_cfg.get_saas_bot_token() or "").strip()
+                if htok and ":" in htok:
+                    _hbsrv.start()
         except Exception:
             pass
 
@@ -634,7 +647,8 @@ def _super_shop_gate():
         return
     path = request.path or "/"
     if (path.startswith("/admin/api/")
-            or path in ("/admin/login", "/admin/logout")
+            or path in ("/admin/login", "/admin/logout", "/hosting", "/cloud", "/plans-store")
+            or path.startswith("/hosting/")
             or path.startswith("/super/")
             or path.startswith("/install")
             or path.startswith("/store/")
@@ -658,6 +672,18 @@ def index():
     if config.get_active_tenant_id():
         return redirect(panel_prefix() + "/admin/login")
     return redirect("/admin/login")
+
+
+@app.route("/preview")
+@app.route("/preview-hub")
+def preview_hub_view():
+    admin_tok = (config.ADMIN_WEB_TOKEN or "").strip()
+    super_tok = super_admin_token()
+    return render_template(
+        "preview_hub.html",
+        admin_token_hint=admin_tok,
+        super_token_hint=super_tok,
+    )
 
 
 @app.route("/hub/status")
@@ -1225,8 +1251,10 @@ def super_install():
 @superadmin_required
 def owner_settings_get():
     """Return current (non-secret) owner settings for the UI."""
+    saas_tok = config.get_saas_bot_token() if hasattr(config, "get_saas_bot_token") else ""
     return jsonify({
         "ok": True,
+        "deploy_mode":    getattr(config, "DEPLOYMENT_MODE", "saas_hosting") or "saas_hosting",
         "bot_name":       getattr(config, "BOT_NAME", "") or "",
         "admin_username": getattr(config, "ADMIN_USERNAME", "") or "",
         "admin_id":       getattr(config, "ADMIN_ID", 0) or 0,
@@ -1235,6 +1263,7 @@ def owner_settings_get():
         "mysql_db":       getattr(config, "MYSQL_DB", "") or "",
         "mysql_user":     getattr(config, "MYSQL_USER", "") or "",
         "has_bot_token":  bool(getattr(config, "BOT_TOKEN", "")),
+        "has_saas_bot_token": bool(saas_tok),
         "has_admin_pass": bool(getattr(config, "ADMIN_WEB_TOKEN", "")),
         "has_super_tok":  bool(getattr(config, "SUPER_ADMIN_TOKEN", "")),
     })
@@ -1247,6 +1276,35 @@ def owner_settings_save():
     from web.installer import _set_secret, _set_config
     body = request.get_json(force=True, silent=True) or {}
     changed = []
+
+    if "deploy_mode" in body:
+        dm = str(body.get("deploy_mode") or "saas_hosting").strip().lower()
+        if dm in ("saas_hosting", "single_shop"):
+            _set_secret("DEPLOYMENT_MODE", dm)
+            _set_config("DEPLOYMENT_MODE", dm)
+            try:
+                from super_admin import store as sstore
+                sstore.settings()["deploy_mode"] = dm
+                sstore.save()
+            except Exception:
+                pass
+            changed.append("Deployment Mode")
+
+    # Separate Super Admin Hosting Bot token
+    if "saas_bot_token" in body:
+        stok = str(body["saas_bot_token"] or "").strip()
+        if stok and ":" not in stok:
+            return jsonify({"ok": False, "error": "Hosting Bot token format invalid (expected 1234:AAAA...)"}), 400
+        if stok:
+            _set_secret("SAAS_BOT_TOKEN", stok)
+            _set_config("SAAS_BOT_TOKEN", stok)
+            try:
+                from super_admin import store as sstore
+                sstore.settings()["saas_bot_token"] = stok
+                sstore.save()
+            except Exception:
+                pass
+            changed.append("Hosting Bot Token")
 
     # Bot token
     if "bot_token" in body:
@@ -1265,8 +1323,8 @@ def owner_settings_save():
     # Admin web panel password
     if "admin_password" in body:
         pw = str(body["admin_password"] or "").strip()
-        if pw and len(pw) < 6:
-            return jsonify({"ok": False, "error": "Admin password must be at least 6 characters"}), 400
+        if pw and len(pw) < 4:
+            return jsonify({"ok": False, "error": "Admin password must be at least 4 characters"}), 400
         if pw:
             _set_secret("ADMIN_WEB_TOKEN", pw)
             _set_config("ADMIN_WEB_TOKEN", pw)
@@ -1275,19 +1333,19 @@ def owner_settings_save():
     # Super admin token (also via /admin/api/super-token, keep both working)
     if "super_token" in body:
         st = str(body["super_token"] or "").strip()
-        if st and len(st) < 8:
-            return jsonify({"ok": False, "error": "Super token must be at least 8 characters"}), 400
-        _set_secret("SUPER_ADMIN_TOKEN", st)
-        _set_config("SUPER_ADMIN_TOKEN", st)
-        # Also persist in database.json settings so auth reads it live
-        try:
-            from storage import db
-            db.reload()
-            db.data.setdefault("settings", {})["super_admin_token"] = st
-            db._sync_save()
-        except Exception:
-            pass
-        changed.append("Super Token")
+        if st and len(st) < 6:
+            return jsonify({"ok": False, "error": "Super token must be at least 6 characters"}), 400
+        if st:
+            _set_secret("SUPER_ADMIN_TOKEN", st)
+            _set_config("SUPER_ADMIN_TOKEN", st)
+            try:
+                from storage import db
+                db.reload()
+                db.data.setdefault("settings", {})["super_admin_token"] = st
+                db._sync_save()
+            except Exception:
+                pass
+            changed.append("Super Token")
 
     # Bot name
     if "bot_name" in body:
@@ -1295,7 +1353,13 @@ def owner_settings_save():
         if bn:
             _set_secret("BOT_NAME", bn)
             _set_config("BOT_NAME", bn)
-            changed.append("Bot Name")
+            try:
+                from super_admin import store as sstore
+                sstore.settings()["platform_name"] = bn
+                sstore.save()
+            except Exception:
+                pass
+            changed.append("Platform Name")
 
     # Admin username (Telegram @username)
     if "admin_username" in body:
@@ -1316,9 +1380,9 @@ def owner_settings_save():
 
     # MySQL credentials
     mysql_changed = False
-    for field, key in (("mysql_host","MYSQL_HOST"),("mysql_port","MYSQL_PORT"),
-                       ("mysql_db","MYSQL_DB"),("mysql_user","MYSQL_USER"),
-                       ("mysql_pass","MYSQL_PASS")):
+    for field, key in (("mysql_host", "MYSQL_HOST"), ("mysql_port", "MYSQL_PORT"),
+                       ("mysql_db", "MYSQL_DB"), ("mysql_user", "MYSQL_USER"),
+                       ("mysql_pass", "MYSQL_PASS")):
         if field in body:
             val = str(body[field] or "").strip()
             _set_secret(key, val)
@@ -1331,7 +1395,7 @@ def owner_settings_save():
         return jsonify({"ok": False, "error": "Nothing to save — no fields provided"}), 400
 
     return jsonify({"ok": True, "changed": changed,
-                    "note": "Saved: " + ", ".join(changed) + ". Bot restart required for token changes."})
+                    "note": "Saved: " + ", ".join(changed) + ". Restart bots if tokens changed."})
 
 
 @app.route("/admin/plugins")

@@ -192,6 +192,10 @@ def _ensure_user(tg: dict) -> dict | None:
     is_new = str(uid) not in (db.data.get("users") or {})
     rec = db.user(uid)
     changed = is_new
+    inferred_src = str(tg.get("source") or ("website" if tg.get("_session") else "mini_app")).strip() or "mini_app"
+    if not rec.get("source"):
+        rec["source"] = inferred_src
+        changed = True
     name = (tg.get("first_name", "") + " " + tg.get("last_name", "")).strip()
     if name and rec.get("name") != name:
         rec["name"] = name
@@ -1398,7 +1402,7 @@ def verify_otp():
     except Exception:
         pass
     # Ensure the user record exists and bind referral code if supplied and not yet bound
-    user_rec = _ensure_user({"id": uid})
+    user_rec = _ensure_user({"id": uid, "_session": True, "source": "website"})
     ref_param = str(body.get("ref") or "").strip()
     if user_rec and ref_param and not user_rec.get("ref_by"):
         for other in (db.data.get("users") or {}).values():

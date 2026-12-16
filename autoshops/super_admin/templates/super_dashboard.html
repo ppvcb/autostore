@@ -55,6 +55,28 @@
 
 <div id="sup-alert" class="alert py-2 mb-3" style="display:none;font-size:0.85rem;"></div>
 
+<!-- Hosting Sales Bot & SaaS Queue Banner -->
+<div class="card saas-card mb-3">
+  <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <i class="fa-solid fa-cloud" style="color:#673de6;"></i>
+      <span class="fw-semibold" style="font-size:0.86rem;">Separate Hosting Sales Bot</span>
+      <span class="badge bg-secondary" id="dash-hbot-badge">Checking…</span>
+      <span class="text-muted small" id="dash-saas-queue"></span>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <a href="/super/owner#own-saas-bot-token" class="btn btn-sm btn-outline-primary py-1 px-2" id="dash-hbot-config" style="display:none;"><i class="fa-solid fa-key me-1"></i>Configure Bot Token</a>
+      <button class="btn btn-sm btn-success py-1 px-2" id="dash-hbot-start" onclick="dashHostingBot('start')" style="display:none;"><i class="fa-solid fa-play me-1"></i>Start</button>
+      <button class="btn btn-sm btn-outline-danger py-1 px-2" id="dash-hbot-stop" onclick="dashHostingBot('stop')" style="display:none;"><i class="fa-solid fa-stop me-1"></i>Stop</button>
+      <button class="btn btn-sm btn-outline-warning py-1 px-2" id="dash-hbot-restart" onclick="dashHostingBot('restart')" style="display:none;"><i class="fa-solid fa-rotate me-1"></i>Restart</button>
+      <a href="/super/revenue" class="btn btn-sm btn-outline-secondary py-1 px-2">Queues &amp; Billing</a>
+      <a href="/hosting" target="_blank" rel="noopener" class="btn btn-sm btn-primary py-1 px-2" style="background:#673de6;border:none;">
+        <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>Open Hosting Portal
+      </a>
+    </div>
+  </div>
+</div>
+
 <!-- Row 1: Business KPIs -->
 <div class="row g-3 mb-3">
   <div class="col-6 col-lg-3">
@@ -427,17 +449,57 @@ function renderVpsFleet(nodesInfo){
   }).join('');
 }
 
+async function dashHostingBot(act){
+  try{
+    const r = await window.apiFetch('/admin/api/super/hosting-bot/' + encodeURIComponent(act), {method:'POST'});
+    const j = await r.json();
+    if(!j.ok){ showSupAlert(j.error||'Action failed','danger'); }
+    else { showSupAlert(j.message||'Hosting bot updated.','success'); }
+    await loadOverview();
+  }catch(e){ showSupAlert('Network error: '+e,'danger'); }
+}
+
 async function loadOverview(){
   try{
-    const [pRes, tRes, rRes] = await Promise.all([
+    const [pRes, tRes, rRes, hbRes, ovRes] = await Promise.all([
       window.apiFetch('/admin/api/plans'),
       window.apiFetch('/admin/api/tenants'),
       window.apiFetch('/admin/api/resources'),
+      window.apiFetch('/admin/api/super/hosting-bot/status'),
+      window.apiFetch('/admin/api/super/saas/overview'),
     ]);
     const plans = (await pRes.json()).data || [];
     const botsJ = await tRes.json();
     const bots  = botsJ.data || [];
     const res   = await rRes.json();
+    const hb    = await hbRes.json().catch(()=>({}));
+    const saasOv = await ovRes.json().catch(()=>({}));
+
+    const hbBadge   = document.getElementById('dash-hbot-badge');
+    const hbConfig  = document.getElementById('dash-hbot-config');
+    const hbStart   = document.getElementById('dash-hbot-start');
+    const hbStop    = document.getElementById('dash-hbot-stop');
+    const hbRestart = document.getElementById('dash-hbot-restart');
+    const hbQueue   = document.getElementById('dash-saas-queue');
+    if(hbBadge){
+      if(hb.running){
+        hbBadge.className = 'badge bg-success';
+        hbBadge.textContent = 'LIVE' + (hb.username ? (' · @' + hb.username) : '');
+      } else {
+        hbBadge.className = 'badge bg-secondary';
+        hbBadge.textContent = hb.configured ? 'STOPPED' : 'NOT SET';
+      }
+      if(hbConfig)  hbConfig.style.display  = hb.configured ? 'none' : '';
+      if(hbStart)   hbStart.style.display   = (hb.configured && !hb.running) ? '' : 'none';
+      if(hbStop)    hbStop.style.display    = hb.running ? '' : 'none';
+      if(hbRestart) hbRestart.style.display = hb.configured ? '' : 'none';
+    }
+    if(hbQueue){
+      const po = Number(saasOv.pending_orders || 0), pd = Number(saasOv.pending_deposits || 0);
+      hbQueue.textContent = (po + pd > 0)
+        ? (po + ' pending order(s) · ' + pd + ' pending deposit(s)')
+        : ('Subscribers: ' + Number(saasOv.users_telegram || 0) + ' Telegram Bot · ' + Number(saasOv.users_website || 0) + ' Website');
+    }
 
     const activePlans = plans.filter(p=>p.active!==false);
     document.getElementById('sm-plans').textContent = activePlans.length;
@@ -593,8 +655,9 @@ async function loadOverview(){
           ? '<button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="dashBotAct(\''+escJs(b.id)+'\',\'stop\')" title="Stop"><i class="fa-solid fa-stop"></i></button>'
             + '<button class="btn btn-sm btn-outline-warning py-0 px-2 ms-1" onclick="dashBotAct(\''+escJs(b.id)+'\',\'restart\')" title="Restart"><i class="fa-solid fa-rotate"></i></button>'
           : '<button class="btn btn-sm btn-success py-0 px-2" onclick="dashBotAct(\''+escJs(b.id)+'\',\'start\')" title="Start"><i class="fa-solid fa-play"></i></button>';
+        const srcLabel = b.source === 'telegram_bot' ? 'Telegram Bot' : (b.source === 'website' ? 'Website' : 'Admin');
         return '<tr>'
-          + '<td><b>'+esc(b.name)+'</b><div class="text-muted" style="font-size:0.71rem;">'+esc(b.admin_name||'Owner')+' · '+esc(b.admin_telegram_id||'—')+'</div></td>'
+          + '<td><b>'+esc(b.name)+'</b> <span class="badge bg-light text-secondary border" style="font-size:0.64rem;">'+esc(srcLabel)+'</span><div class="text-muted" style="font-size:0.71rem;">'+esc(b.admin_name||'Owner')+' · '+esc(b.admin_telegram_id||'—')+'</div></td>'
           + '<td style="font-size:0.76rem;"><b>'+esc(b.plan_name||'Custom')+'</b><div class="text-muted">'+kindTxt+(b.plan_price?' · $'+Number(b.plan_price).toFixed(2):'')+'</div></td>'
           + '<td class="tabular '+overCls+'" style="font-size:0.72rem;">CPU '+cpuStr+'<br>RAM '+ramStr+' · Disk '+storStr+'</td>'
           + '<td>'+stBadge+'</td>'

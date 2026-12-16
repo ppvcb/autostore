@@ -434,6 +434,15 @@ body[data-theme="light"] .bottom-nav{border-color:rgba(15,23,42,0.12)!important;
 }
 .gv-input:focus{border-color:var(--accent-color);}
 .gv-input::placeholder{color:var(--text-muted);}
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button{
+  -webkit-appearance:none;
+  margin:0;
+}
+input[type=number]{
+  -moz-appearance:textfield;
+  appearance:textfield;
+}
 .input-label{font-size:11px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:0.7px;margin-bottom:6px;display:block;}
 
 .gv-btn{
@@ -601,7 +610,7 @@ body[data-theme="light"] .dep-cat-title{color:#0f172a;}
   display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;
 }
 .dep-qr-wrap{
-  background:#fff;border-radius:18px;padding:16px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;
+  background:#fff;border-radius:18px;padding:16px;margin:0 auto 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
   max-width:260px;box-shadow:0 8px 24px rgba(0,0,0,0.35);
 }
 
@@ -959,18 +968,15 @@ body[data-theme="light"] .proxy-meta-grid{border-top-color:rgba(15,23,42,0.08);}
 
       <!-- View 2: Local Mobile Banking (bKash / Nagad / Rocket / Custom) -->
       <div id="depLocalView" style="display:none;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <div id="depLocalHeadIco" style="width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#e11d74,#be185d);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-mobile-alt"></i></div>
-            <div>
-              <div style="font-size:15px;font-weight:800;color:var(--text-main);" id="depLocalPayTitle">PAY VIA <span id="depLocalHeadline">BKASH</span></div>
-              <div style="font-size:10.5px;font-weight:700;color:var(--text-sub);letter-spacing:0.4px;">Instant BDT · Auto/Manual Verify</div>
-            </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+          <div id="depLocalHeadIco" style="width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#e11d74,#be185d);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;"><i class="fas fa-mobile-alt"></i></div>
+          <div>
+            <div style="font-size:15px;font-weight:800;color:var(--text-main);" id="depLocalPayTitle">PAY VIA <span id="depLocalHeadline">BKASH</span></div>
+            <div style="font-size:10.5px;font-weight:700;color:var(--text-sub);letter-spacing:0.4px;">Instant BDT · Auto/Manual Verify</div>
           </div>
-          <button type="button" class="dep-sub-back" onclick="openDepositHome()"><i class="fas fa-arrow-left"></i> Methods</button>
         </div>
 
-        <div class="dep-local-tabs" id="depLocalTabs"></div>
+        <div class="dep-qr-wrap" id="depLocalQrBox" style="display:none;"></div>
 
         <div class="dep-info-box">
           <div style="min-width:0;flex:1;">
@@ -1007,28 +1013,22 @@ body[data-theme="light"] .proxy-meta-grid{border-top-color:rgba(15,23,42,0.08);}
           <input type="file" id="depLocalPhotoInput" accept="image/*" style="display:none;" onchange="onDepPhotoPick(this,'local')">
         </div>
 
-        <button class="gv-btn" id="depLocalSubmitBtn" onclick="submitLocalDeposit()" style="background:linear-gradient(135deg,#ec4899,#f97316);color:#fff;">Submit Deposit</button>
-        <button type="button" onclick="openDepositHome()" style="width:100%;background:none;border:none;color:var(--text-sub);font-size:13px;padding:10px 10px 18px;cursor:pointer;margin-top:4px;">Cancel &amp; Back</button>
+        <button class="gv-btn" id="depLocalSubmitBtn" onclick="submitLocalDeposit()" style="background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;box-shadow:0 6px 20px rgba(34,197,94,0.3);">Submit Deposit</button>
+        <button type="button" class="gv-btn" onclick="openDepositHome()" style="background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;box-shadow:0 6px 20px rgba(239,68,68,0.28);margin-top:10px;margin-bottom:10px;">Cancel &amp; Back</button>
       </div>
 
       <!-- View 3: Select Exchange / Wallet (Crypto List) -->
       <div id="depCryptoListView" style="display:none;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <div style="width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#eab308,#ca8a04);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;"><i class="fas fa-coins"></i></div>
-            <div style="font-size:16px;font-weight:800;color:var(--text-main);">Select Exchange / Wallet</div>
-          </div>
-          <button type="button" class="dep-sub-back" onclick="openDepositHome()"><i class="fas fa-arrow-left"></i> Methods</button>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+          <div style="width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#eab308,#ca8a04);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;"><i class="fas fa-coins"></i></div>
+          <div style="font-size:16px;font-weight:800;color:var(--text-main);">Select Exchange / Wallet</div>
         </div>
         <div id="depCryptoGrid"></div>
       </div>
 
       <!-- View 4: Crypto Payment Details (QR + ID + Email + Form) -->
       <div id="depCryptoDetailView" style="display:none;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
-          <div style="font-size:11px;font-weight:700;color:var(--text-sub);letter-spacing:0.5px;text-transform:uppercase;">FOLLOW DETAILS TO COMPLETE</div>
-          <button type="button" class="dep-sub-back" onclick="openDepositHome()"><i class="fas fa-arrow-left"></i> Methods</button>
-        </div>
+        <div style="font-size:11px;font-weight:700;color:var(--text-sub);letter-spacing:0.5px;text-transform:uppercase;margin-bottom:10px;">FOLLOW DETAILS TO COMPLETE</div>
         <div class="dep-qr-wrap" id="depCryptoQrBox"></div>
 
         <div class="dep-info-box">
@@ -1062,7 +1062,7 @@ body[data-theme="light"] .proxy-meta-grid{border-top-color:rgba(15,23,42,0.08);}
         </div>
 
         <button class="gv-btn" id="depCryptoSubmitBtn" onclick="submitCryptoDeposit()" style="background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;box-shadow:0 6px 20px rgba(34,197,94,0.3);">Submit Deposit</button>
-        <button type="button" onclick="openDepositHome()" style="width:100%;background:none;border:none;color:var(--text-sub);font-size:13px;padding:10px 10px 18px;cursor:pointer;margin-top:4px;">Cancel &amp; Back</button>
+        <button type="button" class="gv-btn" onclick="openDepositHome()" style="background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;box-shadow:0 6px 20px rgba(239,68,68,0.28);margin-top:10px;margin-bottom:10px;">Cancel &amp; Back</button>
       </div>
 
     </div>
@@ -1606,12 +1606,12 @@ const tg = window.Telegram?.WebApp;
 let _uid=0, _initData='', _userObj=null, _currency='USDT', _balance=0, _isGuest=true, _shopInfo={};
 let _features={business_enabled:true,business_min_qty:1000,business_discount:10,business_packs:[1000,2000,3000,10000],tools_2fa_enabled:true,tools_proxy_enabled:true,tools_number_enabled:true,redeem_enabled:true,referral_enabled:true,telegram_only:false,auto_premium_on_deposit:true,referral_commission:5};
 const _DEFAULT_DEP_METHODS = [
-  {key:'bkash', name:'bKash', category:'local', account_type:'Personal (Send Money)', account:'01332339641', min:20, currency:'BDT', dollar_rate:125, emoji:'💗', icon:'6237975191784266396', note:'💡 Send the money to this bKash personal number (Send Money), then give the TrxID and the screenshot.'},
-  {key:'nagad', name:'Nagad', category:'local', account_type:'Personal (Send Money)', account:'01XXXXXXXXX', min:20, currency:'BDT', dollar_rate:125, emoji:'🧡', icon:'6235336389647407554', note:'💡 Send the money to this Nagad personal number (Send Money), then give the TrxID and the screenshot.'},
-  {key:'rocket', name:'Rocket', category:'local', account_type:'Personal (Send Money)', account:'01900000000', min:20, currency:'BDT', dollar_rate:125, emoji:'🚀', icon:'6152466352880754888', note:'💡 Send the money to this Rocket personal number (Send Money), then give the TrxID and the screenshot.'},
-  {key:'usdt', name:'Binance Pay', category:'crypto', account_type:'Binance Pay ID', account:'123456789', min:0.16, currency:'USDT', dollar_rate:0, emoji:'🟡', icon:'6152433968827344079', trx_label:'Binance Pay Order ID', note:'💡 Send USDT to this Binance Pay ID or Email, then enter the Order ID and upload screenshot.'}
+  {key:'bkash', name:'bKash', category:'local', account_type:'Personal (Send Money)', account:'', min:20, currency:'BDT', dollar_rate:125, emoji:'💗', icon:'6237975191784266396', note:'💡 Send the money to this bKash personal number (Send Money), then give the TrxID and the screenshot.'},
+  {key:'nagad', name:'Nagad', category:'local', account_type:'Personal (Send Money)', account:'', min:20, currency:'BDT', dollar_rate:125, emoji:'🧡', icon:'6235336389647407554', note:'💡 Send the money to this Nagad personal number (Send Money), then give the TrxID and the screenshot.'},
+  {key:'rocket', name:'Rocket', category:'local', account_type:'Personal (Send Money)', account:'', min:20, currency:'BDT', dollar_rate:125, emoji:'🚀', icon:'6152466352880754888', note:'💡 Send the money to this Rocket personal number (Send Money), then give the TrxID and the screenshot.'},
+  {key:'usdt', name:'Binance Pay', category:'crypto', account_type:'Binance Pay ID', account:'', min:0.16, currency:'USDT', dollar_rate:0, emoji:'🟡', icon:'6152433968827344079', trx_label:'Binance Pay Order ID', note:'💡 Send USDT to this Binance Pay ID or Email, then enter the Order ID and upload screenshot.'}
 ];
-let _products=[], _cats=[], _selCat='', _selSubCat='', _depMethods=[..._DEFAULT_DEP_METHODS], _selMethod=null;
+let _products=[], _cats=[], _selCat='', _selSubCat='', _depMethods=[..._DEFAULT_DEP_METHODS], _selMethod=null, _depMethodsLoaded=false, _depFetchPromise=null;
 let _bizProducts=[], _bizCats=[], _bizSelCat='', _bizSelSubCat='', _bizPackQty=1000, _buyIsBiz=false;
 let _historyCache=[], _ordersCache=[], _depHistoryCache=[], _currentCreds=null, _currentCredFile='credentials.txt', _session='';
 let _totpLiveSecret='', _totpLiveRaw='', _totpLiveDigits=6, _totpLiveAlgo='SHA1', _totpLiveTimer=null, _totpLivePeriod=30, _totpServerSkew=0;
@@ -1673,7 +1673,7 @@ async function api(path,method='GET',body=null,opts=null){
   if(_userObj)h['X-Telegram-User']=JSON.stringify(_userObj);
   if(_uid)h['X-Telegram-User-Id']=String(_uid);
   try{const ref=localStorage.getItem(_LS_REF);if(ref)h['X-Store-Ref']=ref;}catch(_){}
-  const o={method,headers:h};
+  const o={method,headers:h,cache:'no-store'};
   if(body){const p={...body};if(_initData)p.initData=_initData;if(_session)p.session=_session;if(_uid)p.uid=_uid;o.body=JSON.stringify(p);}
   try{
     const r=await fetch(_STORE_PREFIX+'/store/api'+path,o);
@@ -1725,9 +1725,9 @@ let _curPage='home';
 function _syncHeaderForPage(page){
   let title=PAGE_TITLES[page]||'AUTO STORE';
   if(page==='deposit'){
-    if(_depSubView==='local') title='LOCAL PAYMENT';
+    if(_depSubView==='local') title=(_selMethod&&_selMethod.name)?(_selMethod.name.toUpperCase()+' PAYMENT'):'LOCAL PAYMENT';
     else if(_depSubView==='cryptoList') title='CRYPTO DEPOSIT';
-    else if(_depSubView==='cryptoDetail') title='PAYMENT DETAILS';
+    else if(_depSubView==='cryptoDetail') title=(_selMethod&&_selMethod.name)?_selMethod.name.toUpperCase():'BINANCE PAY';
     else title='DEPOSIT';
   }
   setEl('headerTitle',title);
@@ -3210,12 +3210,15 @@ function _qrMatrix(text){
 }
 function _renderQrSvg(text){
   const g=_qrMatrix(text);
-  const N=g.length,q=2,sz=N+q*2;
+  const N=g.length,q=3,sz=N+q*2;
   let d='';
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){
     if(g[r][c])d+=`M${c+q},${r+q}h1v1h-1z`;
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sz} ${sz}" width="190" height="190" shape-rendering="crispEdges"><rect width="${sz}" height="${sz}" fill="#ffffff"/><path d="${d}" fill="#0f172a"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sz} ${sz}" width="190" height="190" shape-rendering="crispEdges"><rect width="${sz}" height="${sz}" fill="#ffffff"/><path d="${d}" fill="#000000"/></svg>`;
+}
+function _renderQrCardHtml(payload){
+  return _renderQrSvg(payload)+'<div style="font-size:11px;font-weight:800;color:#0f172a;letter-spacing:0.6px;text-transform:uppercase;text-align:center;">SCAN QR CODE TO PAY</div>';
 }
 
 // ── 4-View Deposit Flow ───────────────────────────────
@@ -3269,17 +3272,30 @@ function _renderDepHomeSummary(){
     </div>`;
   }).join('');
 }
-async function loadDeposit(){
+async function loadDeposit(force=false){
   _renderDepHomeSummary();
   loadDepHistory();
-  try{
-    const r=await api('/deposit/methods','GET',null,{silentAuth:true});
-    if(r.ok&&Array.isArray(r.data)){
-      _depMethods=r.data;
-      if(r.dollar_rate&&Number(r.dollar_rate)>0) _shopInfo.usd_rate=Number(r.dollar_rate);
-      _renderDepHomeSummary();
-    }
-  }catch(_){}
+  if(_depFetchPromise && !force) return _depFetchPromise;
+  const p=(async()=>{
+    try{
+      const r=await api('/deposit/methods?_='+Date.now(),'GET',null,{silentAuth:true});
+      if(r.ok&&Array.isArray(r.data)){
+        _depMethods=r.data;
+        _depMethodsLoaded=true;
+        if(r.dollar_rate&&Number(r.dollar_rate)>0) _shopInfo.usd_rate=Number(r.dollar_rate);
+        _renderDepHomeSummary();
+        if(_curPage==='deposit'&&_selMethod){
+          const live=_depMethods.find(x=>x.key===_selMethod.key);
+          if(live){
+            if(_depSubView==='local') selectLocalMethod(live.key, false);
+            else if(_depSubView==='cryptoDetail') openCryptoDetail(live.key, false);
+          }
+        }
+      }
+    }catch(_){}
+  })();
+  _depFetchPromise=p;
+  try{ await p; } finally { if(_depFetchPromise===p) _depFetchPromise=null; }
 }
 
 function _setLocalAmtChip(val){
@@ -3289,38 +3305,33 @@ function _setLocalAmtChip(val){
   updateLocalConversion();
   haptic('light');
 }
-function openDepMethod(key){
+async function openDepMethod(key){
   haptic('selection');
-  if(key==='usdt'||key==='binance'||String(key).toLowerCase().includes('binance')){
-    openCryptoDetail(key);
+  await loadDeposit(true);
+  const m=(_depMethods||[]).find(x=>x.key===key);
+  if((m&&m.category==='crypto')||key==='usdt'||key==='binance'||String(key).toLowerCase().includes('binance')){
+    openCryptoDetail(key, true);
   } else {
-    openLocalPay(key);
+    openLocalPay(key, true);
   }
 }
-async function openLocalPay(preferredKey=null){
+async function openLocalPay(preferredKey=null, resetInputs=true){
   let locals=(_depMethods||[]).filter(m=>m.category==='local'||m.currency==='BDT'||['bkash','nagad','rocket'].includes(m.key));
   if(!locals.length){
     locals=_DEFAULT_DEP_METHODS.filter(m=>m.category==='local'||m.currency==='BDT');
   }
-  setDepSubView('local');
-  const tabs=document.getElementById('depLocalTabs');
-  if(tabs){
-    tabs.style.gridTemplateColumns='';
-    tabs.innerHTML=locals.map(m=>`<button type="button" class="dep-local-tab" id="depLocTab-${escJs(m.key)}" onclick="selectLocalMethod('${escJs(m.key)}')">${escH(m.name||m.key)}</button>`).join('');
-  }
+  setDepSubView('local', false);
   const want=preferredKey&&locals.find(x=>x.key===preferredKey)?preferredKey:locals[0].key;
-  selectLocalMethod(want);
+  selectLocalMethod(want, resetInputs);
 }
-function selectLocalMethod(key){
-  const m=_depMethods.find(x=>x.key===key);
+function selectLocalMethod(key, resetInputs=true){
+  const m=(_depMethods||[]).find(x=>x.key===key)||_DEFAULT_DEP_METHODS.find(x=>x.key===key);
   if(!m)return;
   _selMethod=m;
-  document.querySelectorAll('.dep-local-tab').forEach(t=>t.className='dep-local-tab');
-  const tab=document.getElementById('depLocTab-'+key);
-  const st=_localMethodStyle(m);
-  if(tab)tab.classList.add(st.cls);
+  if(_curPage==='deposit') _syncHeaderForPage('deposit');
   setEl('depLocalHeadline',(m.name||key).toUpperCase());
   const titleEl=document.getElementById('depLocalPayTitle');
+  const st=_localMethodStyle(m);
   if(titleEl)titleEl.style.color=st.color;
   const hIco=document.getElementById('depLocalHeadIco');
   if(hIco){
@@ -3328,21 +3339,43 @@ function selectLocalMethod(key){
     const hasLogo=!!(m.logo&&String(m.logo).startsWith('data:image/'));
     hIco.innerHTML=hasLogo?`<img style="width:22px;height:22px;object-fit:contain;border-radius:5px;" src="${escH(m.logo)}" alt="">`:`<i class="${st.ico}"></i>`;
   }
+  const kLow=String(m.key||'').toLowerCase();
+  const isThreeLocal=(kLow==='bkash'||kLow==='nagad'||kLow==='rocket'||kLow.includes('bkash')||kLow.includes('nagad')||kLow.includes('rocket'));
+  const qrBox=document.getElementById('depLocalQrBox');
+  if(qrBox){
+    if(isThreeLocal){
+      const numPayload=String(m.account||'').trim();
+      const validNum=numPayload&&!/^01x+$/i.test(numPayload)&&numPayload!=='Not Configured';
+      if(validNum){
+        try{qrBox.innerHTML=_renderQrCardHtml(numPayload);}catch(_){qrBox.innerHTML='<div style="padding:18px;font-size:12px;color:#334155;text-align:center;">Scan / Copy Number Below</div>';}
+      }else{
+        qrBox.innerHTML='<div style="padding:18px;font-size:12px;color:#64748b;text-align:center;">Number not configured yet</div>';
+      }
+      qrBox.style.display='flex';
+    }else{
+      qrBox.innerHTML='';
+      qrBox.style.display='none';
+    }
+  }
   const lbl=document.getElementById('depLocalNumLabel');
   if(lbl){
     lbl.style.color=st.color;
     lbl.textContent=`${(m.name||key).toUpperCase()} NUMBER (${(m.account_type||'PERSONAL').toUpperCase()})`;
   }
   const cbtn=document.getElementById('depLocalCopyBtn');if(cbtn)cbtn.style.background=st.color;
-  const sbtn=document.getElementById('depLocalSubmitBtn');
-  if(sbtn){
-    sbtn.style.background=st.bg;
-    sbtn.style.boxShadow=`0 6px 20px ${st.color}44`;
-  }
   const minVal=(m.min&&Number(m.min)>0)?Number(m.min):0;
   const amtInp=document.getElementById('depLocalAmt');
   if(amtInp){
+    if(resetInputs) amtInp.value='';
     amtInp.placeholder=minVal?`৳ Enter Amount (BDT · Min ${minVal} TK)`:'৳ Enter Amount (BDT)';
+  }
+  if(resetInputs){
+    const txInp=document.getElementById('depLocalTxid');
+    if(txInp) txInp.value='';
+    const fi=document.getElementById('depLocalPhotoInput');if(fi)fi.value='';
+    _depLocalPhotoB64='';
+    const pv=document.getElementById('depLocalPreview');if(pv)pv.style.display='none';
+    setEl('depLocalPhotoName','No screenshot uploaded');
   }
   setEl('depLocalMinLbl',minVal?`Min: ৳${minVal}`:'');
   const qBox=document.getElementById('depLocalQuickChips');
@@ -3399,19 +3432,21 @@ async function openCryptoList(){
     </div>`;
   }).join('');
 }
-function openCryptoDetail(key='usdt'){
-  let m=(_depMethods||[]).find(x=>x.key===key||x.key==='usdt');
+function openCryptoDetail(key='usdt', resetInputs=true){
+  let m=(_depMethods||[]).find(x=>x.key===key)||(_depMethods||[]).find(x=>x.key==='usdt');
   if(!m) m=_DEFAULT_DEP_METHODS.find(x=>x.key==='usdt');
   if(!m)return;
   _selMethod=m;
-  setDepSubView('cryptoDetail');
+  if(resetInputs || _depSubView!=='cryptoDetail') setDepSubView('cryptoDetail');
+  else if(_curPage==='deposit') _syncHeaderForPage('deposit');
   const qrBox=document.getElementById('depCryptoQrBox');
   if(qrBox){
-    const qrPayload=(m.account||m.email||'').trim();
-    if(!qrPayload){
-      qrBox.innerHTML='<div style="padding:18px;font-size:12px;color:#64748b;text-align:center;">Wallet address not configured yet</div>';
+    const qrPayload=String(m.account||m.email||'').trim();
+    const validQr=qrPayload&&qrPayload!=='Not Configured';
+    if(!validQr){
+      qrBox.innerHTML='<div style="padding:18px;font-size:12px;color:#64748b;text-align:center;">Wallet / Pay ID not configured yet</div>';
     }else{
-      try{qrBox.innerHTML=_renderQrSvg(qrPayload);}catch(_){qrBox.innerHTML='<div style="padding:18px;font-size:12px;color:#334155;">Scan / Copy Address Below</div>';}
+      try{qrBox.innerHTML=_renderQrCardHtml(qrPayload);}catch(_){qrBox.innerHTML='<div style="padding:18px;font-size:12px;color:#334155;text-align:center;">Scan / Copy Address Below</div>';}
     }
   }
   const idLbl=m.account_type?m.account_type.toUpperCase():(m.network?(m.name.toUpperCase()+' ADDRESS'):((m.name||key).toUpperCase()+' ID'));
@@ -3426,11 +3461,20 @@ function openCryptoDetail(key='usdt'){
   if(noteEl){if(m.note){noteEl.textContent=m.note;noteEl.style.display='block';}else noteEl.style.display='none';}
   const amtInp=document.getElementById('depCryptoAmt');
   if(amtInp){
-    amtInp.value='';
+    if(resetInputs) amtInp.value='';
     amtInp.placeholder=(m.min&&Number(m.min)>0)?`$ Enter Amount (USD · Min $${m.min})`:'$ Enter Amount (USD)';
   }
   const txInp=document.getElementById('depCryptoTxid');
-  if(txInp){txInp.value='';txInp.placeholder='# Enter '+(m.trx_label||'Binance Pay Order ID');}
+  if(txInp){
+    if(resetInputs) txInp.value='';
+    txInp.placeholder='# Enter '+(m.trx_label||'Binance Pay Order ID');
+  }
+  if(resetInputs){
+    const fi=document.getElementById('depCryptoPhotoInput');if(fi)fi.value='';
+    _depCryptoPhotoB64='';
+    const pv=document.getElementById('depCryptoPreview');if(pv)pv.style.display='none';
+    setEl('depCryptoPhotoName','No screenshot uploaded');
+  }
 }
 
 function _copyStr(val,okMsg){
@@ -3731,7 +3775,7 @@ function _prefetchAll(){
   loadBroadcast();
   api('/products','GET',null,{silentAuth:true}).then(r=>{if(r.ok){_products=r.data||[];_cats=r.categories||[];_shopLoaded=true;renderCatChips();applyShopFilter();}}).catch(()=>{});
   if(_features.business_enabled!==false) api('/business','GET',null,{silentAuth:true}).then(r=>{if(r.ok)_renderBizState(r);}).catch(()=>{});
-  api('/deposit/methods','GET',null,{silentAuth:true}).then(r=>{if(r.ok&&Array.isArray(r.data)){_depMethods=r.data;_renderDepHomeSummary();}}).catch(()=>{});
+  loadDeposit(true);
   api('/notifications','GET',null,{silentAuth:true}).then(r=>{if(r.ok&&Array.isArray(r.data)){_notifCache=r.data;_updateBellBadgeFromList(_notifCache);}}).catch(()=>{});
   api('/leaderboard?period=weekly','GET',null,{silentAuth:true}).then(r=>{if(r.ok)_lbCache.weekly=r;}).catch(()=>{});
   api('/leaderboard?period=monthly','GET',null,{silentAuth:true}).then(r=>{if(r.ok)_lbCache.monthly=r;}).catch(()=>{});
@@ -3752,11 +3796,11 @@ function _prefetchAll(){
     loadMe(true);
     if(_curPage==='home')loadHomeOrders();
     else if(_curPage==='orders'&&!_isGuest)loadOrders();
-    else if(_curPage==='deposit'&&!_isGuest)loadDepHistory();
+    else if(_curPage==='deposit')loadDeposit(true);
     else if(_curPage==='transfer'&&!_isGuest)loadTransfer();
   },15000);
   setInterval(()=>{if(!document.hidden&&_curPage==='home')loadBroadcast();},30000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{loadMe(true);if(_curPage==='home')loadHomeOrders();},400);});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{loadMe(true);if(_curPage==='home')loadHomeOrders();else if(_curPage==='deposit')loadDeposit(true);},400);});
 })();
 </script>
 <script src="/static/i18n.js?v=1"></script>

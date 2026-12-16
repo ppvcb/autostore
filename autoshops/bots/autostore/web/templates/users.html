@@ -38,6 +38,21 @@
         </button>
       </div>
     </div>
+    <div class="d-flex gap-2 flex-wrap align-items-center mt-2 pt-2 border-top" style="border-color:#f0eefa !important;">
+      <span class="small text-muted me-1">Origin:</span>
+      <button id="src-all" class="btn btn-sm btn-dark" onclick="setSourceFilter('all')">
+        All <span id="src-cnt-all" class="ms-1 opacity-75"></span>
+      </button>
+      <button id="src-telegram_bot" class="btn btn-sm btn-outline-primary" onclick="setSourceFilter('telegram_bot')">
+        <i class="fa-brands fa-telegram me-1"></i>Telegram Bot <span id="src-cnt-telegram_bot" class="ms-1 opacity-75"></span>
+      </button>
+      <button id="src-mini_app" class="btn btn-sm btn-outline-info" onclick="setSourceFilter('mini_app')">
+        <i class="fa-solid fa-mobile-screen me-1"></i>Mini App <span id="src-cnt-mini_app" class="ms-1 opacity-75"></span>
+      </button>
+      <button id="src-website" class="btn btn-sm btn-outline-success" onclick="setSourceFilter('website')">
+        <i class="fa-solid fa-globe me-1"></i>Website <span id="src-cnt-website" class="ms-1 opacity-75"></span>
+      </button>
+    </div>
   </div>
 </div>
 
@@ -52,6 +67,7 @@
             <th>ID</th>
             <th>Name</th>
             <th>@Username</th>
+            <th>Origin</th>
             <th style="cursor:pointer;" onclick="setSort('balance')">
               Balance <i class="fa-solid fa-sort ms-1" id="sort-icon-balance" style="opacity:.4;font-size:.7rem;"></i>
             </th>
@@ -64,7 +80,7 @@
           </tr>
         </thead>
         <tbody id="users-body">
-          <tr><td colspan="9" class="text-center text-muted py-5">
+          <tr><td colspan="10" class="text-center text-muted py-5">
             <i class="fa-solid fa-spinner fa-spin me-2"></i>Loading…
           </td></tr>
         </tbody>
@@ -155,17 +171,49 @@ function getBalModal() {
 let currentPage   = 1;
 let currentSearch = '';
 let currentSort   = 'joined';   // joined | balance | spent | orders
+let currentSource = 'all';      // all | telegram_bot | mini_app | website
 let rowOffset     = 0;          // for rank numbering
 
+function formatSourceTag(src) {
+  const s = String(src || '').toLowerCase();
+  if (s === 'website') {
+    return '<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="fa-solid fa-globe me-1"></i>Website</span>';
+  }
+  if (s === 'mini_app') {
+    return '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle"><i class="fa-solid fa-mobile-screen me-1"></i>Mini App</span>';
+  }
+  return '<span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="fa-brands fa-telegram me-1"></i>Telegram Bot</span>';
+}
+
+function updateSourceUI(src, counts) {
+  const map = {all:'dark', telegram_bot:'primary', mini_app:'info', website:'success'};
+  Object.keys(map).forEach(k => {
+    const b = document.getElementById('src-' + k);
+    if (b) {
+      b.className = 'btn btn-sm ' + (k === src ? ('btn-' + map[k]) : ('btn-outline-' + map[k]));
+    }
+    const c = document.getElementById('src-cnt-' + k);
+    if (c && counts && counts[k] != null) {
+      c.textContent = '(' + counts[k] + ')';
+    }
+  });
+}
+
+function setSourceFilter(src) {
+  currentSource = src || 'all';
+  loadUsers(1, currentSearch, currentSort, currentSource);
+}
+
 // ── load ──────────────────────────────────────────────────────
-async function loadUsers(page = 1, search = '', sort = currentSort) {
+async function loadUsers(page = 1, search = '', sort = currentSort, source = currentSource) {
   currentPage   = page;
   currentSearch = search;
   currentSort   = sort;
+  currentSource = source || 'all';
   rowOffset     = (page - 1) * 20;
 
   const tbody = document.getElementById('users-body');
-  const url = `/admin/api/users?page=${page}&search=${encodeURIComponent(search)}&sort=${sort}`;
+  const url = `/admin/api/users?page=${page}&search=${encodeURIComponent(search)}&sort=${sort}&source=${encodeURIComponent(currentSource)}`;
   try {
     const res = await window.apiFetch(url, {cache: 'no-store'});
     if (res.redirected || res.status === 401 || res.status === 403) {
@@ -178,22 +226,23 @@ async function loadUsers(page = 1, search = '', sort = currentSort) {
       json = JSON.parse(rawText);
     } catch (_pe) {
       if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="9" class="text-center text-danger py-4">HTTP ${res.status}: Could not load users. <button class="btn btn-sm btn-outline-secondary ms-2" onclick="loadUsers(${page}, currentSearch, currentSort)">Retry</button></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center text-danger py-4">HTTP ${res.status}: Could not load users. <button class="btn btn-sm btn-outline-secondary ms-2" onclick="loadUsers(${page}, currentSearch, currentSort, currentSource)">Retry</button></td></tr>`;
       }
       return;
     }
     if (!res.ok || !json.ok) {
       if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="9" class="text-center text-danger py-4">${escHtml(json.error || ('HTTP ' + res.status))} <button class="btn btn-sm btn-outline-secondary ms-2" onclick="loadUsers(${page}, currentSearch, currentSort)">Retry</button></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center text-danger py-4">${escHtml(json.error || ('HTTP ' + res.status))} <button class="btn btn-sm btn-outline-secondary ms-2" onclick="loadUsers(${page}, currentSearch, currentSort, currentSource)">Retry</button></td></tr>`;
       }
       return;
     }
     renderUsers(json.data || []);
     renderPagination(json.total || 0, json.page || page, json.per_page || 20);
     updateSortUI(sort);
+    updateSourceUI(currentSource, json.source_counts || {});
   } catch (err) {
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="9" class="text-center text-danger py-4">Network error loading users: ${escHtml(err && err.message ? err.message : err)} <button class="btn btn-sm btn-outline-secondary ms-2" onclick="loadUsers(${page}, currentSearch, currentSort)">Retry</button></td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" class="text-center text-danger py-4">Network error loading users: ${escHtml(err && err.message ? err.message : err)} <button class="btn btn-sm btn-outline-secondary ms-2" onclick="loadUsers(${page}, currentSearch, currentSort, currentSource)">Retry</button></td></tr>`;
     }
   }
 }
@@ -202,7 +251,7 @@ async function loadUsers(page = 1, search = '', sort = currentSort) {
 function renderUsers(list) {
   const tbody = document.getElementById('users-body');
   if (!list.length) {
-    tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">No users found.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">No users found.</td></tr>';
     return;
   }
 
@@ -227,6 +276,7 @@ function renderUsers(list) {
       <td><code class="small">${u.id}</code></td>
       <td>${escHtml(u.name || '—')}</td>
       <td>${u.username ? '@' + escHtml(u.username) : '—'}</td>
+      <td>${formatSourceTag(u.source)}</td>
       <td>${balDisplay}</td>
       <td>${u.total_orders || 0}</td>
       <td>

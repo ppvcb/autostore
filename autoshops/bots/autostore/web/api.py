@@ -1018,11 +1018,22 @@ def get_users():
     db.reload()   # live state — web/bot share one database.json
     search = request.args.get("search", "").strip().lower()
     sort_by = request.args.get("sort", "joined").strip()   # joined|balance|spent|orders
+    source_filter = request.args.get("source", "all").strip().lower()
     try:
         page = max(1, int(request.args.get("page", 1)))
     except (TypeError, ValueError):
         page = 1
     per_page = 20
+
+    def _u_source(u):
+        src = str(u.get("source") or "").strip().lower()
+        if src in ("telegram_bot", "mini_app", "website"):
+            return src
+        try:
+            uid_val = int(u.get("id") or 0)
+        except (TypeError, ValueError):
+            uid_val = 0
+        return "telegram_bot" if uid_val > 0 else "website"
 
     users = list(db.data.get("users", {}).values())
     if search:
@@ -1032,6 +1043,14 @@ def get_users():
             or search in (u.get("name") or "").lower()
             or search in (u.get("username") or "").lower()
         ]
+
+    source_counts = {"all": len(users), "telegram_bot": 0, "mini_app": 0, "website": 0}
+    for _u in users:
+        _s = _u_source(_u)
+        source_counts[_s] = source_counts.get(_s, 0) + 1
+
+    if source_filter in ("telegram_bot", "mini_app", "website"):
+        users = [u for u in users if _u_source(u) == source_filter]
 
     total = len(users)
 
@@ -1072,6 +1091,7 @@ def get_users():
             "id": uid,
             "name": u.get("name", ""),
             "username": u.get("username", ""),
+            "source": _u_source(u),
             "balance": round(u.get("balance", 0.0), 2),
             "total_orders": u.get("total_orders", order_counts.get(key, 0)),
             "total_spent": round(u.get("total_spent", 0.0), 2),
@@ -1084,7 +1104,7 @@ def get_users():
             "joined": _ts(u.get("joined", 0)),
         })
 
-    return jsonify({"ok": True, "data": result, "total": total, "page": page, "per_page": per_page})
+    return jsonify({"ok": True, "data": result, "total": total, "page": page, "per_page": per_page, "source_counts": source_counts})
 
 
 @api_bp.route("/users/<int:uid>/tier", methods=["POST"])
@@ -3557,6 +3577,9 @@ def save_settings():
                         row_clean["category"] = pcat
                         row_clean["kind"] = row_clean.get("kind") or ("number" if pcat == "local" else "wallet")
                         row_clean["on"] = prow.get("on") is not False
+                        row_clean["account"] = str(row_clean.get("account") or "").strip()
+                        row_clean["email"] = str(row_clean.get("email") or "").strip()
+                        row_clean["network"] = str(row_clean.get("network") or "").strip()
                         pname = str(row_clean.get("name") or pkey).strip()
                         row_clean["name"] = pname
                         face = str(row_clean.get("emoji") or "").strip()

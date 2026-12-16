@@ -1089,6 +1089,15 @@
       gap: 6px;
     }
 
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
     {% block extra_css %}{% endblock %}
   </style>
 <!-- Bootstrap JS — vendored locally (the CDN copy could be blocked,
@@ -1453,6 +1462,11 @@ _safeWrapFetch(function(_origFetch) {
                   max-height:320px;overflow-y:auto;z-index:999;"></div>
     </div>
     <div class="topbar-right">
+      <a href="{{ panel_prefix() }}/store/" target="_blank" rel="noopener" class="topbar-store-btn"
+         title="Visit User Storefront / View as Customer"
+         style="background:var(--primary-soft,#f0ebff);color:var(--primary,#673de6);border:1px solid rgba(103,61,230,.25);font-size:0.78rem;font-weight:600;padding:5px 10px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
+        <i class="fa-solid fa-store"></i><span class="d-none d-sm-inline">User View</span>
+      </a>
       <select id="globalLangSelect" data-autostore-lang aria-label="Language" class="lang-select" title="Language"></select>
       <a href="{{ panel_prefix() }}/admin/logout" title="Logout">
         <i class="fa-solid fa-right-from-bracket"></i><span class="logout-txt">Logout</span>
@@ -3297,6 +3311,74 @@ _safeWrapFetch(function(_origFetch) {
     });
   }
 }());
+</script>
+<!-- Global In-App User Store Preview Modal -->
+<div class="modal fade" id="userStorePreviewModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-fullscreen-lg-down" style="max-width:96vw;margin:1rem auto;">
+    <div class="modal-content" style="border-radius:16px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 24px 70px rgba(15,23,42,.28);">
+      <div class="modal-header py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background:#0f172a;color:#fff;border-bottom:1px solid #1e293b;">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <span style="width:9px;height:9px;border-radius:50%;background:#22c55e;flex-shrink:0;"></span>
+          <b id="store-modal-title" class="text-truncate" style="font-size:0.88rem;">Storefront User View</b>
+          <span class="badge bg-secondary d-none d-md-inline-block" id="store-modal-device">Desktop (100%)</span>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-light active py-1 px-2" id="btn-device-desktop" onclick="setPreviewDevice('100%','Desktop (100%)',this)"><i class="fa-solid fa-desktop me-1"></i>Desktop</button>
+            <button type="button" class="btn btn-outline-light py-1 px-2" id="btn-device-tablet" onclick="setPreviewDevice('768px','Tablet (768px)',this)"><i class="fa-solid fa-tablet-screen-button me-1"></i>Tablet</button>
+            <button type="button" class="btn btn-outline-light py-1 px-2" id="btn-device-mobile" onclick="setPreviewDevice('414px','Mobile (414px)',this)"><i class="fa-solid fa-mobile-screen-button me-1"></i>Mobile</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-light py-1 px-2" onclick="reloadStoreFrame()" title="Reload Frame"><i class="fa-solid fa-rotate-right"></i></button>
+          <a id="store-modal-ext-btn" href="/store/" target="_blank" rel="noopener" class="btn btn-sm btn-primary py-1 px-2" style="background:#673de6;border:none;font-size:0.75rem;">
+            <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>New Tab
+          </a>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+      </div>
+      <div class="modal-body p-0 d-flex justify-content-center" style="height:84vh;background:#1e1b4b;position:relative;overflow:hidden;">
+        <iframe id="store-preview-iframe" src="about:blank" title="Storefront User Preview" style="width:100%;height:100%;border:0;background:#fff;transition:width 0.2s ease;box-shadow:0 0 40px rgba(0,0,0,.5);"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+window.openUserStorePreview = function (url, title) {
+  var modalEl = document.getElementById('userStorePreviewModal');
+  var frame = document.getElementById('store-preview-iframe');
+  var titleEl = document.getElementById('store-modal-title');
+  var extBtn = document.getElementById('store-modal-ext-btn');
+  var targetUrl = url || ('{{ panel_prefix() }}' + '/store/');
+  if (titleEl) titleEl.textContent = title || 'Storefront User View';
+  if (extBtn) extBtn.href = targetUrl;
+  if (frame) frame.src = targetUrl;
+  if (modalEl && window.bootstrap) {
+    window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  }
+};
+window.setPreviewDevice = function (width, label, btn) {
+  var frame = document.getElementById('store-preview-iframe');
+  var devLabel = document.getElementById('store-modal-device');
+  if (frame) frame.style.width = width;
+  if (devLabel) devLabel.textContent = label;
+  document.querySelectorAll('#userStorePreviewModal .btn-group button').forEach(function (b) { b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+};
+window.reloadStoreFrame = function () {
+  var frame = document.getElementById('store-preview-iframe');
+  if (!frame || !frame.src || frame.src === 'about:blank') return;
+  try { frame.contentWindow.location.reload(); } catch (_e) { frame.src = frame.src; }
+};
+window.copyStoreUrl = async function (btn, path) {
+  var full = window.location.origin + (path || ('{{ panel_prefix() }}' + '/store/'));
+  try {
+    await navigator.clipboard.writeText(full);
+    if (btn) {
+      var orig = btn.innerHTML;
+      btn.innerHTML = '<i class="fa-solid fa-check text-success me-1"></i>Copied!';
+      setTimeout(function () { btn.innerHTML = orig; }, 1500);
+    }
+  } catch (_e) {}
+};
 </script>
 <script src="{{ url_for('static', filename='i18n.js') }}?v=1"></script>
 </body>

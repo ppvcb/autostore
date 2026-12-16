@@ -3,28 +3,61 @@
 {% block content %}
     <div class="steps-content">
         <div class="steps-body">
-            <div class="col-lg-9 col-xl-8 col-xxl-6 mx-auto">
-                <div class="mb-5">
-                    <h2 class="fw-light mb-4">Welcome to Auto Store</h2>
-                    <p class="fw-light text-muted mx-auto mb-0">
-                        This wizard will guide you through the setup process. Please follow each step carefully to complete the installation.
+            <div class="inst-shell">
+                <div class="inst-header">
+                    <div class="inst-step-tag">Step 01 &mdash; Overview</div>
+                    <h1 class="inst-title">Launch Your Bot Hosting &amp; Store Platform</h1>
+                    <p class="inst-subtitle">
+                        Configure storage, verify Telegram bot tokens live, and lock down your Super Admin and Hosting Bot credentials in under two minutes.
                     </p>
                 </div>
-                <div class="text-start">
-                    <div class="card-body text-center">
-                        <div class="mb-4" style="font-size:72px;color:var(--secondary_color)">
-                            <i class="fa-solid fa-rocket"></i>
+
+                <div class="inst-card mb-4">
+                    <div class="inst-card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="p-3 rounded-3 border bg-light-subtle h-100">
+                                    <div class="fw-bold mb-1"><i class="fa-solid fa-robot text-success me-2"></i>Separate Hosting Bot</div>
+                                    <div class="small text-muted">
+                                        Sell monthly bot hosting directly inside Telegram with automated plan billing, deposit approvals, and instant client provisioning.
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="p-3 rounded-3 border bg-light-subtle h-100">
+                                    <div class="fw-bold mb-1"><i class="fa-solid fa-globe text-primary me-2"></i>Commercial Hosting Website</div>
+                                    <div class="small text-muted">
+                                        Public SaaS storefront at <code>/hosting</code> with QR deposits (bKash, Nagad, Rocket, Binance Pay) and client bot console.
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="p-3 rounded-3 border bg-light-subtle h-100">
+                                    <div class="fw-bold mb-1"><i class="fa-solid fa-shield-halved text-dark me-2"></i>Isolated Workspaces</div>
+                                    <div class="small text-muted">
+                                        Every client receives a dedicated admin URL, login token, storefront URL, and resource-guarded bot process.
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="p-3 rounded-3 border bg-light-subtle h-100">
+                                    <div class="fw-bold mb-1"><i class="fa-solid fa-database text-warning me-2"></i>Zero-Loss Persistence</div>
+                                    <div class="small text-muted">
+                                        Connect MySQL for mirrored cloud storage or skip to run immediately with built-in atomic JSON persistence.
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <h3 class="fw-bold mb-3">Get Started</h3>
-                        <p class="fw-light text-muted mb-4">
-                            Before proceeding, make sure your server meets all the requirements. The wizard will check everything automatically for you.
-                        </p>
-                        <form method="post" action="{{ url_for('install.welcome_post') }}">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                            <button type="submit" class="btn btn-primary btn-md">
-                                Start Installation <i class="fa-solid fa-arrow-right ms-1"></i>
-                            </button>
-                        </form>
+
+                        <div class="inst-footer-actions pt-3 border-top mt-4">
+                            <span class="small text-muted"><i class="fa-solid fa-lock me-1"></i>Settings saved securely in server secrets</span>
+                            <form method="post" action="{{ url_for('install.welcome_post') }}" class="m-0">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit" class="btn btn-inst-accent">
+                                    Begin Setup <i class="fa-solid fa-arrow-right ms-2"></i>
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </div>

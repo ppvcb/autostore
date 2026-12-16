@@ -1,34 +1,31 @@
 # -*- coding: utf-8 -*-
 """
-web/installer.py — TempEmail-style web installation wizard.
+web/installer.py — Modern SaaS & Storefront Web Installation Wizard.
 
-A 7-step wizard that mirrors the Trashmails/TempEmail installer frame:
+7-step guided installation:
     welcome -> requirements -> file-permissions -> database-info
             -> database-import -> site-info -> complete
 
-State lives in data/.install_state.json (one bool per step, plus
-``installed``). While the wizard is NOT finished the panel is locked out
-(see server.py before_request) and ``/`` sends the owner here; once
-``installed`` is set the wizard is locked and the admin panel opens.
-
-The database-info step is the "one-click database connection": the owner
-types host/port/db/user/pass once, the connection is tested instantly and
-the credentials are written to data/.secrets (read by config._secret), so
-the MySQL database becomes the live store for the bot.
+Supports:
+  - Live MySQL test-connection & schema import (or built-in persistent storage)
+  - Deployment Mode selection (SaaS Bot Hosting Platform vs Single Storefront)
+  - Live Telegram Bot Token validation (getMe) for both Hosting Bot & Root Store Bot
+  - Back navigation across steps before completion
+  - Separate Hosting Bot (SAAS_BOT_TOKEN) + Super Admin Token + Admin Password setup
 """
 from __future__ import annotations
 
 import copy
+import hmac
 import json
 import os
 import secrets
 import sys
 
 from flask import (
-    Blueprint, abort, redirect, render_template, request, session, url_for,
+    Blueprint, abort, jsonify, redirect, render_template, request, session, url_for,
 )
 
-# Ensure the project root is importable (web is one level below it).
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
 if _PROJECT_ROOT not in sys.path:
@@ -36,9 +33,12 @@ if _PROJECT_ROOT not in sys.path:
 
 import config  # noqa: E402
 
-install_bp = Blueprint("install", __name__, url_prefix="/install",
-                       template_folder=os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                                     "templates", "install"))
+install_bp = Blueprint(
+    "install",
+    __name__,
+    url_prefix="/install",
+    template_folder=os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates", "install"),
+)
 
 # Ordered steps -> (state key, sidebar current_step index, url_for endpoint)
 STEPS = [
@@ -84,10 +84,7 @@ def _is_done(key: str) -> bool:
 
 
 def is_installed() -> bool:
-    """True when the installer wizard has been completed (.install_state.json
-    carries installed=true) OR when cloud environment variables explicitly
-    mark the deployment as pre-configured for zero-touch Railway/Render boots.
-    """
+    """True when installation is complete or pre-configured via env."""
     if _is_done("installed"):
         return True
     if (os.environ.get("AUTOSTORE_AUTO_INSTALL") or "").strip().lower() in ("1", "true", "yes"):
@@ -100,6 +97,16 @@ def is_installed() -> bool:
 def _mark_done(key: str) -> None:
     st = _read_state()
     st[key] = True
+    _write_state(st)
+
+
+def _unmark_from(key: str) -> None:
+    """Reset step `key` and subsequent steps when user clicks Back."""
+    st = _read_state()
+    idx = _step_index(key)
+    for k, _, _ in STEPS[idx:]:
+        st.pop(k, None)
+    st.pop("installed", None)
     _write_state(st)
 
 
@@ -122,41 +129,39 @@ def _step_index(key: str) -> int:
 #  CSRF (lightweight, session-based)
 # ---------------------------------------------------------------
 def _csrf_token() -> str:
-    """Short CSRF token stored in session (8 hex chars = enough entropy for a wizard)."""
-    tok = session.get("ic")   # 'ic' = install csrf — short key
+    tok = session.get("ic")
     if not tok:
-        tok = secrets.token_hex(8)   # 16 chars total, half the old size
+        tok = secrets.token_hex(12)
         session["ic"] = tok
     return tok
 
 
 def _check_csrf() -> bool:
-    return request.form.get("csrf_token") == session.get("ic")
+    expected = str(session.get("ic") or "")
+    if not expected:
+        return False
+    supplied = ""
+    if request.form and request.form.get("csrf_token"):
+        supplied = str(request.form.get("csrf_token") or "")
+    if not supplied:
+        data = request.get_json(force=True, silent=True)
+        if isinstance(data, dict):
+            supplied = str(data.get("csrf_token") or "")
+    if not supplied:
+        supplied = str(request.headers.get("X-CSRF-Token") or "")
+    return bool(supplied and hmac.compare_digest(supplied.strip(), expected))
 
 
 # ---------------------------------------------------------------
-#  Installer access gate  (protects the whole /install/ wizard)
+#  Installer access gate
 # ---------------------------------------------------------------
 def _gate_check() -> bool:
-    """Require ?key=<INSTALL_KEY> once, then remember it in the session.
-
-    The deploy zip bakes a fresh INSTALL_KEY into config.py and prints the
-    full installer URL, so only the owner can open the wizard on a fresh
-    server. Without this, the first stranger to hit /install/ could set
-    their own bot token and admin password.
-
-    An EMPTY key (local dev / older builds) keeps the wizard open, exactly
-    as before — nothing to match against.
-    """
-    import hmac
-
     expected = str(getattr(config, "INSTALL_KEY", "") or "").strip()
     if not expected:
         return True
     if session.get("install_ok"):
         return True
-    supplied = str(request.args.get("key")
-                   or request.form.get("key") or "").strip()
+    supplied = str(request.args.get("key") or request.form.get("key") or "").strip()
     if supplied and hmac.compare_digest(supplied, expected):
         session["install_ok"] = True
         return True
@@ -164,7 +169,6 @@ def _gate_check() -> bool:
 
 
 def _gate_deny():
-    """404 for a missing/wrong key — no hint that a wizard lives here."""
     from flask import make_response
     resp = make_response(
         "<!doctype html><html><head><title>404</title></head>"
@@ -181,7 +185,7 @@ def _gate_deny():
 def _set_secret(key: str, value: str) -> None:
     """Upsert one KEY=VALUE line into data/.secrets (preserves the rest)."""
     path = config.SECRETS_FILE
-    lines: list = []
+    lines: list[str] = []
     found = False
     try:
         with open(path, "r", encoding="utf-8") as fh:
@@ -197,6 +201,7 @@ def _set_secret(key: str, value: str) -> None:
     if not found:
         lines.append(f"{key}={value}")
     try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as fh:
             fh.write("\n".join(lines) + "\n")
     except OSError:
@@ -221,6 +226,27 @@ def _mysql_cfg() -> dict:
     }
 
 
+def _verify_telegram_token_live(token: str) -> dict:
+    tok = str(token or "").strip()
+    if not tok or ":" not in tok or len(tok) < 20:
+        return {"ok": False, "error": "Invalid bot token format (expected 123456789:ABC...)"}
+    try:
+        import requests as _req
+        resp = _req.get(f"https://api.telegram.org/bot{tok}/getMe", timeout=7)
+        j = resp.json() if resp.content else {}
+        if resp.status_code == 200 and j.get("ok") and isinstance(j.get("result"), dict):
+            res = j["result"]
+            return {
+                "ok": True,
+                "id": res.get("id"),
+                "username": str(res.get("username") or ""),
+                "first_name": str(res.get("first_name") or ""),
+            }
+        return {"ok": False, "error": str(j.get("description") or f"Telegram HTTP {resp.status_code}")}
+    except Exception as exc:
+        return {"ok": False, "error": f"Could not reach Telegram API: {exc}"}
+
+
 # ---------------------------------------------------------------
 #  requirement + permission checks
 # ---------------------------------------------------------------
@@ -233,13 +259,14 @@ def check_requirements():
         "ok": py_ok,
     })
     mods = [
-        ("flask", "Flask"),
+        ("flask", "Flask Web Framework"),
         ("flask_session", "Flask-Session"),
         ("telegram", "python-telegram-bot"),
-        ("requests", "requests"),
-        ("mysql.connector", "mysql-connector-python"),
-        ("msgspec", "msgspec"),
-        ("socks", "PySocks"),
+        ("requests", "Requests HTTP Client"),
+        ("mysql.connector", "MySQL Connector"),
+        ("msgspec", "Msgspec Serializer"),
+        ("socks", "PySocks Proxy Support"),
+        ("psutil", "System Resource Monitor (psutil)"),
     ]
     for mod, label in mods:
         try:
@@ -247,26 +274,30 @@ def check_requirements():
             ok = True
         except Exception:
             ok = False
-        items.append({"label": label, "detail": "Python package: " + mod, "ok": ok})
+        items.append({"label": label, "detail": "Package: " + mod, "ok": ok})
     all_ok = all(i["ok"] for i in items)
     return items, all_ok
 
 
 def check_permissions():
     items = []
-    for p in [config.DATA_DIR]:
+    tenants_dir = os.path.join(config.DATA_DIR, "tenants")
+    for p, desc in [
+        (config.DATA_DIR, "Core data, logs & configuration store"),
+        (tenants_dir, "Isolated SaaS client bot workspaces"),
+    ]:
         try:
             os.makedirs(p, exist_ok=True)
             ok = os.access(p, os.W_OK)
         except Exception:
             ok = False
-        items.append({"path": p, "ok": ok})
+        items.append({"path": p, "detail": desc, "ok": ok})
     all_ok = all(i["ok"] for i in items)
     return items, all_ok
 
 
 # ---------------------------------------------------------------
-#  small render helper
+#  render helpers
 # ---------------------------------------------------------------
 def _render(template: str, current_step: int, **ctx):
     ctx.setdefault("csrf_token", _csrf_token())
@@ -279,6 +310,79 @@ def _redirect_to_first_incomplete():
     if key is None:
         return redirect(url_for("install.complete"))
     return redirect(url_for(STEPS[_step_index(key)][2]))
+
+
+@install_bp.route("/back/<target>", methods=["GET"])
+def go_back(target: str):
+    if not _gate_check():
+        return _gate_deny()
+    if is_installed():
+        return redirect(url_for("login"))
+    target = str(target or "").strip()
+    if target not in STEP_KEYS:
+        return redirect(url_for("install.welcome"))
+    _unmark_from(target)
+    return redirect(url_for(STEPS[_step_index(target)][2]))
+
+
+# ---------------------------------------------------------------
+#  Inline Ajax checks during installation
+# ---------------------------------------------------------------
+@install_bp.route("/api/test-db", methods=["POST"])
+def api_test_db():
+    if not _gate_check():
+        return _gate_deny()
+    if is_installed():
+        return jsonify({"ok": False, "error": "Already installed"}), 403
+    if not _check_csrf():
+        return jsonify({"ok": False, "error": "Invalid CSRF token"}), 403
+    body = request.get_json(force=True, silent=True) or request.form or {}
+    db_host = str(body.get("db_host") or "localhost").strip()
+    try:
+        db_port = int(body.get("db_port") or 3306)
+    except (TypeError, ValueError):
+        db_port = 3306
+    db_name = str(body.get("db_name") or "").strip()
+    db_user = str(body.get("db_username") or "").strip()
+    db_pass = str(body.get("db_password") or "")
+    if not db_name or not db_user:
+        return jsonify({"ok": False, "error": "Database name and username are required."}), 400
+    cfg = {"host": db_host, "port": db_port, "db": db_name, "user": db_user, "pass": db_pass}
+    try:
+        import mysql_sync
+        result = mysql_sync.test_connection(cfg)
+        if not result.get("ok"):
+            return jsonify({"ok": False, "error": result.get("error", "Connection failed")}), 400
+        ver = ""
+        try:
+            conn = mysql_sync.get_connection(cfg)
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT VERSION()")
+                row = cur.fetchone()
+                ver = str(row[0] if row else "")
+                cur.close()
+            finally:
+                conn.close()
+        except Exception:
+            pass
+        return jsonify({"ok": True, "version": ver or "Connected", "message": "MySQL connection successful!"})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+
+@install_bp.route("/api/test-bot", methods=["POST"])
+def api_test_bot():
+    if not _gate_check():
+        return _gate_deny()
+    if is_installed():
+        return jsonify({"ok": False, "error": "Already installed"}), 403
+    if not _check_csrf():
+        return jsonify({"ok": False, "error": "Invalid CSRF token"}), 403
+    body = request.get_json(force=True, silent=True) or request.form or {}
+    token = str(body.get("token") or "").strip()
+    res = _verify_telegram_token_live(token)
+    return jsonify(res), (200 if res.get("ok") else 400)
 
 
 # ===============================================================
@@ -396,6 +500,7 @@ def database_info_post():
     if action == "skip":
         _mark_done("database_info")
         _mark_done("database_import")
+        session["install_import_ok"] = "Built-in persistent storage enabled (MySQL skipped)."
         return redirect(url_for("install.site_info"))
 
     db_host = (request.form.get("db_host") or "localhost").strip()
@@ -415,10 +520,9 @@ def database_info_post():
         )
 
     if not db_name or not db_user:
-        return _back("Database name and username are required (or click Skip to use built-in storage).")
+        return _back("Database name and username are required (or click Use Built-in Storage).")
 
-    cfg = {"host": db_host, "port": db_port, "db": db_name,
-           "user": db_user, "pass": db_pass}
+    cfg = {"host": db_host, "port": db_port, "db": db_name, "user": db_user, "pass": db_pass}
     try:
         import mysql_sync
         result = mysql_sync.test_connection(cfg)
@@ -428,11 +532,13 @@ def database_info_post():
     if not result.get("ok"):
         return _back("Unable to connect: %s" % result.get("error", "unknown error"))
 
-    # Persist to data/.secrets (config._secret reads these) and to the
-    # live config module so this process can import the database next.
-    for k, v in (("MYSQL_HOST", db_host), ("MYSQL_PORT", str(db_port)),
-                 ("MYSQL_DB", db_name), ("MYSQL_USER", db_user),
-                 ("MYSQL_PASS", db_pass)):
+    for k, v in (
+        ("MYSQL_HOST", db_host),
+        ("MYSQL_PORT", str(db_port)),
+        ("MYSQL_DB", db_name),
+        ("MYSQL_USER", db_user),
+        ("MYSQL_PASS", db_pass),
+    ):
         _set_secret(k, v)
     _set_config("MYSQL_HOST", db_host)
     _set_config("MYSQL_PORT", db_port)
@@ -464,7 +570,7 @@ def database_import_post():
         return _gate_deny()
     if not _check_csrf():
         abort(400)
-    action = request.form.get("action") or "import"
+    action = (request.form.get("action") or "import").strip().lower()
 
     if action == "skip":
         _mark_done("database_import")
@@ -472,8 +578,10 @@ def database_import_post():
 
     cfg = _mysql_cfg()
     if not cfg["db"] or not cfg["user"]:
-        return _render("database_import.html", 4,
-                       error="Connect the database in the previous step first.")
+        return _render(
+            "database_import.html", 4,
+            error="Connect MySQL in the previous step first (or click Skip).",
+        )
 
     try:
         import mysql_sync
@@ -482,29 +590,23 @@ def database_import_post():
             mysql_sync.ensure_tables(conn)
         finally:
             conn.close()
-        # Seed default shop data (categories + settings) into MySQL.
         seed = copy.deepcopy(__import__("storage").EMPTY_DB)
         res = mysql_sync.full_sync(cfg, seed)
     except Exception as exc:
-        return _render("database_import.html", 4,
-                       error="Import failed: %s" % exc)
+        return _render("database_import.html", 4, error="Import failed: %s" % exc)
 
-    synced = res.get("synced", {}) if res.get("ok") else {}
     if not res.get("ok"):
-        return _render("database_import.html", 4,
-                       error="Import failed: %s" % res.get("error", "unknown"))
+        return _render("database_import.html", 4, error="Import failed: %s" % res.get("error", "unknown"))
 
     _mark_done("database_import")
-    # Show a one-line confirmation on the next page via the session flash.
     session["install_import_ok"] = (
-        "Database imported — %d categories written." %
-        (len(seed.get("categories", [])) or 0)
+        "MySQL tables created — %d categories initialized." % (len(seed.get("categories", [])) or 0)
     )
     return redirect(url_for("install.site_info"))
 
 
 # ===============================================================
-#  STEP 6 — SITE INFORMATION  (bot + owner)
+#  STEP 6 — SITE & SAAS PLATFORM CONFIGURATION
 # ===============================================================
 @install_bp.route("/site-info", methods=["GET"])
 def site_info():
@@ -518,11 +620,14 @@ def site_info():
     return _render(
         "site_info.html", 5,
         result=msg or None,
+        deploy_mode=getattr(config, "DEPLOYMENT_MODE", "saas_hosting") or "saas_hosting",
         bot_token=getattr(config, "BOT_TOKEN", ""),
-        bot_name=getattr(config, "BOT_NAME", "Auto Store"),
+        saas_bot_token=config.get_saas_bot_token() if hasattr(config, "get_saas_bot_token") else "",
+        bot_name=getattr(config, "BOT_NAME", "AutoStore Cloud"),
         admin_username=getattr(config, "ADMIN_USERNAME", ""),
         admin_id=getattr(config, "ADMIN_ID", 0),
         admin_password="",
+        super_token="",
     )
 
 
@@ -532,38 +637,98 @@ def site_info_post():
         return _gate_deny()
     if not _check_csrf():
         abort(400)
+    deploy_mode = (request.form.get("deploy_mode") or "saas_hosting").strip().lower()
+    if deploy_mode not in ("saas_hosting", "single_shop"):
+        deploy_mode = "saas_hosting"
+
     bot_token = (request.form.get("bot_token") or "").strip()
-    bot_name = (request.form.get("bot_name") or "Auto Store").strip() or "Auto Store"
-    admin_username = (request.form.get("admin_username") or "").strip()
+    saas_bot_token = (request.form.get("saas_bot_token") or "").strip()
+    bot_name = (request.form.get("bot_name") or "AutoStore Cloud").strip() or "AutoStore Cloud"
+    admin_username = (request.form.get("admin_username") or "").strip().lstrip("@")
     try:
         admin_id = int(request.form.get("admin_id") or 0)
     except (TypeError, ValueError):
         admin_id = 0
     admin_password = (request.form.get("admin_password") or "").strip()
+    super_token = (request.form.get("super_token") or "").strip()
 
     def _back(error):
-        return _render("site_info.html", 5, error=error,
-                       bot_token=bot_token, bot_name=bot_name,
-                       admin_username=admin_username, admin_id=admin_id,
-                       admin_password=admin_password)
+        return _render(
+            "site_info.html", 5,
+            error=error,
+            deploy_mode=deploy_mode,
+            bot_token=bot_token,
+            saas_bot_token=saas_bot_token,
+            bot_name=bot_name,
+            admin_username=admin_username,
+            admin_id=admin_id,
+            admin_password=admin_password,
+            super_token=super_token,
+        )
 
-    if not admin_password:
-        return _back("Admin panel password is required.")
+    if not admin_password or len(admin_password) < 4:
+        return _back("Admin panel password must be at least 4 characters.")
+    if bot_token and ":" not in bot_token:
+        return _back("Shop Bot Token format looks invalid (must look like 123456:ABC...).")
+    if saas_bot_token and ":" not in saas_bot_token:
+        return _back("Hosting Bot Token format looks invalid (must look like 123456:ABC...).")
+    if bot_token and saas_bot_token and bot_token == saas_bot_token:
+        return _back("Hosting Bot Token and Shop Bot Token must be two separate Telegram bots.")
+    if super_token and len(super_token) < 6:
+        return _back("Super Admin Master Token must be at least 6 characters (or leave blank to keep current).")
 
-    # Persist credentials to data/.secrets (config._secret reads these).
+    _set_secret("DEPLOYMENT_MODE", deploy_mode)
+    _set_config("DEPLOYMENT_MODE", deploy_mode)
+
     if bot_token:
         _set_secret("BOT_TOKEN", bot_token)
         _set_config("BOT_TOKEN", bot_token)
+    if saas_bot_token:
+        _set_secret("SAAS_BOT_TOKEN", saas_bot_token)
+        _set_config("SAAS_BOT_TOKEN", saas_bot_token)
+
     _set_secret("BOT_NAME", bot_name)
     _set_secret("ADMIN_USERNAME", admin_username)
     _set_secret("ADMIN_ID", str(admin_id))
     _set_secret("ADMIN_WEB_TOKEN", admin_password)
 
-    # Update the live config module so this web process is consistent.
     _set_config("BOT_NAME", bot_name)
     _set_config("ADMIN_USERNAME", admin_username)
     _set_config("ADMIN_ID", admin_id)
     _set_config("ADMIN_WEB_TOKEN", admin_password)
+
+    if super_token:
+        _set_secret("SUPER_ADMIN_TOKEN", super_token)
+        _set_config("SUPER_ADMIN_TOKEN", super_token)
+        try:
+            import storage
+            storage.db.reload()
+            storage.db.data.setdefault("settings", {})["super_admin_token"] = super_token
+            storage.db._sync_save()
+        except Exception:
+            pass
+
+    try:
+        from super_admin import store as sstore
+        ss = sstore.settings()
+        ss["platform_name"] = bot_name
+        ss["deploy_mode"] = deploy_mode
+        if admin_username:
+            ss["support_tg"] = admin_username
+        if saas_bot_token:
+            ss["saas_bot_token"] = saas_bot_token
+        sstore.save()
+    except Exception:
+        pass
+
+    session["install_summary"] = {
+        "platform_name": bot_name,
+        "deploy_mode": deploy_mode,
+        "has_saas_bot": bool(saas_bot_token or (hasattr(config, "get_saas_bot_token") and config.get_saas_bot_token())),
+        "has_shop_bot": bool(bot_token or getattr(config, "BOT_TOKEN", "")),
+        "has_super_token": bool(super_token or getattr(config, "SUPER_ADMIN_TOKEN", "")),
+        "admin_id": admin_id,
+    }
 
     _mark_done("site_info")
     return redirect(url_for("install.complete"))
@@ -580,17 +745,20 @@ def complete():
         return redirect(url_for("install.site_info"))
     if not is_installed():
         _mark_done("installed")
-        # Force a fresh load from MySQL (now seeded) so the admin panel
-        # shows the right data at once. reload() would skip when
-        # database.json does not exist yet (stamp is None), so we load
-        # directly and reset the stamp baseline.
         try:
             import storage
             storage.db.data = storage.db._load()
             storage.db._stamp = storage.db._file_stamp(storage.db.path)
             import copy as _c
-            storage.db._settings_at_load = _c.deepcopy(
-                storage.db.data.get("settings") or {})
+            storage.db._settings_at_load = _c.deepcopy(storage.db.data.get("settings") or {})
         except Exception:
             pass
-    return _render("complete.html", 6)
+    summary = session.get("install_summary") or {
+        "platform_name": getattr(config, "BOT_NAME", "AutoStore Cloud"),
+        "deploy_mode": getattr(config, "DEPLOYMENT_MODE", "saas_hosting"),
+        "has_saas_bot": bool(hasattr(config, "get_saas_bot_token") and config.get_saas_bot_token()),
+        "has_shop_bot": bool(getattr(config, "BOT_TOKEN", "")),
+        "has_super_token": bool(getattr(config, "SUPER_ADMIN_TOKEN", "")),
+        "admin_id": getattr(config, "ADMIN_ID", 0),
+    }
+    return _render("complete.html", 6, summary=summary)

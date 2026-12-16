@@ -1,57 +1,56 @@
 {% extends "install/base.html" %}
-{% block title %}File Permissions{% endblock %}
+{% block title %}Directory Access{% endblock %}
 {% block content %}
     <div class="steps-content">
         <div class="steps-body">
-            <div class="col-lg-9 col-xl-8 col-xxl-7 mx-auto">
-                <div class="mb-4 text-center">
-                    <h2 class="fw-light mb-2">File Permissions</h2>
-                    <p class="fw-light text-muted mb-0">These folders must be writable so the bot can store data and logs.</p>
+            <div class="inst-shell">
+                <div class="inst-header">
+                    <div class="inst-step-tag">Step 03 &mdash; Storage Paths</div>
+                    <h1 class="inst-title">Directory Permissions</h1>
+                    <p class="inst-subtitle">These directories store client bot workspaces, encrypted keys, logs, and SaaS records.</p>
                 </div>
 
-                <div class="card border-0 shadow-sm mb-4">
-                    <div class="card-body p-0">
-                        <table class="table table-hover mb-0 align-middle">
-                            <thead>
-                                <tr>
-                                    <th>Path</th>
-                                    <th class="text-center" style="width:120px">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for item in permissions %}
-                                <tr>
-                                    <td class="fw-semibold"><code>{{ item.path }}</code></td>
-                                    <td class="text-center">
-                                        {% if item.ok %}
-                                        <div class="req-circle" style="background:#1bb46a"><i class="fa fa-check"></i></div>
-                                        {% else %}
-                                        <div class="req-circle" style="background:#e74c3c"><i class="fa fa-xmark"></i></div>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
+                <div class="inst-card mb-3">
+                    <div class="inst-card-flush">
+                        <ul class="inst-check-list">
+                            {% for item in permissions %}
+                            <li class="inst-check-row">
+                                <div class="min-w-0">
+                                    <div class="fw-semibold text-truncate mono small">{{ item.path }}</div>
+                                    {% if item.detail %}<div class="small text-muted">{{ item.detail }}</div>{% endif %}
+                                </div>
+                                {% if item.ok %}
+                                <span class="inst-status-dot inst-status-ok" title="Writable"><i class="fa-solid fa-check"></i></span>
+                                {% else %}
+                                <span class="inst-status-dot inst-status-fail" title="Not writable"><i class="fa-solid fa-xmark"></i></span>
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        </ul>
                     </div>
                 </div>
 
                 {% if not all_ok %}
-                <div class="alert alert-warning text-center mb-4">
-                    Set the missing folders to <code>755</code> (or <code>775</code>) and retry.
+                <div class="alert alert-warning mb-3">
+                    Grant write permission (<code>755</code> or <code>775</code>) to the listed directories and retry.
                 </div>
                 {% endif %}
 
-                <div class="d-flex justify-content-center gap-2">
-                    <a href="{{ url_for('install.file_permissions') }}" class="btn btn-outline-secondary btn-md">
-                        <i class="fa-solid fa-rotate me-1"></i> Re-check
+                <div class="inst-footer-actions">
+                    <a href="{{ url_for('install.go_back', target='requirements') }}" class="btn btn-inst-outline">
+                        <i class="fa-solid fa-arrow-left me-1"></i> Back
                     </a>
-                    <form method="post" action="{{ url_for('install.file_permissions_post') }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <button type="submit" class="btn btn-primary btn-md" {% if not all_ok %}disabled{% endif %}>
-                            Continue <i class="fa-solid fa-arrow-right ms-1"></i>
-                        </button>
-                    </form>
+                    <div class="d-flex gap-2">
+                        <a href="{{ url_for('install.file_permissions') }}" class="btn btn-inst-outline">
+                            <i class="fa-solid fa-rotate me-1"></i> Re-check
+                        </a>
+                        <form method="post" action="{{ url_for('install.file_permissions_post') }}" class="m-0">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="btn btn-inst-accent" {% if not all_ok %}disabled{% endif %}>
+                                Continue <i class="fa-solid fa-arrow-right ms-1"></i>
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>

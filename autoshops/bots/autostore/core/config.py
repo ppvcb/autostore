@@ -87,6 +87,8 @@ def _secret(name, default=""):
 # Bot token from @BotFather. Kept in data/.secrets (or the environment);
 # the deploy builder writes it into the packaged config.py.
 BOT_TOKEN = _secret("BOT_TOKEN")
+SAAS_BOT_TOKEN = _secret("SAAS_BOT_TOKEN")
+DEPLOYMENT_MODE = _secret("DEPLOYMENT_MODE", "saas_hosting")
 
 
 # ---------------------------------------------------------------
@@ -200,6 +202,26 @@ def get_active_extra_admins() -> list[int]:
 def get_bot_token() -> str:
     """The CURRENT bot token — tenant-aware and synced with .secrets."""
     return get_active_bot_token()
+
+
+def get_saas_bot_token() -> str:
+    """Separate Telegram bot token for the Super Admin SaaS Hosting Bot."""
+    env = (os.environ.get("SAAS_BOT_TOKEN") or "").strip()
+    if env:
+        return env
+    tok = (_secret("SAAS_BOT_TOKEN") or SAAS_BOT_TOKEN or "").strip()
+    if tok:
+        return tok
+    try:
+        import json as _json
+        with open(os.path.join(DATA_DIR, "superadmin.json"), encoding="utf-8") as fh:
+            raw = _json.load(fh)
+        ss = raw.get("settings") if isinstance(raw, dict) else {}
+        if isinstance(ss, dict):
+            return str(ss.get("saas_bot_token") or "").strip()
+    except Exception:
+        pass
+    return ""
 
 
 def invalidate_token_cache() -> str:

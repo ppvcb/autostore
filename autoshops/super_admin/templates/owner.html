@@ -92,6 +92,56 @@
 
 <!-- 2. Bot & Security Credentials -->
 <div class="set-pane" id="pane-creds">
+  <div class="card saas-card mb-3">
+    <div class="card-body py-3 px-4">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+          <h6 class="fw-bold mb-1"><i class="fa-solid fa-cloud me-2" style="color:#673de6;"></i>Separate Hosting Sales Bot &amp; Portal Mode</h6>
+          <p class="text-muted small mb-0">Customers browse plans, deposit funds, and auto-deploy their own isolated shop bots via this bot &amp; <a href="/hosting" target="_blank" rel="noopener">/hosting</a>.</p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span id="hbot-live-badge" class="badge bg-secondary">CHECKING…</span>
+          <a href="/hosting" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">
+            <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>Open Hosting Website
+          </a>
+        </div>
+      </div>
+
+      <div class="row g-3 align-items-end">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Deployment Mode</label>
+          <select class="form-select" id="own-deploy-mode">
+            <option value="saas_hosting">SaaS Bot Hosting Platform</option>
+            <option value="single_shop">Single Shop Bot Only</option>
+          </select>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label fw-semibold">Separate Hosting Sales Bot Token (from @BotFather)</label>
+          <div class="input-group">
+            <input type="password" class="form-control mono-code" id="own-saas-bot-token" placeholder="Leave blank to keep current">
+            <button class="btn btn-outline-secondary" type="button" onclick="togglePw('own-saas-bot-token')"><i class="fa-regular fa-eye"></i></button>
+            <button class="btn btn-outline-primary" type="button" onclick="verifyHostingBotToken()">Verify</button>
+          </div>
+          <div id="own-saas-bot-state" class="form-text text-muted mt-1"></div>
+        </div>
+      </div>
+
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3 pt-3 border-top">
+        <div class="d-flex gap-2 flex-wrap">
+          <button class="btn btn-primary btn-sm" onclick="saveHostingBotSettings()" style="background:#673de6;border:none;">
+            <i class="fa-solid fa-save me-1"></i>Save Hosting Bot
+          </button>
+          <button class="btn btn-success btn-sm" onclick="actHostingBot('start')"><i class="fa-solid fa-play me-1"></i>Start Bot</button>
+          <button class="btn btn-outline-danger btn-sm" onclick="actHostingBot('stop')"><i class="fa-solid fa-stop me-1"></i>Stop</button>
+          <button class="btn btn-outline-warning btn-sm" onclick="actHostingBot('restart')"><i class="fa-solid fa-rotate me-1"></i>Restart</button>
+          <button class="btn btn-outline-secondary btn-sm" onclick="loadHostingBotLog()"><i class="fa-solid fa-terminal me-1"></i>View Log</button>
+        </div>
+        <div id="hbot-pid-info" class="text-muted small mono-code"></div>
+      </div>
+      <pre id="hbot-log-box" class="bg-dark text-light rounded-3 p-3 mt-3 mb-0" style="display:none;max-height:220px;overflow:auto;font-size:0.75rem;white-space:pre-wrap;"></pre>
+    </div>
+  </div>
+
   <div class="row g-3">
     <div class="col-lg-6">
       <div class="card saas-card h-100">
@@ -229,13 +279,17 @@
           <label class="form-label fw-semibold">Expiry Grace Period (days)</label>
           <input type="number" class="form-control" id="bl-grace-days" value="3" min="0" max="60">
         </div>
-        <div class="col-md-6">
+        <div class="col-md-4">
           <label class="form-label fw-semibold">bKash Personal / Merchant</label>
           <input type="text" class="form-control mono-code" id="bl-bkash" placeholder="01XXXXXXXXX">
         </div>
-        <div class="col-md-6">
+        <div class="col-md-4">
           <label class="form-label fw-semibold">Nagad Number</label>
           <input type="text" class="form-control mono-code" id="bl-nagad" placeholder="01XXXXXXXXX">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Rocket Number</label>
+          <input type="text" class="form-control mono-code" id="bl-rocket" placeholder="01XXXXXXXXXX">
         </div>
         <div class="col-md-6">
           <label class="form-label fw-semibold">Binance Pay ID</label>
@@ -244,6 +298,18 @@
         <div class="col-md-6">
           <label class="form-label fw-semibold">USDT (TRC20) Address</label>
           <input type="text" class="form-control mono-code" id="bl-trc20" placeholder="T...">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">3 Months Discount (%)</label>
+          <input type="number" class="form-control" id="bl-m3-disc" value="10" min="0" max="80" step="1">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">6 Months Discount (%)</label>
+          <input type="number" class="form-control" id="bl-m6-disc" value="15" min="0" max="80" step="1">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">12 Months Discount (%)</label>
+          <input type="number" class="form-control" id="bl-m12-disc" value="25" min="0" max="80" step="1">
         </div>
         <div class="col-12">
           <label class="form-label fw-semibold">Invoice / Receipt Footer Note</label>
@@ -358,6 +424,46 @@
       </div>
     </div>
   </div>
+
+  <!-- Website & User Storefront Experience Card -->
+  <div class="card saas-card mt-4 mb-3" style="border:1.5px solid #c4b5fd !important;background:linear-gradient(135deg, #ffffff 0%, #fbf9ff 100%);">
+    <div class="card-body py-4 px-4">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <div style="width:50px;height:50px;border-radius:14px;background:#673de6;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.4rem;box-shadow:0 6px 18px rgba(103,61,230,.3);flex-shrink:0;">
+            <i class="fa-solid fa-bag-shopping"></i>
+          </div>
+          <div>
+            <h5 class="fw-bold mb-1" style="color:#14112e;">Website &amp; User View (ইউজার ভিউ ও ওয়েবসাইট ভিজিট)</h5>
+            <p class="text-muted small mb-0">Visit your website to see how users interact with the store, products, deposit system, and hosting storefront.</p>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-primary px-3 py-2 fw-semibold" style="background:#673de6;border:none;border-radius:10px;box-shadow:0 4px 14px rgba(103,61,230,.25);" onclick="openUserStorePreview('/store/', 'AutoStore — User View')">
+            <i class="fa-solid fa-eye me-1"></i> In-App User Preview
+          </button>
+          <a href="/store/" target="_blank" rel="noopener" class="btn btn-success px-3 py-2 fw-semibold" style="border-radius:10px;">
+            <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Visit Storefront (User View)
+          </a>
+          <a href="/hosting" target="_blank" rel="noopener" class="btn btn-outline-primary px-3 py-2 fw-semibold" style="border-radius:10px;">
+            <i class="fa-solid fa-cloud me-1"></i> Hosting Storefront
+          </a>
+          <a href="/preview" target="_blank" rel="noopener" class="btn btn-outline-dark px-3 py-2 fw-semibold" style="border-radius:10px;">
+            <i class="fa-solid fa-sliders me-1"></i> Preview Hub
+          </a>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap mt-3 pt-3 border-top" style="border-color:#e2e8f0 !important;">
+        <span class="small text-muted fw-semibold">Platform URLs:</span>
+        <span class="badge bg-light text-dark border px-2 py-1"><i class="fa-solid fa-store me-1 text-primary"></i>Storefront: <code class="text-primary">/store/</code></span>
+        <span class="badge bg-light text-dark border px-2 py-1"><i class="fa-solid fa-cloud me-1 text-primary"></i>Hosting Portal: <code class="text-primary">/hosting</code></span>
+        <span class="badge bg-light text-dark border px-2 py-1"><i class="fa-solid fa-crown me-1 text-primary"></i>Super Admin: <code class="text-primary">/super/dashboard</code></span>
+        <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 ms-auto" onclick="copyStoreUrl(this, '/store/')">
+          <i class="fa-regular fa-copy me-1"></i>Copy Storefront URL
+        </button>
+      </div>
+    </div>
+  </div>
 </div>
 {% endblock %}
 
@@ -452,14 +558,23 @@ async function loadAll(){
       document.getElementById('own-agent-state').textContent =
         pf.has_agent_key ? 'Agent API key is configured.' : 'No Agent API key set yet.';
 
+      document.getElementById('own-deploy-mode').value = pf.deploy_mode || 'saas_hosting';
+      document.getElementById('own-saas-bot-state').textContent = pf.has_saas_bot_token
+        ? ('Configured' + (pf.saas_bot_username ? (' (@' + pf.saas_bot_username + ')') : '') + '.')
+        : 'No Hosting Sales Bot token configured yet.';
+
       const b = pf.billing || {};
       document.getElementById('bl-currency').value   = b.currency || 'USD';
       document.getElementById('bl-bdt-rate').value   = b.bdt_rate || 122;
       document.getElementById('bl-grace-days').value = b.grace_days != null ? b.grace_days : 3;
       document.getElementById('bl-bkash').value      = b.bkash || '';
       document.getElementById('bl-nagad').value      = b.nagad || '';
+      document.getElementById('bl-rocket').value     = b.rocket || '';
       document.getElementById('bl-binance').value    = b.binance_id || '';
       document.getElementById('bl-trc20').value      = b.usdt_trc20 || '';
+      document.getElementById('bl-m3-disc').value    = b.m3_disc != null ? b.m3_disc : 10;
+      document.getElementById('bl-m6-disc').value    = b.m6_disc != null ? b.m6_disc : 15;
+      document.getElementById('bl-m12-disc').value   = b.m12_disc != null ? b.m12_disc : 25;
       document.getElementById('bl-footer').value     = b.invoice_footer || '';
 
       const q = pf.quota || {};
@@ -467,7 +582,88 @@ async function loadAll(){
       document.getElementById('q-storage-lock').checked   = q.storage_lock !== false;
       document.getElementById('own-autostop').checked     = !!q.auto_stop;
     }
+    await refreshHostingBotStatus();
   }catch(_e){}
+}
+
+async function refreshHostingBotStatus(){
+  try{
+    const r = await window.apiFetch('/admin/api/super/hosting-bot/status');
+    const j = await r.json();
+    const b = document.getElementById('hbot-live-badge');
+    const p = document.getElementById('hbot-pid-info');
+    if(!b) return;
+    if(j.running){
+      b.className = 'badge bg-success';
+      b.textContent = 'LIVE' + (j.username ? (' · @' + j.username) : '');
+      if(p) p.textContent = 'PID ' + (j.pid || '—');
+    } else {
+      b.className = 'badge bg-secondary';
+      b.textContent = j.configured ? 'STOPPED' : 'NOT CONFIGURED';
+      if(p) p.textContent = j.last_error ? ('Error: ' + j.last_error) : '';
+    }
+  }catch(_e){}
+}
+
+async function verifyHostingBotToken(){
+  const tok = document.getElementById('own-saas-bot-token').value.trim();
+  const st = document.getElementById('own-saas-bot-state');
+  if(!tok){ showAlert('Enter Hosting Bot token first to verify.', 'warning'); return; }
+  st.textContent = 'Verifying with Telegram...';
+  try{
+    const r = await window.apiFetch('/admin/api/super/hosting-bot/test-token', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({token: tok})
+    });
+    const j = await r.json();
+    if(j.ok){
+      st.textContent = 'Verified: @' + (j.username || 'bot') + ' (' + (j.first_name || '') + ')';
+      showAlert('Hosting Bot token verified (@' + (j.username || 'bot') + '). Click Save Hosting Bot.', 'success');
+    } else {
+      st.textContent = j.error || 'Verification failed.';
+      showAlert(j.error || 'Token verification failed.');
+    }
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+async function saveHostingBotSettings(){
+  const body = {
+    deploy_mode: document.getElementById('own-deploy-mode').value,
+  };
+  const stok = document.getElementById('own-saas-bot-token').value.trim();
+  if(stok) body.saas_bot_token = stok;
+  try{
+    const r = await window.apiFetch('/admin/api/super/platform-settings', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const j = await r.json();
+    if(!j.ok){ showAlert(j.error || 'Save failed'); return; }
+    document.getElementById('own-saas-bot-token').value = '';
+    showAlert('Hosting Bot settings saved.', 'success');
+    await loadAll();
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+async function actHostingBot(act){
+  try{
+    const r = await window.apiFetch('/admin/api/super/hosting-bot/' + encodeURIComponent(act), {method:'POST'});
+    const j = await r.json();
+    if(!j.ok){ showAlert(j.error || 'Action failed'); }
+    else { showAlert(j.message || ('Hosting bot ' + act + ' completed.'), 'success'); }
+    await refreshHostingBotStatus();
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+async function loadHostingBotLog(){
+  const box = document.getElementById('hbot-log-box');
+  if(!box) return;
+  box.style.display = 'block';
+  box.textContent = 'Loading hosting bot log...';
+  try{
+    const r = await window.apiFetch('/admin/api/super/hosting-bot/log?lines=100');
+    const j = await r.json();
+    box.textContent = (j.lines && j.lines.length) ? j.lines.join('\n') : '(log is empty)';
+    box.scrollTop = box.scrollHeight;
+  }catch(e){ box.textContent = 'Error loading log: ' + e; }
 }
 
 async function savePlatformSettings(){
@@ -498,8 +694,12 @@ async function saveBillingSettings(){
       grace_days:     parseInt(document.getElementById('bl-grace-days').value, 10) || 3,
       bkash:          document.getElementById('bl-bkash').value.trim(),
       nagad:          document.getElementById('bl-nagad').value.trim(),
+      rocket:         document.getElementById('bl-rocket').value.trim(),
       binance_id:     document.getElementById('bl-binance').value.trim(),
       usdt_trc20:     document.getElementById('bl-trc20').value.trim(),
+      m3_disc:        parseFloat(document.getElementById('bl-m3-disc').value) || 0,
+      m6_disc:        parseFloat(document.getElementById('bl-m6-disc').value) || 0,
+      m12_disc:       parseFloat(document.getElementById('bl-m12-disc').value) || 0,
       invoice_footer: document.getElementById('bl-footer').value.trim(),
     }
   };

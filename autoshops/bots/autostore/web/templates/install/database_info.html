@@ -1,87 +1,130 @@
 {% extends "install/base.html" %}
-{% block title %}Database Information{% endblock %}
+{% block title %}Database Setup{% endblock %}
 {% block content %}
     <div class="steps-content">
         <div class="steps-body">
-            <div class="col-lg-8 col-xl-7 col-xxl-6 mx-auto">
-                <div class="mb-4 text-center">
-                    <h2 class="fw-light mb-2">Database Information</h2>
-                    <p class="fw-light text-muted mb-0">
-                        Enter your MySQL database details and click <b>Connect</b>. The connection is tested instantly &mdash; one click and you're done.
+            <div class="inst-shell">
+                <div class="inst-header">
+                    <div class="inst-step-tag">Step 04 &mdash; Storage</div>
+                    <h1 class="inst-title">Database Configuration</h1>
+                    <p class="inst-subtitle">
+                        Connect a MySQL database and test it inline, or click <strong>Use Built-in Storage</strong> for zero-config persistence.
                     </p>
                 </div>
 
                 {% if error %}
-                <div class="alert alert-danger text-center mb-4">
+                <div class="alert alert-danger mb-3">
                     <i class="fa-solid fa-circle-exclamation me-1"></i> {{ error }}
                 </div>
                 {% endif %}
 
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <form method="post" action="{{ url_for('install.database_info_post') }}">
+                <div id="db-test-alert" class="alert py-2 mb-3" style="display:none;"></div>
+
+                <div class="inst-card">
+                    <div class="inst-card-body">
+                        <form method="post" action="{{ url_for('install.database_info_post') }}" id="db-form">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
                             <div class="row g-3">
                                 <div class="col-md-8">
                                     <label class="form-label">Database Host</label>
-                                    <input type="text" name="db_host" class="form-control form-control-md"
+                                    <input type="text" name="db_host" id="db_host" class="form-control"
                                            value="{{ db_host or 'localhost' }}" placeholder="localhost" required>
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label">Port</label>
-                                    <input type="number" name="db_port" class="form-control form-control-md"
+                                    <input type="number" name="db_port" id="db_port" class="form-control"
                                            value="{{ db_port or 3306 }}" placeholder="3306" required>
                                 </div>
                                 <div class="col-12">
                                     <label class="form-label">Database Name</label>
-                                    <input type="text" name="db_name" class="form-control form-control-md"
-                                           value="{{ db_name or '' }}" placeholder="myshop_Auto Store" required>
+                                    <input type="text" name="db_name" id="db_name" class="form-control"
+                                           value="{{ db_name or '' }}" placeholder="autostore_db" required>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">Database Username</label>
-                                    <input type="text" name="db_username" class="form-control form-control-md"
-                                           value="{{ db_username or '' }}" placeholder="myshop_Auto Store" required>
+                                    <label class="form-label">Username</label>
+                                    <input type="text" name="db_username" id="db_username" class="form-control"
+                                           value="{{ db_username or '' }}" placeholder="autostore_user" required>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">Database Password</label>
-                                    <div class="input-button">
+                                    <label class="form-label">Password</label>
+                                    <div class="input-group">
                                         <input type="password" name="db_password" id="db-pass"
-                                               class="form-control form-control-md" value="{{ db_password or '' }}" placeholder="••••••••">
-                                        <button type="button" onclick="togglePass()">
+                                               class="form-control" value="{{ db_password or '' }}" placeholder="••••••••">
+                                        <button type="button" class="btn btn-inst-outline" onclick="togglePass()" aria-label="Toggle password">
                                             <i class="fa-regular fa-eye" id="db-pass-icon"></i>
                                         </button>
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="d-flex flex-wrap justify-content-center gap-2 mt-4">
-                                <button type="submit" name="action" value="connect" class="btn btn-primary btn-md">
-                                    <i class="fa-solid fa-plug me-1"></i> Connect Database
-                                </button>
-                                <button type="submit" name="action" value="skip" formnovalidate class="btn btn-outline-secondary btn-md">
-                                    <i class="fa-solid fa-forward me-1"></i> Skip MySQL (Use Built-in Storage)
-                                </button>
+                            <div class="inst-footer-actions pt-3 border-top mt-4">
+                                <a href="{{ url_for('install.go_back', target='file_permissions') }}" class="btn btn-inst-outline">
+                                    <i class="fa-solid fa-arrow-left me-1"></i> Back
+                                </a>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="button" class="btn btn-inst-outline" id="btn-test-db" onclick="testDbInline()">
+                                        <i class="fa-solid fa-vial me-1"></i> Test Connection
+                                    </button>
+                                    <button type="submit" name="action" value="skip" formnovalidate class="btn btn-inst-outline">
+                                        Use Built-in Storage
+                                    </button>
+                                    <button type="submit" name="action" value="connect" class="btn btn-inst-accent">
+                                        Connect &amp; Save <i class="fa-solid fa-arrow-right ms-1"></i>
+                                    </button>
+                                </div>
                             </div>
                         </form>
                     </div>
                 </div>
-
-                <p class="text-center text-muted small mt-3">
-                    <i class="fa-solid fa-circle-info me-1"></i>
-                    Running on Railway, Render, or Docker without MySQL? Click <b>Skip MySQL</b> to use the built-in persistent storage.
-                </p>
             </div>
         </div>
     </div>
 {% endblock %}
 {% block scripts %}
 <script>
+var INST_CSRF = '{{ csrf_token }}';
 function togglePass() {
     var i = document.getElementById('db-pass');
     var ic = document.getElementById('db-pass-icon');
-    if (i.type === 'password') { i.type = 'text'; ic.classList.replace('fa-eye','fa-eye-slash'); }
-    else { i.type = 'password'; ic.classList.replace('fa-eye-slash','fa-eye'); }
+    if (i.type === 'password') { i.type = 'text'; ic.classList.replace('fa-eye', 'fa-eye-slash'); }
+    else { i.type = 'password'; ic.classList.replace('fa-eye-slash', 'fa-eye'); }
+}
+async function testDbInline() {
+    var btn = document.getElementById('btn-test-db');
+    var al = document.getElementById('db-test-alert');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Testing...';
+    al.style.display = 'none';
+    try {
+        var r = await fetch('/install/api/test-db', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRF-Token': INST_CSRF},
+            body: JSON.stringify({
+                csrf_token: INST_CSRF,
+                db_host: document.getElementById('db_host').value.trim(),
+                db_port: document.getElementById('db_port').value.trim() || '3306',
+                db_name: document.getElementById('db_name').value.trim(),
+                db_username: document.getElementById('db_username').value.trim(),
+                db_password: document.getElementById('db-pass').value
+            })
+        });
+        var j = await r.json();
+        al.style.display = 'block';
+        if (j.ok) {
+            al.className = 'alert alert-success py-2 mb-3';
+            al.textContent = 'Connected successfully (MySQL ' + (j.version || '') + '). Click Connect & Save to proceed.';
+        } else {
+            al.className = 'alert alert-danger py-2 mb-3';
+            al.textContent = j.error || 'Connection test failed.';
+        }
+    } catch (e) {
+        al.style.display = 'block';
+        al.className = 'alert alert-danger py-2 mb-3';
+        al.textContent = 'Network error: ' + e;
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-vial me-1"></i> Test Connection';
 }
 </script>
 {% endblock %}

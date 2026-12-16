@@ -1,21 +1,5 @@
 {
-  "plans": [
-    {
-      "id": "pl_92c6030b8463",
-      "name": "st",
-      "tier": "st",
-      "kind": "web",
-      "cpu_pct": 10.0,
-      "ram_mb": 512.0,
-      "storage_mb": 2048.0,
-      "duration_days": 30,
-      "price": 10.0,
-      "currency": "USDT",
-      "note": "",
-      "active": true,
-      "created": 1794563489.5801501
-    }
-  ],
+  "plans": [],
   "subscriptions": {
     "tn_603a5f3ae85e": {
       "plan_id": "pl_2f311ba513b0",
@@ -61,7 +45,7 @@
       "plan_id": "pl_92c6030b8463",
       "plan_name": "st",
       "starts_at": 1794614208.7004347,
-      "expires_at": 1797206208.6837072,
+      "expires_at": 1797695999.0,
       "status": "active",
       "by": "superadmin"
     }
@@ -81,13 +65,16 @@
       "telegram_token": "",
       "admin_telegram_id": "",
       "admin_name": "",
-      "expires_at": 1797206208.6837072,
+      "expires_at": 1797695999.0,
       "status": "stopped",
       "created": 1794614208.6846855,
       "last_error": "This client has no Telegram bot token yet",
       "admin_token": "cs_0b75b041ae00906d",
       "sub_status": "active",
-      "short_code": "hypq32"
+      "short_code": "hypq32",
+      "allow_terminal": false,
+      "node_id": "",
+      "note": ""
     }
   ],
   "settings": {
@@ -105,7 +92,17 @@
       "api_rate_limit_rpm": 180
     }
   },
+  "saas_users": {},
+  "saas_deposits": [],
+  "saas_orders": [],
   "audit_log": [
+    {
+      "at": 1797347023.99,
+      "action": "tenant.update",
+      "detail": "Updated client hy",
+      "actor": "super",
+      "target": "tn_fa1a77453ce0"
+    },
     {
       "at": 1797244410.78,
       "action": "auth.failed",

@@ -176,6 +176,15 @@
       color: #1a1630;
       font-weight: 500;
     }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
   </style>
 </head>
 <body>
@@ -235,7 +244,7 @@
         {% if t_active %}
           {{ t_active.name }} &middot; <a href="{{ panel_prefix() }}/store/" style="color:#673de6;text-decoration:none;">Open Storefront</a>
         {% else %}
-          Auto Store &copy; 2026 — Secured Panel
+          Auto Store &copy; 2026 &middot; <a href="/hosting" style="color:#673de6;text-decoration:none;font-weight:600;">Client Hosting Portal</a>
         {% endif %}
       </div>
     </div>

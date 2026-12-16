@@ -405,7 +405,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
         # Referral system removed - no referral tracking
         is_new_user = str(user.id) not in (db.data.get("users") or {})
-        record = await db.register(user, ref_by=None)
+        record = await db.register(user, ref_by=None, source="telegram_bot")
         await _run_start_logic(update, context, user, args, is_new_user, ref_by, record)
     except Exception as exc:
         log.exception("cmd_start crashed", exc_info=exc)

@@ -1430,6 +1430,10 @@ def _tenant_payload(t: dict) -> dict:
         "support_key": f"tenant_{tid}",
         "admin_telegram_id": str(t.get("admin_telegram_id") or ""),
         "admin_name": str(t.get("admin_name") or ""),
+        "source": str(t.get("source") or "admin_manual"),
+        "owner_saas_id": str(t.get("owner_saas_id") or ""),
+        "months": int(t.get("months") or 1),
+        "bot_username": str(t.get("bot_username") or ""),
         "expires_at": exp,
         "expired": expired,
         "sub_status": sub_status,
@@ -2113,6 +2117,7 @@ def platform_settings_get():
     billing = ss.get("billing") or {}
     quota = ss.get("quota") or {}
     agent_key = str(getattr(config, "AGENT_API_KEY", "") or "").strip()
+    saas_tok = str(config.get_saas_bot_token() if hasattr(config, "get_saas_bot_token") else "").strip()
     return jsonify({
         "ok": True,
         "public_base_url": str(ss.get("public_base_url") or ""),
@@ -2123,14 +2128,21 @@ def platform_settings_get():
         "maintenance_mode": bool(ss.get("maintenance_mode", False)),
         "maintenance_msg": str(ss.get("maintenance_msg") or ""),
         "has_agent_key": bool(agent_key),
+        "has_saas_bot_token": bool(saas_tok),
+        "saas_bot_username": str(ss.get("saas_bot_username") or ""),
+        "deploy_mode": str(ss.get("deploy_mode") or getattr(config, "DEPLOYMENT_MODE", "saas_hosting") or "saas_hosting"),
         "billing": {
             "currency": str(billing.get("currency") or "USD"),
             "bdt_rate": float(billing.get("bdt_rate") or 122),
             "bkash": str(billing.get("bkash") or ""),
             "nagad": str(billing.get("nagad") or ""),
+            "rocket": str(billing.get("rocket") or ""),
             "binance_id": str(billing.get("binance_id") or ""),
             "usdt_trc20": str(billing.get("usdt_trc20") or ""),
             "grace_days": int(billing.get("grace_days") or 3),
+            "m3_disc": float(billing.get("m3_disc") or 0),
+            "m6_disc": float(billing.get("m6_disc") or 0),
+            "m12_disc": float(billing.get("m12_disc") or 0),
             "invoice_footer": str(billing.get("invoice_footer") or ""),
         },
         "quota": {
@@ -2167,6 +2179,34 @@ def platform_settings_save():
         ss["maintenance_mode"] = bool(body.get("maintenance_mode"))
     if "maintenance_msg" in body:
         ss["maintenance_msg"] = str(body.get("maintenance_msg") or "")[:300].strip()
+    if "deploy_mode" in body:
+        dm = str(body.get("deploy_mode") or "saas_hosting").strip()
+        if dm in ("saas_hosting", "single_shop"):
+            ss["deploy_mode"] = dm
+            try:
+                from web.installer import _set_config
+                _set_config("DEPLOYMENT_MODE", dm)
+            except Exception:
+                pass
+
+    if "saas_bot_token" in body:
+        sbt = str(body.get("saas_bot_token") or "").strip()
+        if sbt:
+            from super_admin import saas_engine as _se
+            chk = _se.verify_bot_token(sbt, for_hosting_bot=True)
+            if not chk.get("ok"):
+                return jsonify({"ok": False, "error": chk.get("error") or "Invalid Hosting Bot token"}), 400
+            try:
+                from web.installer import _set_secret
+                _set_secret("SAAS_BOT_TOKEN", sbt)
+            except Exception:
+                pass
+            ss["saas_bot_token"] = sbt
+            ss["saas_bot_username"] = str(chk.get("username") or "").strip()
+            try:
+                config.invalidate_token_cache()
+            except Exception:
+                pass
 
     if isinstance(body.get("billing"), dict):
         b_in = body["billing"]
@@ -2178,9 +2218,15 @@ def platform_settings_save():
                 b["bdt_rate"] = max(1.0, float(b_in.get("bdt_rate") or 122))
             except (TypeError, ValueError):
                 pass
-        for k in ("bkash", "nagad", "binance_id", "usdt_trc20", "invoice_footer"):
+        for k in ("bkash", "nagad", "rocket", "binance_id", "usdt_trc20", "invoice_footer"):
             if k in b_in:
                 b[k] = str(b_in.get(k) or "")[:200].strip()
+        for dk in ("m3_disc", "m6_disc", "m12_disc"):
+            if dk in b_in:
+                try:
+                    b[dk] = max(0.0, min(80.0, float(b_in.get(dk) or 0.0)))
+                except (TypeError, ValueError):
+                    pass
         if "grace_days" in b_in:
             try:
                 b["grace_days"] = max(0, min(60, int(b_in.get("grace_days") or 3)))
@@ -2379,6 +2425,7 @@ def super_revenue_summary():
             "admin_name": str(t.get("admin_name") or ""),
             "plan_name": plan_name,
             "kind": _tn.effective_kind(t),
+            "source": str(t.get("source") or "admin_manual"),
             "price": round(price, 2),
             "sub_status": sub_status,
             "expired": is_expired,
@@ -2536,3 +2583,111 @@ def tenant_terminal(tid):
     res = _ws.exec_sandbox(tid, cmd, req_cwd)
     status_code = int(res.pop("status", 200 if res.get("ok") else 400))
     return jsonify(res), status_code
+
+
+# ===============================================================
+# SEPARATE HOSTING SALES BOT & SAAS QUEUE MANAGEMENT
+# ===============================================================
+
+@super_bp.route("/super/hosting-bot/status", methods=["GET"])
+@superadmin_required
+def super_hosting_bot_status():
+    from super_admin import hosting_bot_srv, saas_engine
+    st = hosting_bot_srv.status()
+    prof = saas_engine.hosting_bot_profile()
+    return jsonify({"ok": True, **st, **prof})
+
+
+@super_bp.route("/super/hosting-bot/<action>", methods=["POST"])
+@superadmin_required
+def super_hosting_bot_action(action):
+    from super_admin import hosting_bot_srv
+    act = str(action or "").strip().lower()
+    if act == "start":
+        res = hosting_bot_srv.start()
+    elif act == "stop":
+        res = hosting_bot_srv.stop()
+    elif act == "restart":
+        res = hosting_bot_srv.restart()
+    else:
+        return jsonify({"ok": False, "error": "Invalid action"}), 400
+    ok = bool(res.get("ok")) if isinstance(res, dict) else False
+    msg = str((res or {}).get("message") or (res or {}).get("error") or ("Done" if ok else "Action failed"))
+    status_code = 200 if ok else 400
+    return jsonify({
+        **hosting_bot_srv.status(),
+        "ok": ok,
+        "message": msg if ok else "",
+        "error": "" if ok else msg,
+    }), status_code
+
+
+@super_bp.route("/super/hosting-bot/log", methods=["GET"])
+@superadmin_required
+def super_hosting_bot_log():
+    from super_admin import hosting_bot_srv
+    try:
+        n = max(10, min(400, int(request.args.get("lines") or 120)))
+    except (TypeError, ValueError):
+        n = 120
+    return jsonify({"ok": True, "lines": hosting_bot_srv.log_tail(n)})
+
+
+@super_bp.route("/super/hosting-bot/test-token", methods=["POST"])
+@superadmin_required
+def super_hosting_bot_test_token():
+    from super_admin import saas_engine
+    body = request.get_json(force=True, silent=True) or {}
+    tok = str(body.get("token") or "").strip()
+    if not tok:
+        return jsonify({"ok": False, "error": "Please enter a bot token to verify."}), 400
+    res = saas_engine.verify_bot_token(tok, for_hosting_bot=True)
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@super_bp.route("/super/saas/overview", methods=["GET"])
+@superadmin_required
+def super_saas_overview():
+    from super_admin import saas_engine
+    return jsonify({"ok": True, **saas_engine.saas_overview_for_admin()})
+
+
+@super_bp.route("/super/saas/deposits/<dep_id>/proof", methods=["GET"])
+@superadmin_required
+def super_saas_deposit_proof(dep_id):
+    sstore.invalidate()
+    row = next((d for d in sstore.saas_deposits() if isinstance(d, dict) and d.get("id") == dep_id), None)
+    if not row:
+        return jsonify({"ok": False, "error": "Deposit not found"}), 404
+    return jsonify({"ok": True, "photo_b64": str(row.get("photo_b64") or ""), "trx_id": str(row.get("txid") or row.get("trx_id") or "")})
+
+
+@super_bp.route("/super/saas/deposits/<dep_id>/<action>", methods=["POST"])
+@superadmin_required
+def super_saas_deposit_action(dep_id, action):
+    from super_admin import saas_engine
+    body = request.get_json(force=True, silent=True) or {}
+    act = str(action or "").strip().lower()
+    if act == "approve":
+        ok, msg, row = saas_engine.approve_saas_deposit(dep_id, actor="superadmin_web")
+    elif act == "reject":
+        ok, msg, row = saas_engine.reject_saas_deposit(dep_id, reason=str(body.get("reason") or ""), actor="superadmin_web")
+    else:
+        return jsonify({"ok": False, "error": "Unknown action"}), 400
+    return jsonify({"ok": ok, "message": msg, "error": "" if ok else msg, "deposit": row}), (200 if ok else 400)
+
+
+@super_bp.route("/super/saas/orders/<order_id>/<action>", methods=["POST"])
+@superadmin_required
+def super_saas_order_action(order_id, action):
+    from super_admin import saas_engine
+    body = request.get_json(force=True, silent=True) or {}
+    act = str(action or "").strip().lower()
+    if act == "approve":
+        ok, msg, payload = saas_engine.approve_saas_order(order_id, actor="superadmin_web", base_url=_share_base_url())
+        return jsonify({"ok": ok, "message": msg, "error": "" if ok else msg, **(payload or {})}), (200 if ok else 400)
+    elif act == "reject":
+        ok, msg, row = saas_engine.reject_saas_order(order_id, reason=str(body.get("reason") or ""), actor="superadmin_web")
+        return jsonify({"ok": ok, "message": msg, "error": "" if ok else msg, "order": row}), (200 if ok else 400)
+    return jsonify({"ok": False, "error": "Unknown action"}), 400
+

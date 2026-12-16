@@ -418,6 +418,13 @@ function quotaBar(used_val, limit_val, label, color, unit){
     + '</div></div>';
 }
 
+function sourceBadge(src){
+  const s = String(src || 'admin_manual').toLowerCase();
+  if(s === 'telegram_bot') return '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Telegram Bot</span>';
+  if(s === 'website') return '<span class="badge bg-success-subtle text-success border border-success-subtle">Website</span>';
+  return '<span class="badge bg-light text-secondary border">Admin Manual</span>';
+}
+
 function tenantRow(t){
   const live = t.running;
   const suspended = t.sub_status === 'suspended';
@@ -452,12 +459,13 @@ function tenantRow(t){
     + '  <div class="min-w-0">'
     + '    <div class="d-flex align-items-center gap-2 flex-wrap">'
     + '      <span class="fw-bold fs-6">' + esc(t.name || t.admin_name || 'Client') + '</span>'
-    + statusHtml + overBadge
+    + statusHtml + ' ' + sourceBadge(t.source) + overBadge
     + '    </div>'
     + '    <div class="text-muted mt-1" style="font-size:0.78rem;">'
     + '      <span>Owner: <b class="text-dark">' + esc(t.admin_name || '—') + '</b></span>'
+    + (t.bot_username ? ' · <span class="mono-code text-primary">@' + esc(t.bot_username) + '</span>' : '')
     + (t.admin_telegram_id ? ' · <span class="mono-code">TG ' + esc(t.admin_telegram_id) + '</span>' : '')
-    + ' · <span>' + esc(t.plan_name || 'Custom') + ' (' + subLabel + (t.plan_price ? ' · $' + Number(t.plan_price).toFixed(2) : '') + ')</span>'
+    + ' · <span>' + esc(t.plan_name || 'Custom') + ' (' + subLabel + (t.months && t.months > 1 ? ' · ' + t.months + 'm' : '') + (t.plan_price ? ' · $' + Number(t.plan_price).toFixed(2) : '') + ')</span>'
     + ' · <span class="' + exClass + ' tabular">' + (t.expires_at ? ('Expires ' + fmtDate(t.expires_at) + ' (' + exLeft + 'd)') : 'No expiry') + '</span>'
     + '    </div>'
     + '    <div class="text-muted mt-1 tabular" style="font-size:0.75rem;">'

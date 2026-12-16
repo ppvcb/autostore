@@ -1,31 +1,38 @@
 {% extends "install/base.html" %}
-{% block title %}Installation Complete{% endblock %}
+{% block title %}Setup Complete{% endblock %}
 {% block content %}
     <div class="steps-content">
         <div class="steps-body">
-            <div class="col-lg-8 col-xl-7 col-xxl-6 mx-auto text-center">
-                <div class="mb-4" style="font-size:80px;color:var(--success_color)">
-                    <i class="fa-solid fa-circle-check"></i>
-                </div>
-                <h2 class="fw-bold mb-3">Installation Complete!</h2>
-                <p class="fw-light text-muted mb-4">
-                    Your Auto Store bot is fully configured and connected to the MySQL database.<br>
-                    You can now open the admin panel to manage your shop.
-                </p>
+            <div class="inst-shell">
+                <div class="inst-card mb-4">
+                    <div class="inst-card-body text-center py-5">
+                        <div class="inst-status-dot inst-status-ok mx-auto mb-3" style="width:64px;height:64px;font-size:1.75rem;">
+                            <i class="fa-solid fa-check"></i>
+                        </div>
+                        <h1 class="inst-title">Setup Complete!</h1>
+                        <p class="inst-subtitle mx-auto" style="max-width:520px;">
+                            <strong>{{ summary.platform_name if summary else 'AutoStore Cloud' }}</strong> is configured and ready.
+                            Sign in with your Super Admin Master Key or open the public Hosting Website directly.
+                        </p>
 
-                <div class="d-flex justify-content-center gap-2 flex-wrap">
-                    <a href="{{ url_for('login') }}" class="btn btn-primary btn-md">
-                        <i class="fa-solid fa-gauge-high me-1"></i> Go to Admin Panel
-                    </a>
+                        <div class="d-flex justify-content-center gap-2 flex-wrap mt-4">
+                            <a href="{{ url_for('login') }}" class="btn btn-inst-primary">
+                                <i class="fa-solid fa-gauge-high me-1"></i> Open Admin / Super Panel
+                            </a>
+                            <a href="/hosting" class="btn btn-inst-accent">
+                                <i class="fa-solid fa-cloud me-1"></i> Open Bot Hosting Website
+                            </a>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="card border-0 shadow-sm mt-4 text-start">
-                    <div class="card-body">
-                        <h6 class="fw-bold mb-3"><i class="fa-solid fa-list-check me-1 text-primary"></i> Next steps</h6>
-                        <ol class="mb-0">
-                            <li>Open <b>Bot Server</b> in the admin panel and click <b>Start</b> to run the bot.</li>
-                            <li>In Telegram, send <code>/start</code> to your bot. If you left Admin ID as <code>0</code>, you become the owner automatically.</li>
-                            <li>Add your products, set up payment methods, and you're live.</li>
+                <div class="inst-card">
+                    <div class="inst-card-body">
+                        <div class="inst-section-label">Next Launch Steps</div>
+                        <ol class="mb-0 ps-3 text-muted" style="line-height:1.85;">
+                            <li>Open <strong>Super Admin &rarr; Hosting Plans</strong> to configure your monthly bot hosting prices and multi-month discounts.</li>
+                            <li>Open <strong>Super Admin &rarr; Owner Settings</strong> to enter bKash, Nagad, Rocket &amp; Binance Pay accounts and start your <strong>Hosting Sales Bot</strong>.</li>
+                            <li>Share <code>/hosting</code> or your Hosting Telegram Bot with clients — approved orders auto-create isolated client bots &amp; admin panels immediately.</li>
                         </ol>
                     </div>
                 </div>

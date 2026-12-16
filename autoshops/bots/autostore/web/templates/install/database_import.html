@@ -1,51 +1,55 @@
 {% extends "install/base.html" %}
-{% block title %}Database Import{% endblock %}
+{% block title %}Schema Sync{% endblock %}
 {% block content %}
     <div class="steps-content">
         <div class="steps-body">
-            <div class="col-lg-8 col-xl-7 col-xxl-6 mx-auto">
-                <div class="mb-4 text-center">
-                    <h2 class="fw-light mb-2">Database Import</h2>
-                    <p class="fw-light text-muted mb-0">
-                        This creates the database tables and writes the default shop data (categories &amp; settings) into your MySQL database.
+            <div class="inst-shell">
+                <div class="inst-header">
+                    <div class="inst-step-tag">Step 05 &mdash; Schema Sync</div>
+                    <h1 class="inst-title">Import Database Tables</h1>
+                    <p class="inst-subtitle">
+                        Initialize MySQL tables and default categories/settings. Existing tables are updated safely.
                     </p>
                 </div>
 
                 {% if error %}
-                <div class="alert alert-danger text-center mb-4">
+                <div class="alert alert-danger mb-3">
                     <i class="fa-solid fa-circle-exclamation me-1"></i> {{ error }}
                 </div>
                 {% endif %}
                 {% if result %}
-                <div class="alert alert-success text-center mb-4">
+                <div class="alert alert-success mb-3">
                     <i class="fa-solid fa-circle-check me-1"></i> {{ result }}
                 </div>
                 {% endif %}
 
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body p-4 text-center">
-                        <div class="mb-3" style="font-size:56px;color:var(--secondary_color)">
-                            <i class="fa-solid fa-database"></i>
+                <div class="inst-card">
+                    <div class="inst-card-body">
+                        <div class="d-flex align-items-center gap-3 p-3 rounded-3 border bg-light-subtle mb-4">
+                            <div class="inst-status-dot inst-status-ok" style="width:44px;height:44px;font-size:1.15rem;">
+                                <i class="fa-solid fa-database"></i>
+                            </div>
+                            <div>
+                                <div class="fw-bold">Ready to Sync Schema</div>
+                                <div class="small text-muted">Creates required tables for shops, users, orders, deposits, and settings.</div>
+                            </div>
                         </div>
-                        <p class="fw-light text-muted mb-4">
-                            Press the button below to import the database structure now. It only takes a moment.
-                        </p>
-                        <form method="post" action="{{ url_for('install.database_import_post') }}">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                            <button type="submit" name="action" value="import" class="btn btn-primary btn-md">
-                                <i class="fa-solid fa-file-import me-1"></i> Import Database
-                            </button>
-                        </form>
-                    </div>
-                </div>
 
-                <div class="text-center mt-4">
-                    <form method="post" action="{{ url_for('install.database_import_post') }}" class="d-inline">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <button type="submit" name="action" value="skip" class="btn btn-link text-muted text-decoration-none small">
-                            Skip &amp; continue (use an already-imported database)
-                        </button>
-                    </form>
+                        <div class="inst-footer-actions">
+                            <a href="{{ url_for('install.go_back', target='database_info') }}" class="btn btn-inst-outline">
+                                <i class="fa-solid fa-arrow-left me-1"></i> Back
+                            </a>
+                            <form method="post" action="{{ url_for('install.database_import_post') }}" class="d-flex gap-2 m-0 flex-wrap">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit" name="action" value="skip" class="btn btn-inst-outline">
+                                    Skip (Already Imported)
+                                </button>
+                                <button type="submit" name="action" value="import" class="btn btn-inst-accent">
+                                    <i class="fa-solid fa-file-import me-1"></i> Import Schema &amp; Continue
+                                </button>
+                            </form>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

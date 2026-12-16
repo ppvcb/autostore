@@ -37,6 +37,15 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-variant-numeric: tabular-nums;
   }
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type=number] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
 </style>
 {% endblock %}
 
@@ -73,6 +82,17 @@
     </a>
     <a href="/super/broadcast" class="{% if request.path == '/super/broadcast' %}active{% endif %}">
       <i class="fa-solid fa-bullhorn"></i> Broadcast
+    </a>
+
+    <div class="nav-section">User Experience &amp; Store</div>
+    <a href="/store/" target="_blank" rel="noopener">
+      <i class="fa-solid fa-store"></i> User Storefront
+    </a>
+    <a href="/hosting" target="_blank" rel="noopener">
+      <i class="fa-solid fa-cloud"></i> Hosting Portal
+    </a>
+    <a href="/preview" target="_blank" rel="noopener">
+      <i class="fa-solid fa-sliders"></i> Preview Hub
     </a>
 
     <div class="nav-section">Infrastructure</div>

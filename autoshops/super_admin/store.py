@@ -43,6 +43,9 @@ _EMPTY = {
     "ssh_keys": [],
     "tenants": [],
     "settings": {},
+    "saas_users": {},
+    "saas_deposits": [],
+    "saas_orders": [],
     "audit_log": [],
     "threat_log": [],
     "server_alerts": [],
@@ -74,6 +77,9 @@ def load() -> dict:
         data["ssh_keys"] = []
         data["tenants"] = []
         data["settings"] = {}
+        data["saas_users"] = {}
+        data["saas_deposits"] = []
+        data["saas_orders"] = []
         data["audit_log"] = []
         data["threat_log"] = []
         data["server_alerts"] = []
@@ -98,6 +104,12 @@ def load() -> dict:
                     data["tenants"] = raw["tenants"]
                 if isinstance(raw.get("settings"), dict):
                     data["settings"] = raw["settings"]
+                if isinstance(raw.get("saas_users"), dict):
+                    data["saas_users"] = raw["saas_users"]
+                if isinstance(raw.get("saas_deposits"), list):
+                    data["saas_deposits"] = raw["saas_deposits"][:500]
+                if isinstance(raw.get("saas_orders"), list):
+                    data["saas_orders"] = raw["saas_orders"][:500]
                 if isinstance(raw.get("audit_log"), list):
                     data["audit_log"] = raw["audit_log"][:120]
                 if isinstance(raw.get("threat_log"), list):
@@ -211,6 +223,25 @@ def tenants() -> list:
 def settings() -> dict:
     """Platform-wide Super Admin SaaS/domain/billing/quota settings."""
     return load().setdefault("settings", {})
+
+
+def saas_users() -> dict:
+    """Registered SaaS Hosting customers (from Website or Hosting Bot)."""
+    return load().setdefault("saas_users", {})
+
+
+def saas_user(uid):
+    return saas_users().get(str(uid or ""))
+
+
+def saas_deposits() -> list:
+    """SaaS wallet top-up requests from Website & Hosting Bot."""
+    return load().setdefault("saas_deposits", [])
+
+
+def saas_orders() -> list:
+    """SaaS bot hosting orders & auto-provision records."""
+    return load().setdefault("saas_orders", [])
 
 
 def tenant(tenant_id):

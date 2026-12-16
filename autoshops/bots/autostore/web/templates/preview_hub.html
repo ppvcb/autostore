@@ -95,6 +95,15 @@
       transition: width 0.2s ease;
     }
     @media (max-width: 860px) { .hub-brand span, .token-label { display: none; } }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
   </style>
 </head>
 <body>
@@ -112,6 +121,9 @@
     <div class="hub-tabs">
       <button type="button" class="hub-tab active" data-panel="store" onclick="openPanel('store')">
         <i class="fa-solid fa-bag-shopping"></i> Store (User)
+      </button>
+      <button type="button" class="hub-tab" data-panel="hosting" onclick="openPanel('hosting')">
+        <i class="fa-solid fa-cloud"></i> Hosting Storefront
       </button>
       <button type="button" class="hub-tab" data-panel="admin" onclick="openPanel('admin')">
         <i class="fa-solid fa-store"></i> Shop / Client Admin
@@ -220,6 +232,10 @@
       const pre = prefixFor(activeTenantId);
       if (panel === 'store') {
         frame.src = pre + '/store/';
+        return;
+      }
+      if (panel === 'hosting') {
+        frame.src = '/hosting';
         return;
       }
       const data = await refreshWorkspaces();

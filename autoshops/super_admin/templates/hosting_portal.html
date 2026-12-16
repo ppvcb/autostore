@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ portal_csrf }}">
+  <title>Cloud Bot Hosting — Automated Shop Bots</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css-all.min.css') }}">
+  <style>
+    :root {
+      --hp-bg: #f8fafc;
+      --hp-surface: #ffffff;
+      --hp-ink: #0f172a;
+      --hp-muted: #64748b;
+      --hp-border: #e2e8f0;
+      --hp-accent: #059669;
+      --hp-accent-soft: rgba(5, 150, 105, 0.1);
+      --hp-indigo: #4f46e5;
+      --hp-navy: #0f172a;
+      --hp-danger: #dc2626;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--hp-bg);
+      color: var(--hp-ink);
+      font-family: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, h4, h5, h6, .hp-display {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      letter-spacing: -0.02em;
+    }
+
+    .mono, code {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .num { font-variant-numeric: tabular-nums; }
+
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
+    /* 3-zone top bar */
+    .hp-nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--hp-border);
+    }
+
+    .hp-nav-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .hp-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--hp-ink);
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-weight: 700;
+      font-size: 1.05rem;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .hp-brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #059669, #0f766e);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+
+    .hp-nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+    }
+
+    .hp-nav-links a {
+      color: #475569;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+      white-space: nowrap;
+      transition: color 0.15s ease;
+    }
+
+    .hp-nav-links a:hover, .hp-nav-links a.active {
+      color: var(--hp-accent);
+    }
+
+    .hp-nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .hp-btn {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .hp-btn:active { transform: translateY(1px); }
+
+    .hp-btn-primary { background: var(--hp-navy); color: #ffffff; border-color: var(--hp-navy); }
+    .hp-btn-primary:hover { background: #1e293b; color: #ffffff; }
+    .hp-btn-accent { background: var(--hp-accent); color: #ffffff; border-color: var(--hp-accent); }
+    .hp-btn-accent:hover { background: #047857; color: #ffffff; }
+    .hp-btn-danger { background: var(--hp-danger); color: #ffffff; border-color: var(--hp-danger); }
+    .hp-btn-danger:hover { background: #b91c1c; color: #ffffff; }
+    .hp-btn-outline { background: #ffffff; color: #334155; border-color: #cbd5e1; }
+    .hp-btn-outline:hover { background: #f1f5f9; color: var(--hp-ink); }
+    .hp-btn-sm { padding: 6px 12px; font-size: 0.8rem; border-radius: 8px; }
+
+    /* Hero */
+    .hp-hero {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 46px 20px 28px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+      gap: 28px;
+      align-items: center;
+    }
+
+    .hp-kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--hp-accent);
+      margin-bottom: 10px;
+    }
+
+    .hp-hero h1 {
+      font-size: clamp(1.9rem, 3.6vw, 2.85rem);
+      font-weight: 800;
+      line-height: 1.15;
+      margin: 0 0 14px;
+      color: var(--hp-ink);
+    }
+
+    .hp-hero-sub {
+      font-size: 1.02rem;
+      color: var(--hp-muted);
+      line-height: 1.65;
+      margin: 0 0 22px;
+      max-width: 580px;
+    }
+
+    .hp-hero-card {
+      background: linear-gradient(155deg, #0f172a 0%, #1e293b 100%);
+      color: #f8fafc;
+      border-radius: 18px;
+      padding: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .hp-card {
+      background: var(--hp-surface);
+      border: 1px solid var(--hp-border);
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .hp-section {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 20px 44px;
+    }
+
+    /* Cycle Switcher */
+    .hp-cycle-wrap {
+      display: inline-flex;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 12px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .hp-cycle-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-weight: 600;
+      font-size: 0.84rem;
+      padding: 8px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .hp-cycle-btn.active {
+      background: #ffffff;
+      color: var(--hp-ink);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .hp-plan-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .hp-plan-card {
+      background: #ffffff;
+      border: 1.5px solid var(--hp-border);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .hp-plan-card:hover {
+      border-color: #94a3b8;
+      transform: translateY(-2px);
+    }
+
+    .hp-plan-card.featured {
+      border-color: var(--hp-accent);
+    }
+
+    .hp-plan-price {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--hp-ink);
+      line-height: 1.1;
+    }
+
+    .hp-spec-list {
+      list-style: none;
+      padding: 0;
+      margin: 18px 0 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.9rem;
+      color: #334155;
+      flex: 1;
+    }
+
+    .hp-spec-list li {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    /* Payment method tiles */
+    .hp-method-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 15px;
+      border: 1.5px solid var(--hp-border);
+      border-radius: 12px;
+      cursor: pointer;
+      background: #ffffff;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .hp-method-row:hover, .hp-method-row.selected {
+      border-color: var(--hp-accent);
+      background: rgba(5, 150, 105, 0.04);
+    }
+
+    .hp-qr-box {
+      background: #ffffff;
+      border: 1px solid var(--hp-border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    /* Console grid */
+    .hp-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .hp-bot-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .hp-access-box {
+      background: #f8fafc;
+      border: 1px solid var(--hp-border);
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 0.84rem;
+    }
+
+    .hp-copy-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+    .hp-copy-line:last-child { border-bottom: none; }
+
+    .hp-mobile-menu {
+      display: none;
+      padding: 12px 20px 16px;
+      border-top: 1px solid var(--hp-border);
+      background: #ffffff;
+    }
+
+    .hp-hamburger {
+      display: none;
+      border: 1px solid var(--hp-border);
+      background: #ffffff;
+      border-radius: 9px;
+      padding: 7px 11px;
+      color: var(--hp-ink);
+    }
+
+    @media (max-width: 991.98px) {
+      .hp-hero { grid-template-columns: 1fr; padding-top: 28px; }
+      .hp-plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hp-bot-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 767.98px) {
+      .hp-nav-links { display: none; }
+      .hp-hamburger { display: inline-flex; align-items: center; }
+      .hp-plan-grid { grid-template-columns: 1fr; }
+      .hp-stats-grid { grid-template-columns: 1fr; }
+      .hp-nav-actions .hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="hp-nav">
+  <div class="hp-nav-inner">
+    <a href="/hosting" class="hp-brand">
+      <div class="hp-brand-mark"><i class="fa-solid fa-bolt"></i></div>
+      <span id="hdr-brand-name">AutoStore Cloud</span>
+    </a>
+
+    <nav class="hp-nav-links">
+      <a href="#plans" onclick="switchView('store')">Hosting Plans</a>
+      <a href="#how" onclick="switchView('store')">How It Works</a>
+      <a href="#console" onclick="openConsoleTab()">My Console</a>
+      <a href="/admin/login">Panel Login</a>
+    </nav>
+
+    <div class="hp-nav-actions">
+      <a href="#" id="hdr-tg-bot-btn" class="hp-btn hp-btn-outline hide-sm" style="display:none;" target="_blank" rel="noopener">
+        <i class="fa-brands fa-telegram text-primary"></i> Telegram Bot
+      </a>
+      <span id="hdr-guest-btns" class="d-flex align-items-center gap-2">
+        <button type="button" class="hp-btn hp-btn-outline" onclick="openAuthModal('login')">Sign In</button>
+        <button type="button" class="hp-btn hp-btn-accent" onclick="openAuthModal('register')">Get Started</button>
+      </span>
+      <span id="hdr-user-btns" class="d-none align-items-center gap-2">
+        <button type="button" class="hp-btn hp-btn-outline num" onclick="openConsoleTab()">
+          <i class="fa-solid fa-wallet text-success"></i> $<span id="hdr-wallet-val">0.00</span>
+        </button>
+        <button type="button" class="hp-btn hp-btn-accent hide-sm" onclick="openDepositModal()">
+          <i class="fa-solid fa-plus"></i> Deposit
+        </button>
+        <button type="button" class="hp-btn hp-btn-outline hide-sm" onclick="doLogout()" title="Sign Out">
+          <i class="fa-solid fa-right-from-bracket"></i>
+        </button>
+      </span>
+      <button type="button" class="hp-hamburger" onclick="toggleMobileMenu()" aria-label="Menu">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+    </div>
+  </div>
+
+  <div class="hp-mobile-menu" id="hp-mobile-menu">
+    <div class="d-flex flex-column gap-2">
+      <a href="#plans" class="hp-btn hp-btn-outline justify-content-start" onclick="switchView('store');toggleMobileMenu()">Hosting Plans</a>
+      <button type="button" class="hp-btn hp-btn-outline justify-content-start" onclick="openConsoleTab();toggleMobileMenu()">My Console &amp; Bots</button>
+      <button type="button" id="mob-dep-btn" class="hp-btn hp-btn-accent justify-content-start d-none" onclick="openDepositModal();toggleMobileMenu()">Deposit Funds</button>
+      <a href="#" id="mob-tg-bot-btn" class="hp-btn hp-btn-outline justify-content-start d-none" target="_blank" rel="noopener">
+        <i class="fa-brands fa-telegram text-primary"></i> Open Hosting Telegram Bot
+      </a>
+      <button type="button" id="mob-logout-btn" class="hp-btn hp-btn-outline justify-content-start d-none" onclick="doLogout();toggleMobileMenu()">Sign Out</button>
+    </div>
+  </div>
+</header>
+
+<div id="hp-toast" style="position:fixed;bottom:20px;right:20px;z-index:2000;max-width:360px;display:none;" class="alert shadow-sm mb-0"></div>
+
+<!-- ==================== VIEW 1: PUBLIC STOREFRONT ==================== -->
+<main id="view-store">
+  <section class="hp-hero">
+    <div>
+      <div class="hp-kicker">Managed Bot Hosting Infrastructure</div>
+      <h1>Launch Automated Shop Bots in 60 Seconds</h1>
+      <p class="hp-hero-sub">
+        Deploy isolated Telegram digital shops with built-in Mini App storefronts, local BDT &amp; crypto payments, automated delivery, and full web admin access — managed right here or inside our Hosting Telegram Bot.
+      </p>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="#plans" class="hp-btn hp-btn-accent">
+          <i class="fa-solid fa-rocket"></i> View Hosting Plans
+        </a>
+        <a href="#" id="hero-tg-btn" class="hp-btn hp-btn-outline" style="display:none;" target="_blank" rel="noopener">
+          <i class="fa-brands fa-telegram text-primary"></i> Order via Telegram Bot
+        </a>
+        <button type="button" class="hp-btn hp-btn-outline" onclick="openConsoleTab()">
+          <i class="fa-solid fa-terminal"></i> Client Console
+        </button>
+      </div>
+    </div>
+
+    <div class="hp-hero-card">
+      <div class="small text-uppercase mono" style="color:#34d399;letter-spacing:0.08em;">Included With Every Workspace</div>
+      <h5 class="fw-bold mt-2 mb-3 text-white">Complete A-to-Z Admin Control</h5>
+      <div class="d-flex flex-column gap-2 small" style="color:#cbd5e1;">
+        <div><i class="fa-solid fa-check text-success me-2"></i>Dedicated Telegram Bot process with 24/7 auto-watchdog</div>
+        <div><i class="fa-solid fa-check text-success me-2"></i>Private Shop Admin URL (<span class="mono text-white">/c/code</span>) &amp; Login Token</div>
+        <div><i class="fa-solid fa-check text-success me-2"></i>Telegram Mini App Storefront (<span class="mono text-white">/s/code</span>)</div>
+        <div><i class="fa-solid fa-check text-success me-2"></i>Full In-Bot <span class="mono text-white">/admin</span> Management Dashboard</div>
+        <div><i class="fa-solid fa-check text-success me-2"></i>bKash, Nagad, Rocket &amp; Binance Pay QR deposits built in</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="hp-section" id="plans">
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+      <div>
+        <div class="hp-kicker mb-1">Flexible Monthly Subscriptions</div>
+        <h2 class="fw-bold mb-1">Choose Your Hosting Plan</h2>
+        <div class="small text-muted">Exchange rate: <span class="mono" id="lbl-rate">122 BDT = $1 USD</span> · Select duration to apply multi-month savings</div>
+      </div>
+
+      <div class="hp-cycle-wrap" id="cycle-switcher">
+        <button type="button" class="hp-cycle-btn active" data-months="1" onclick="setMonths(1)">1 Month</button>
+        <button type="button" class="hp-cycle-btn" data-months="3" onclick="setMonths(3)">3 Months</button>
+        <button type="button" class="hp-cycle-btn" data-months="6" onclick="setMonths(6)">6 Months</button>
+        <button type="button" class="hp-cycle-btn" data-months="12" onclick="setMonths(12)">12 Months</button>
+      </div>
+    </div>
+
+    <div class="hp-plan-grid" id="plans-grid">
+      <div class="hp-card p-4 text-center text-muted">Loading hosting plans...</div>
+    </div>
+  </section>
+
+  <section class="hp-section pt-0" id="how">
+    <div class="hp-card p-4">
+      <div class="row g-4 align-items-center">
+        <div class="col-md-4">
+          <div class="mono small text-success fw-bold mb-1">01 · TOKEN</div>
+          <h6 class="fw-bold mb-1">Create Bot on @BotFather</h6>
+          <div class="small text-muted">Copy your new Telegram bot token. We verify it live before checkout so deployments never fail.</div>
+        </div>
+        <div class="col-md-4">
+          <div class="mono small text-success fw-bold mb-1">02 · PAY OR WALLET</div>
+          <h6 class="fw-bold mb-1">Wallet or bKash / Nagad / Binance</h6>
+          <div class="small text-muted">Top up your wallet once for instant 1-click deployment, or pay directly with QR scan &amp; TrxID.</div>
+        </div>
+        <div class="col-md-4">
+          <div class="mono small text-success fw-bold mb-1">03 · MANAGE A-TO-Z</div>
+          <h6 class="fw-bold mb-1">Auto-Provisioned &amp; Live</h6>
+          <div class="small text-muted">Receive your Admin Panel URL, Login Token, Storefront link, and Start/Stop/Renew controls immediately.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ==================== VIEW 2: AUTHENTICATED CLIENT CONSOLE ==================== -->
+<section class="hp-section d-none" id="view-console">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+      <div class="hp-kicker mb-1">Client Workspace Console</div>
+      <h2 class="fw-bold mb-0">Welcome, <span id="con-user-name">Client</span></h2>
+      <div class="small text-muted mt-1">
+        Account ID: <span class="mono" id="con-user-id"></span>
+        &middot; Origin: <span class="fw-semibold" id="con-user-source">Website</span>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="hp-btn hp-btn-outline" onclick="switchView('store')">
+        <i class="fa-solid fa-plus"></i> Deploy Another Bot
+      </button>
+      <button type="button" class="hp-btn hp-btn-accent" onclick="openDepositModal()">
+        <i class="fa-solid fa-wallet"></i> Add Funds
+      </button>
+      <button type="button" class="hp-btn hp-btn-outline" onclick="loadDashboard()">
+        <i class="fa-solid fa-rotate"></i> Refresh
+      </button>
+    </div>
+  </div>
+
+  <div class="hp-stats-grid">
+    <div class="hp-card p-3">
+      <div class="small text-muted">Wallet Balance</div>
+      <div class="fs-3 fw-bold num mt-1">$<span id="con-bal">0.00</span></div>
+      <div class="small text-muted num mt-1">~<span id="con-bal-bdt">0</span> BDT</div>
+    </div>
+    <div class="hp-card p-3">
+      <div class="small text-muted">Hosted Bots</div>
+      <div class="fs-3 fw-bold num mt-1" id="con-bots-count">0</div>
+      <div class="small text-muted mt-1">Isolated instances</div>
+    </div>
+    <div class="hp-card p-3">
+      <div class="small text-muted">Total Invested</div>
+      <div class="fs-3 fw-bold num mt-1">$<span id="con-spent">0.00</span></div>
+      <div class="small text-muted mt-1">Subscriptions &amp; renewals</div>
+    </div>
+  </div>
+
+  <h5 class="fw-bold mb-3">My Hosted Bots &amp; A-to-Z Admin Access</h5>
+  <div id="con-bots-list" class="hp-bot-grid mb-4"></div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="hp-card p-3 h-100">
+        <h6 class="fw-bold mb-3">Recent Hosting Orders</h6>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0" style="font-size:0.84rem;">
+            <thead>
+              <tr><th>Shop</th><th>Plan</th><th>Amount</th><th>Status</th></tr>
+            </thead>
+            <tbody id="con-orders-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="hp-card p-3 h-100">
+        <h6 class="fw-bold mb-3">Wallet Deposits</h6>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0" style="font-size:0.84rem;">
+            <thead>
+              <tr><th>Method</th><th>Amount</th><th>TrxID</th><th>Status</th></tr>
+            </thead>
+            <tbody id="con-deps-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== MODAL: AUTH (SIGN IN / REGISTER) ==================== -->
+<div class="modal fade" id="authModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold" id="authModalTitle">Sign In</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-3">
+        <div class="d-flex gap-2 mb-3">
+          <button type="button" class="hp-btn hp-btn-sm flex-fill hp-btn-primary" id="tab-btn-login" onclick="setAuthTab('login')">Sign In</button>
+          <button type="button" class="hp-btn hp-btn-sm flex-fill hp-btn-outline" id="tab-btn-reg" onclick="setAuthTab('register')">Create Account</button>
+        </div>
+
+        <div id="auth-err" class="alert alert-danger py-2 small" style="display:none;"></div>
+
+        <div id="auth-name-wrap" class="mb-3" style="display:none;">
+          <label class="form-label small fw-semibold">Full Name / Business Name</label>
+          <input type="text" id="auth-name" class="form-control" placeholder="Your name">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Email Address</label>
+          <input type="email" id="auth-email" class="form-control" placeholder="you@example.com">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Password</label>
+          <input type="password" id="auth-pass" class="form-control" placeholder="Minimum 6 characters">
+        </div>
+        <div id="auth-tg-wrap" class="mb-3" style="display:none;">
+          <label class="form-label small fw-semibold">Telegram Numeric ID <span class="text-muted">(Optional — syncs bot wallet)</span></label>
+          <input type="number" id="auth-tgid" class="form-control mono" placeholder="e.g. 123456789">
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+          <button type="button" class="hp-btn hp-btn-danger flex-fill" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="hp-btn hp-btn-accent flex-fill" id="auth-submit-btn" onclick="submitAuth()">Continue</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: WALLET DEPOSIT ==================== -->
+<div class="modal fade" id="depositModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">Deposit to Hosting Wallet</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-3">
+        <div id="dep-step-pick">
+          <div class="small text-muted mb-2">Choose a payment method:</div>
+          <div id="dep-methods-list" class="d-flex flex-column gap-2"></div>
+        </div>
+
+        <div id="dep-step-form" style="display:none;">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="fw-bold" id="dep-meth-title">Method</span>
+            <button type="button" class="hp-btn hp-btn-outline hp-btn-sm" onclick="showDepPick()">Change Method</button>
+          </div>
+
+          <div class="hp-qr-box" id="dep-qr-box"></div>
+
+          <div class="p-2 px-3 rounded-3 border bg-light mb-3 d-flex align-items-center justify-content-between gap-2">
+            <div class="min-w-0">
+              <div class="small text-muted" id="dep-acc-type">Account</div>
+              <div class="fw-bold mono text-truncate" id="dep-acc-val"></div>
+            </div>
+            <button type="button" class="hp-btn hp-btn-outline hp-btn-sm" onclick="copyText(document.getElementById('dep-acc-val').textContent)">
+              <i class="fa-regular fa-copy"></i> Copy
+            </button>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Amount Sent (<span id="dep-cur-lbl">BDT</span>)</label>
+            <input type="number" id="dep-amount" class="form-control mono" placeholder="0" oninput="updateDepCalc()">
+            <div class="small text-success fw-semibold mt-1" id="dep-usd-preview">You will receive: $0.00 USD</div>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Transaction / Order ID</label>
+            <input type="text" id="dep-txid" class="form-control mono" placeholder="Paste TrxID after sending">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Payment Proof Screenshot <span class="text-muted">(Optional)</span></label>
+            <input type="file" id="dep-photo" accept="image/*" class="form-control form-control-sm">
+          </div>
+
+          <div class="d-flex gap-2 mt-3">
+            <button type="button" class="hp-btn hp-btn-danger flex-fill" data-bs-dismiss="modal">Cancel</button>
+            <button type="button" class="hp-btn hp-btn-accent flex-fill" id="dep-submit-btn" onclick="submitDeposit()">Submit Deposit</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: DEPLOY BOT WIZARD ==================== -->
+<div class="modal fade" id="deployModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content border-0 rounded-4">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">Deploy Hosted Bot</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-3">
+        <div class="p-3 rounded-3 border bg-light mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div>
+            <div class="fw-bold" id="ord-plan-name">Plan</div>
+            <div class="small text-muted" id="ord-plan-desc">1 Month</div>
+          </div>
+          <div class="text-end">
+            <div class="fs-5 fw-bold num" id="ord-price-usd">$0.00</div>
+            <div class="small text-muted num" id="ord-price-bdt">0 BDT</div>
+          </div>
+        </div>
+
+        <div id="ord-err" class="alert alert-danger py-2 small" style="display:none;"></div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Shop / Bot Name</label>
+            <input type="text" id="ord-shop-name" class="form-control" placeholder="My Digital Shop">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Owner Telegram Numeric ID</label>
+            <input type="number" id="ord-admin-tgid" class="form-control mono" placeholder="123456789">
+            <div class="form-text">Gives your Telegram account full <code>/admin</code> access inside the new bot.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Telegram Bot Token (from @BotFather)</label>
+            <div class="input-group">
+              <input type="text" id="ord-bot-token" class="form-control mono" placeholder="1234567890:AA...">
+              <button type="button" class="btn btn-outline-secondary" id="ord-verify-btn" onclick="verifyOrderBot()">Verify Token</button>
+            </div>
+            <div id="ord-token-fb" class="small mt-1 text-muted">Click Verify Token to check bot username before launch.</div>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Select Payment Option</label>
+          <div class="d-flex flex-column gap-2" id="ord-pay-options"></div>
+        </div>
+
+        <div id="ord-direct-box" class="p-3 rounded-3 border bg-light mb-3" style="display:none;">
+          <div class="row g-3 align-items-center">
+            <div class="col-md-5 text-center">
+              <div class="hp-qr-box mb-0" id="ord-qr-box"></div>
+            </div>
+            <div class="col-md-7">
+              <div class="small text-muted" id="ord-dir-type">Send To</div>
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <code class="fw-bold fs-6" id="ord-dir-acc"></code>
+                <button type="button" class="hp-btn hp-btn-outline hp-btn-sm" onclick="copyText(document.getElementById('ord-dir-acc').textContent)">Copy</button>
+              </div>
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">Transaction / Order ID</label>
+                <input type="text" id="ord-txid" class="form-control mono" placeholder="Paste TrxID">
+              </div>
+              <div>
+                <label class="form-label small fw-semibold">Screenshot <span class="text-muted">(Optional)</span></label>
+                <input type="file" id="ord-photo" accept="image/*" class="form-control form-control-sm">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-3">
+          <button type="button" class="hp-btn hp-btn-danger flex-fill" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="hp-btn hp-btn-accent flex-fill" id="ord-submit-btn" onclick="submitOrder()">Deploy Now</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: RENEW SUBSCRIPTION ==================== -->
+<div class="modal fade" id="renewModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">Renew Subscription</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-3">
+        <p class="small text-muted mb-3">Extending <strong id="ren-bot-name"></strong> using your Wallet Balance ($<span id="ren-wallet-bal">0.00</span>).</p>
+        <div class="d-flex flex-column gap-2 mb-3" id="ren-options"></div>
+        <div class="d-flex gap-2">
+          <button type="button" class="hp-btn hp-btn-danger flex-fill" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="hp-btn hp-btn-accent flex-fill" onclick="confirmRenew()">Confirm Renewal</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: BOT LOGS ==================== -->
+<div class="modal fade" id="logsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content border-0 rounded-4">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">Bot Live Log</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <pre id="logs-pre" class="mono p-3 rounded-3 mb-0" style="background:#0f172a;color:#e2e8f0;font-size:0.78rem;max-height:380px;overflow:auto;">Loading...</pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+<script>
+var PORTAL_CSRF = '{{ portal_csrf }}';
+var STATE = {
+  catalog: null,
+  user: null,
+  months: 1,
+  authTab: 'login',
+  depMethod: null,
+  ordPlan: null,
+  ordPayKey: 'wallet',
+  ordVerified: false,
+  renTid: null,
+  renMonths: 1,
+  renPlansMap: {}
+};
+
+function escH(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function toast(msg, ok) {
+  var el = document.getElementById('hp-toast');
+  el.className = 'alert shadow-sm mb-0 ' + (ok === false ? 'alert-danger' : 'alert-success');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function() { el.style.display = 'none'; }, 4200);
+}
+
+function copyText(txt) {
+  var t = String(txt || '').trim();
+  if (!t) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(function() { toast('Copied: ' + t); });
+  } else {
+    toast('Value: ' + t);
+  }
+}
+
+function toggleMobileMenu() {
+  var m = document.getElementById('hp-mobile-menu');
+  m.style.display = (m.style.display === 'block') ? 'none' : 'block';
+}
+
+function readFileAsB64(inp) {
+  return new Promise(function(resolve) {
+    if (!inp || !inp.files || !inp.files[0]) { resolve(''); return; }
+    var r = new FileReader();
+    r.onload = function() { resolve(String(r.result || '')); };
+    r.onerror = function() { resolve(''); };
+    r.readAsDataURL(inp.files[0]);
+  });
+}
+
+/* Pure-JS Scannable QR Generator */
+var _QR_CAP_L=[0,17,32,53,78,106,134,154,192];
+var _QR_BLKS_L=[null,[1,19,7],[1,34,10],[1,55,15],[1,80,20],[1,108,26],[2,68,18],[2,78,20],[2,97,24]];
+var _QR_ALIGN=[null,[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42]];
+var _GF_EXP=new Uint8Array(512),_GF_LOG=new Uint8Array(256);
+(function(){var x=1;for(var i=0;i<255;i++){_GF_EXP[i]=x;_GF_LOG[x]=i;x<<=1;if(x&0x100)x^=0x11d;}for(var i=255;i<512;i++)_GF_EXP[i]=_GF_EXP[i-255];})();
+function _gfMul(a,b){return(a&&b)?_GF_EXP[_GF_LOG[a]+_GF_LOG[b]]:0;}
+function _rsGenPoly(deg){
+  var p=[1];
+  for(var i=0;i<deg;i++){
+    var np=new Array(p.length+1).fill(0),root=_GF_EXP[i];
+    for(var j=0;j<p.length;j++){np[j]^=p[j];np[j+1]^=_gfMul(p[j],root);}
+    p=np;
+  }
+  return p;
+}
+function _rsEncode(data,ecLen){
+  var gen=_rsGenPoly(ecLen),res=new Uint8Array(data.length+ecLen);
+  res.set(data);
+  for(var i=0;i<data.length;i++){
+    var f=res[i];
+    if(f)for(var j=0;j<gen.length;j++)res[i+j]^=_gfMul(gen[j],f);
+  }
+  return res.slice(data.length);
+}
+function _qrBuildBits(text){
+  var bytes=new TextEncoder().encode(String(text||''));
+  var ver=1;
+  while(ver<=8&&bytes.length>_QR_CAP_L[ver])ver++;
+  if(ver>8)ver=8;
+  var spec=_QR_BLKS_L[ver],blocks=spec[0],dcPerBlk=spec[1],ecPerBlk=spec[2];
+  var maxBytes=Math.min(bytes.length,blocks*dcPerBlk-2);
+  var bits=[];
+  function pushBits(v,n){for(var i=n-1;i>=0;i--)bits.push((v>>i)&1);}
+  pushBits(4,4);
+  pushBits(maxBytes,8);
+  for(var i=0;i<maxBytes;i++)pushBits(bytes[i],8);
+  var totalDataBits=blocks*dcPerBlk*8;
+  pushBits(0,Math.min(4,totalDataBits-bits.length));
+  while(bits.length%8)bits.push(0);
+  var pad=0xec;
+  while(bits.length<totalDataBits){pushBits(pad,8);pad=(pad===0xec?0x11:0xec);}
+  var cw=new Uint8Array(blocks*dcPerBlk);
+  for(var i=0;i<cw.length;i++){var b=0;for(var j=0;j<8;j++)b=(b<<1)|bits[i*8+j];cw[i]=b;}
+  var dBlks=[],eBlks=[];
+  for(var b=0;b<blocks;b++){
+    var sl=cw.slice(b*dcPerBlk,(b+1)*dcPerBlk);
+    dBlks.push(sl);eBlks.push(_rsEncode(sl,ecPerBlk));
+  }
+  var out=[];
+  for(var i=0;i<dcPerBlk;i++)for(var b=0;b<blocks;b++)out.push(dBlks[b][i]);
+  for(var i=0;i<ecPerBlk;i++)for(var b=0;b<blocks;b++)out.push(eBlks[b][i]);
+  return {ver:ver,codewords:out};
+}
+function _qrMatrix(text){
+  var built=_qrBuildBits(text),ver=built.ver,codewords=built.codewords;
+  var N=ver*4+17;
+  var grid=Array.from({length:N},function(){return new Int8Array(N).fill(-1);});
+  var used=Array.from({length:N},function(){return new Uint8Array(N);});
+  function setMod(r,c,v){if(r>=0&&r<N&&c>=0&&c<N){grid[r][c]=v?1:0;used[r][c]=1;}}
+  function finder(r0,c0){
+    for(var dr=-1;dr<=7;dr++)for(var dc=-1;dc<=7;dc++){
+      var r=r0+dr,c=c0+dc;
+      if(r<0||r>=N||c<0||c>=N)continue;
+      var inBox=dr>=0&&dr<=6&&dc>=0&&dc<=6;
+      var onRim=dr===0||dr===6||dc===0||dc===6;
+      var inCore=dr>=2&&dr<=4&&dc>=2&&dc<=4;
+      setMod(r,c,inBox&&(onRim||inCore)?1:0);
+    }
+  }
+  finder(0,0);finder(0,N-7);finder(N-7,0);
+  for(var i=8;i<N-8;i++){setMod(6,i,i%2===0?1:0);setMod(i,6,i%2===0?1:0);}
+  setMod(N-8,8,1);
+  var ap=_QR_ALIGN[ver];
+  for(var ai=0;ai<ap.length;ai++)for(var aj=0;aj<ap.length;aj++){
+    var ar=ap[ai],ac=ap[aj];
+    if(used[ar][ac])continue;
+    for(var dr=-2;dr<=2;dr++)for(var dc=-2;dc<=2;dc++){
+      setMod(ar+dr,ac+dc,(Math.abs(dr)===2||Math.abs(dc)===2||(dr===0&&dc===0))?1:0);
+    }
+  }
+  for(var i=0;i<9;i++){
+    if(!used[8][i])setMod(8,i,0);
+    if(!used[i][8])setMod(i,8,0);
+    if(i<8&&!used[8][N-1-i])setMod(8,N-1-i,0);
+    if(i<7&&!used[N-1-i][8])setMod(N-1-i,8,0);
+  }
+  var bitIdx=0,up=true,totalBits=codewords.length*8;
+  for(var col=N-1;col>0;col-=2){
+    if(col===6)col--;
+    for(var step=0;step<N;step++){
+      var r=up?(N-1-step):step;
+      for(var d=0;d<2;d++){
+        var c=col-d;
+        if(!used[r][c]){
+          var bit=0;
+          if(bitIdx<totalBits){bit=(codewords[bitIdx>>3]>>(7-(bitIdx&7)))&1;bitIdx++;}
+          grid[r][c]=bit;
+        }
+      }
+    }
+    up=!up;
+  }
+  var maskFn=[
+    function(r,c){return (r+c)%2===0;},
+    function(r,c){return r%2===0;},
+    function(r,c){return c%3===0;},
+    function(r,c){return (r+c)%3===0;},
+    function(r,c){return (Math.floor(r/2)+Math.floor(c/3))%2===0;},
+    function(r,c){return ((r*c)%2+(r*c)%3)===0;},
+    function(r,c){return (((r*c)%2+(r*c)%3)%2)===0;},
+    function(r,c){return (((r+c)%2+(r*c)%3)%2)===0;}
+  ];
+  var bestGrid=null,bestPen=1e9;
+  for(var m=0;m<8;m++){
+    var fn=maskFn[m];
+    var g=grid.map(function(row,r){return row.map(function(v,c){return used[r][c]?v:(v^(fn(r,c)?1:0));});});
+    var fmt=((1<<3)|m)<<10,rem=fmt;
+    for(var i=14;i>=10;i--)if((rem>>i)&1)rem^=(0x537<<(i-10));
+    fmt=(((1<<3)|m)<<10|rem)^0x5412;
+    var fbits=[];for(var i=14;i>=0;i--)fbits.push((fmt>>i)&1);
+    var c1=[[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+    var c2=[[N-1,8],[N-2,8],[N-3,8],[N-4,8],[N-5,8],[N-6,8],[N-7,8],[8,N-8],[8,N-7],[8,N-6],[8,N-5],[8,N-4],[8,N-3],[8,N-2],[8,N-1]];
+    for(var i=0;i<15;i++){g[c1[i][0]][c1[i][1]]=fbits[i];g[c2[i][0]][c2[i][1]]=fbits[i];}
+    var pen=0,dark=0;
+    for(var r=0;r<N;r++){
+      var run=1;
+      for(var c=0;c<N;c++){
+        if(g[r][c])dark++;
+        if(c>0){if(g[r][c]===g[r][c-1])run++;else{if(run>=5)pen+=3+(run-5);run=1;}}
+      }
+      if(run>=5)pen+=3+(run-5);
+    }
+    for(var c=0;c<N;c++){
+      var run=1;
+      for(var r=1;r<N;r++){if(g[r][c]===g[r-1][c])run++;else{if(run>=5)pen+=3+(run-5);run=1;}}
+      if(run>=5)pen+=3+(run-5);
+    }
+    pen+=Math.abs(Math.round((dark*100)/(N*N))-50)*2;
+    if(pen<bestPen){bestPen=pen;bestGrid=g;}
+  }
+  return bestGrid;
+}
+function renderQrCardHtml(payload) {
+  var g=_qrMatrix(payload), N=g.length, q=3, sz=N+q*2, d='';
+  for(var r=0;r<N;r++)for(var c=0;c<N;c++){if(g[r][c])d+='M'+(c+q)+','+(r+q)+'h1v1h-1z';}
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+sz+' '+sz+'" width="168" height="168" shape-rendering="crispEdges"><rect width="'+sz+'" height="'+sz+'" fill="#ffffff"/><path d="'+d+'" fill="#000000"/></svg>';
+  return svg + '<div style="font-size:11px;font-weight:800;color:#0f172a;letter-spacing:0.6px;text-transform:uppercase;text-align:center;">SCAN QR CODE TO PAY</div>';
+}
+
+/* API Helper */
+async function apiCall(url, opts) {
+  var o = opts || {};
+  o.headers = Object.assign({'Content-Type': 'application/json', 'X-CSRF-Token': PORTAL_CSRF}, o.headers || {});
+  var r = await fetch(url, o);
+  return await r.json();
+}
+
+/* Catalog + Auth Initialization */
+async function initPortal() {
+  try {
+    var [cat, me] = await Promise.all([
+      apiCall('/hosting/api/catalog'),
+      apiCall('/hosting/api/auth/me')
+    ]);
+    if (cat.ok) {
+      STATE.catalog = cat;
+      if (cat.csrf_token) PORTAL_CSRF = cat.csrf_token;
+      document.title = cat.platform_name + ' — Bot Hosting';
+      document.getElementById('hdr-brand-name').textContent = cat.platform_name;
+      document.getElementById('lbl-rate').textContent = cat.billing.bdt_rate + ' BDT = $1 USD';
+
+      var btns = document.querySelectorAll('#cycle-switcher .hp-cycle-btn');
+      btns.forEach(function(b) {
+        var m = Number(b.getAttribute('data-months'));
+        if (m === 3 && cat.billing.m3_disc > 0) b.textContent = '3 Months (-' + cat.billing.m3_disc + '%)';
+        if (m === 6 && cat.billing.m6_disc > 0) b.textContent = '6 Months (-' + cat.billing.m6_disc + '%)';
+        if (m === 12 && cat.billing.m12_disc > 0) b.textContent = '12 Months (-' + cat.billing.m12_disc + '%)';
+      });
+
+      if (cat.hosting_bot && cat.hosting_bot.configured && cat.hosting_bot.username) {
+        var url = 'https://t.me/' + cat.hosting_bot.username;
+        ['hdr-tg-bot-btn', 'hero-tg-btn', 'mob-tg-bot-btn'].forEach(function(id) {
+          var el = document.getElementById(id);
+          if (el) {
+            el.href = url;
+            el.classList.remove('d-none');
+            el.style.display = 'inline-flex';
+          }
+        });
+      }
+      renderPlans();
+    }
+    if (me.ok) {
+      STATE.user = me.user || null;
+      syncUserHeader();
+    }
+  } catch (e) {
+    toast('Failed to load catalog: ' + e, false);
+  }
+}
+
+function syncUserHeader() {
+  var u = STATE.user;
+  var guestEl = document.getElementById('hdr-guest-btns');
+  var userEl = document.getElementById('hdr-user-btns');
+  var mobDep = document.getElementById('mob-dep-btn');
+  var mobOut = document.getElementById('mob-logout-btn');
+  if (u) {
+    guestEl.classList.add('d-none');
+    userEl.classList.remove('d-none');
+    userEl.classList.add('d-flex');
+    mobDep.classList.remove('d-none');
+    mobOut.classList.remove('d-none');
+    document.getElementById('hdr-wallet-val').textContent = Number(u.balance || 0).toFixed(2);
+  } else {
+    guestEl.classList.remove('d-none');
+    userEl.classList.add('d-none');
+    userEl.classList.remove('d-flex');
+    mobDep.classList.add('d-none');
+    mobOut.classList.add('d-none');
+  }
+}
+
+function setMonths(m) {
+  STATE.months = m;
+  document.querySelectorAll('#cycle-switcher .hp-cycle-btn').forEach(function(b) {
+    b.classList.toggle('active', Number(b.getAttribute('data-months')) === m);
+  });
+  renderPlans();
+}
+
+function renderPlans() {
+  var grid = document.getElementById('plans-grid');
+  var plans = (STATE.catalog && STATE.catalog.plans) || [];
+  if (!plans.length) {
+    grid.innerHTML = '<div class="hp-card p-4 text-center text-muted" style="grid-column:1/-1;">No hosting plans are published yet. Super Admin can create them under Hosting Plans.</div>';
+    return;
+  }
+  grid.innerHTML = plans.map(function(p, idx) {
+    var pr = (p.pricing && p.pricing[String(STATE.months)]) || {total_usd: p.price, total_bdt: 0, discount_pct: 0};
+    var isWeb = (p.kind || 'web') !== 'bot' && (p.kind || 'web') !== 'admin';
+    var kindLabel = isWeb ? 'Web Panel + Mini App + Bot' : 'Telegram Bot Admin Only';
+    var feat = idx === 1 ? ' featured' : '';
+    return '<div class="hp-plan-card' + feat + '">' +
+      '<div class="small text-muted fw-semibold mb-1">' + escH(kindLabel) + '</div>' +
+      '<h4 class="fw-bold mb-2">' + escH(p.name) + '</h4>' +
+      '<div class="d-flex align-items-baseline gap-2">' +
+        '<div class="hp-plan-price num">$' + Number(pr.total_usd || 0).toFixed(2) + '</div>' +
+        '<div class="small text-muted num">/ ' + STATE.months + ' mo' + (pr.discount_pct > 0 ? ' · save ' + pr.discount_pct + '%' : '') + '</div>' +
+      '</div>' +
+      '<div class="small text-success fw-semibold num mt-1">~' + Number(pr.total_bdt || 0) + ' BDT</div>' +
+      '<ul class="hp-spec-list">' +
+        '<li><i class="fa-solid fa-microchip text-muted"></i> ' + escH(p.cpu_pct || 0) + '% Dedicated CPU Quota</li>' +
+        '<li><i class="fa-solid fa-memory text-muted"></i> ' + escH(p.ram_mb || 0) + ' MB RAM Allocation</li>' +
+        '<li><i class="fa-solid fa-hard-drive text-muted"></i> ' + escH(p.storage_mb || 0) + ' MB Isolated Storage</li>' +
+        '<li><i class="fa-solid fa-robot text-muted"></i> 24/7 Watchdog &amp; Auto-Restart</li>' +
+        (p.description ? '<li><i class="fa-solid fa-circle-info text-muted"></i> ' + escH(p.description) + '</li>' : '') +
+      '</ul>' +
+      '<button type="button" class="hp-btn ' + (idx === 1 ? 'hp-btn-accent' : 'hp-btn-primary') + ' w-100" onclick="openDeployModal(\'' + escH(p.id) + '\')">' +
+        '<i class="fa-solid fa-rocket"></i> Deploy Bot Now' +
+      '</button>' +
+    '</div>';
+  }).join('');
+}
+
+function switchView(v) {
+  document.getElementById('view-store').classList.toggle('d-none', v !== 'store');
+  document.getElementById('view-console').classList.toggle('d-none', v !== 'console');
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+function openConsoleTab() {
+  if (!STATE.user) {
+    openAuthModal('login');
+    return;
+  }
+  switchView('console');
+  loadDashboard();
+}
+
+/* Auth Modal */
+function openAuthModal(tab) {
+  setAuthTab(tab || 'login');
+  document.getElementById('auth-err').style.display = 'none';
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('authModal')).show();
+}
+
+function setAuthTab(tab) {
+  STATE.authTab = tab;
+  var isReg = (tab === 'register');
+  document.getElementById('authModalTitle').textContent = isReg ? 'Create Hosting Account' : 'Sign In to Hosting Console';
+  document.getElementById('auth-name-wrap').style.display = isReg ? 'block' : 'none';
+  document.getElementById('auth-tg-wrap').style.display = isReg ? 'block' : 'none';
+  document.getElementById('tab-btn-login').className = 'hp-btn hp-btn-sm flex-fill ' + (!isReg ? 'hp-btn-primary' : 'hp-btn-outline');
+  document.getElementById('tab-btn-reg').className = 'hp-btn hp-btn-sm flex-fill ' + (isReg ? 'hp-btn-primary' : 'hp-btn-outline');
+}
+
+async function submitAuth() {
+  var errEl = document.getElementById('auth-err');
+  errEl.style.display = 'none';
+  var url = (STATE.authTab === 'register') ? '/hosting/api/auth/register' : '/hosting/api/auth/login';
+  var payload = {
+    email: document.getElementById('auth-email').value.trim(),
+    password: document.getElementById('auth-pass').value
+  };
+  if (STATE.authTab === 'register') {
+    payload.name = document.getElementById('auth-name').value.trim();
+    payload.telegram_id = document.getElementById('auth-tgid').value.trim() || 0;
+  }
+  var btn = document.getElementById('auth-submit-btn');
+  btn.disabled = true;
+  try {
+    var j = await apiCall(url, {method: 'POST', body: JSON.stringify(payload)});
+    if (!j.ok) {
+      errEl.textContent = j.error || 'Authentication failed';
+      errEl.style.display = 'block';
+    } else {
+      STATE.user = j.user;
+      syncUserHeader();
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('authModal')).hide();
+      toast(j.message || 'Welcome!');
+      openConsoleTab();
+    }
+  } catch (e) {
+    errEl.textContent = 'Request failed: ' + e;
+    errEl.style.display = 'block';
+  }
+  btn.disabled = false;
+}
+
+async function doLogout() {
+  await apiCall('/hosting/api/auth/logout', {method: 'POST', body: JSON.stringify({})});
+  STATE.user = null;
+  syncUserHeader();
+  switchView('store');
+  toast('Signed out');
+}
+
+/* Deposit Modal */
+function openDepositModal() {
+  if (!STATE.user) { openAuthModal('login'); return; }
+  showDepPick();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('depositModal')).show();
+}
+
+function showDepPick() {
+  document.getElementById('dep-step-pick').style.display = 'block';
+  document.getElementById('dep-step-form').style.display = 'none';
+  var methods = (STATE.catalog && STATE.catalog.methods) || [];
+  var list = document.getElementById('dep-methods-list');
+  if (!methods.length) {
+    list.innerHTML = '<div class="alert alert-warning mb-0 small">Deposit methods are not configured yet in Super Admin Settings.</div>';
+    return;
+  }
+  list.innerHTML = methods.map(function(m) {
+    return '<button type="button" class="hp-method-row w-100 text-start" onclick="selectDepMethod(\'' + escH(m.key) + '\')">' +
+      '<div><div class="fw-bold">' + escH(m.name) + '</div><div class="small text-muted">' + escH(m.account_type) + ' · ' + escH(m.currency) + '</div></div>' +
+      '<i class="fa-solid fa-chevron-right text-muted"></i>' +
+    '</button>';
+  }).join('');
+}
+
+function selectDepMethod(key) {
+  var m = ((STATE.catalog && STATE.catalog.methods) || []).find(function(x) { return x.key === key; });
+  if (!m) return;
+  STATE.depMethod = m;
+  document.getElementById('dep-step-pick').style.display = 'none';
+  document.getElementById('dep-step-form').style.display = 'block';
+  document.getElementById('dep-meth-title').textContent = m.name + ' Deposit';
+  document.getElementById('dep-acc-type').textContent = m.account_type;
+  document.getElementById('dep-acc-val').textContent = m.account;
+  document.getElementById('dep-cur-lbl').textContent = m.currency;
+  document.getElementById('dep-amount').value = '';
+  document.getElementById('dep-txid').value = '';
+  document.getElementById('dep-qr-box').innerHTML = renderQrCardHtml(m.qr_value || m.account);
+  updateDepCalc();
+}
+
+function updateDepCalc() {
+  var m = STATE.depMethod;
+  if (!m) return;
+  var amt = Number(document.getElementById('dep-amount').value || 0);
+  var usd = (m.currency === 'BDT') ? (amt / Number(m.rate || 122)) : amt;
+  document.getElementById('dep-usd-preview').textContent = 'You will receive: $' + (usd > 0 ? usd.toFixed(2) : '0.00') + ' USD';
+}
+
+async function submitDeposit() {
+  if (!STATE.depMethod) return;
+  var btn = document.getElementById('dep-submit-btn');
+  btn.disabled = true;
+  var photo = await readFileAsB64(document.getElementById('dep-photo'));
+  try {
+    var j = await apiCall('/hosting/api/deposit', {
+      method: 'POST',
+      body: JSON.stringify({
+        method: STATE.depMethod.key,
+        amount: document.getElementById('dep-amount').value,
+        txid: document.getElementById('dep-txid').value.trim(),
+        photo_b64: photo
+      })
+    });
+    if (!j.ok) {
+      toast(j.error || 'Deposit failed', false);
+    } else {
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('depositModal')).hide();
+      toast(j.message || 'Deposit submitted!');
+      if (!document.getElementById('view-console').classList.contains('d-none')) loadDashboard();
+    }
+  } catch (e) {
+    toast('Error: ' + e, false);
+  }
+  btn.disabled = false;
+}
+
+/* Deploy Order Wizard */
+function openDeployModal(planId) {
+  if (!STATE.user) {
+    toast('Sign in or create an account to deploy your bot.');
+    openAuthModal('register');
+    return;
+  }
+  var p = ((STATE.catalog && STATE.catalog.plans) || []).find(function(x) { return x.id === planId; });
+  if (!p) return;
+  STATE.ordPlan = p;
+  STATE.ordVerified = false;
+  var pr = (p.pricing && p.pricing[String(STATE.months)]) || {total_usd: p.price, total_bdt: 0};
+
+  document.getElementById('ord-plan-name').textContent = p.name;
+  document.getElementById('ord-plan-desc').textContent = STATE.months + ' Month(s) · CPU ' + (p.cpu_pct || 0) + '% · RAM ' + (p.ram_mb || 0) + 'MB';
+  document.getElementById('ord-price-usd').textContent = '$' + Number(pr.total_usd || 0).toFixed(2) + ' USD';
+  document.getElementById('ord-price-bdt').textContent = Number(pr.total_bdt || 0) + ' BDT';
+  document.getElementById('ord-err').style.display = 'none';
+  document.getElementById('ord-token-fb').textContent = 'Click Verify Token to check bot username before launch.';
+  document.getElementById('ord-token-fb').className = 'small mt-1 text-muted';
+  if (STATE.user.telegram_id && !document.getElementById('ord-admin-tgid').value) {
+    document.getElementById('ord-admin-tgid').value = STATE.user.telegram_id;
+  }
+
+  renderOrderPayOptions(pr);
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('deployModal')).show();
+}
+
+function renderOrderPayOptions(pr) {
+  var bal = Number((STATE.user && STATE.user.balance) || 0);
+  var methods = (STATE.catalog && STATE.catalog.methods) || [];
+  var opts = [];
+  var enough = bal >= Number(pr.total_usd || 0);
+  opts.push({key: 'wallet', label: 'Hosting Wallet Balance ($' + bal.toFixed(2) + ' available)', sub: enough ? 'Instant automated deployment' : 'Insufficient balance — top up or use direct pay'});
+  methods.forEach(function(m) {
+    var amtLbl = m.currency === 'BDT' ? (pr.total_bdt + ' BDT') : ('$' + Number(pr.total_usd).toFixed(2) + ' USD');
+    opts.push({key: m.key, label: 'Direct Pay via ' + m.name + ' (' + amtLbl + ')', sub: m.account_type});
+  });
+
+  STATE.ordPayKey = enough ? 'wallet' : (methods[0] ? methods[0].key : 'wallet');
+  document.getElementById('ord-pay-options').innerHTML = opts.map(function(o) {
+    return '<div class="hp-method-row' + (STATE.ordPayKey === o.key ? ' selected' : '') + '" onclick="pickOrdPay(\'' + escH(o.key) + '\')">' +
+      '<div><div class="fw-semibold small">' + escH(o.label) + '</div><div class="small text-muted">' + escH(o.sub) + '</div></div>' +
+      '<input type="radio" name="ord_pay_rad" ' + (STATE.ordPayKey === o.key ? 'checked' : '') + '>' +
+    '</div>';
+  }).join('');
+  syncOrdDirectBox();
+}
+
+function pickOrdPay(k) {
+  STATE.ordPayKey = k;
+  var pr = (STATE.ordPlan.pricing && STATE.ordPlan.pricing[String(STATE.months)]) || {total_usd: STATE.ordPlan.price, total_bdt: 0};
+  renderOrderPayOptionsWithSelection(pr, k);
+}
+
+function renderOrderPayOptionsWithSelection(pr, selectedKey) {
+  STATE.ordPayKey = selectedKey;
+  var bal = Number((STATE.user && STATE.user.balance) || 0);
+  var methods = (STATE.catalog && STATE.catalog.methods) || [];
+  var enough = bal >= Number(pr.total_usd || 0);
+  var opts = [{key: 'wallet', label: 'Hosting Wallet Balance ($' + bal.toFixed(2) + ' available)', sub: enough ? 'Instant automated deployment' : 'Insufficient balance — deposit first or choose direct pay'}];
+  methods.forEach(function(m) {
+    var amtLbl = m.currency === 'BDT' ? (pr.total_bdt + ' BDT') : ('$' + Number(pr.total_usd).toFixed(2) + ' USD');
+    opts.push({key: m.key, label: 'Direct Pay via ' + m.name + ' (' + amtLbl + ')', sub: m.account_type});
+  });
+  document.getElementById('ord-pay-options').innerHTML = opts.map(function(o) {
+    return '<div class="hp-method-row' + (selectedKey === o.key ? ' selected' : '') + '" onclick="pickOrdPay(\'' + escH(o.key) + '\')">' +
+      '<div><div class="fw-semibold small">' + escH(o.label) + '</div><div class="small text-muted">' + escH(o.sub) + '</div></div>' +
+      '<input type="radio" name="ord_pay_rad" ' + (selectedKey === o.key ? 'checked' : '') + '>' +
+    '</div>';
+  }).join('');
+  syncOrdDirectBox();
+}
+
+function syncOrdDirectBox() {
+  var box = document.getElementById('ord-direct-box');
+  if (STATE.ordPayKey === 'wallet') {
+    box.style.display = 'none';
+    document.getElementById('ord-submit-btn').textContent = 'Pay with Wallet & Deploy';
+    return;
+  }
+  var m = ((STATE.catalog && STATE.catalog.methods) || []).find(function(x) { return x.key === STATE.ordPayKey; });
+  if (!m) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  document.getElementById('ord-dir-type').textContent = m.name + ' · ' + m.account_type;
+  document.getElementById('ord-dir-acc').textContent = m.account;
+  document.getElementById('ord-qr-box').innerHTML = renderQrCardHtml(m.qr_value || m.account);
+  document.getElementById('ord-submit-btn').textContent = 'Submit Hosting Order';
+}
+
+async function verifyOrderBot() {
+  var tok = document.getElementById('ord-bot-token').value.trim();
+  var fb = document.getElementById('ord-token-fb');
+  if (!tok) { fb.textContent = 'Paste a bot token first.'; fb.className = 'small mt-1 text-danger'; return; }
+  fb.textContent = 'Verifying with Telegram...'; fb.className = 'small mt-1 text-muted';
+  var j = await apiCall('/hosting/api/verify-token', {method: 'POST', body: JSON.stringify({token: tok})});
+  if (j.ok) {
+    STATE.ordVerified = true;
+    fb.textContent = 'Verified: @' + (j.username || 'bot') + ' (' + (j.first_name || '') + ')';
+    fb.className = 'small mt-1 text-success fw-semibold';
+  } else {
+    STATE.ordVerified = false;
+    fb.textContent = j.error || 'Invalid token';
+    fb.className = 'small mt-1 text-danger';
+  }
+}
+
+async function submitOrder() {
+  var errEl = document.getElementById('ord-err');
+  errEl.style.display = 'none';
+  var btn = document.getElementById('ord-submit-btn');
+  btn.disabled = true;
+  var isWallet = (STATE.ordPayKey === 'wallet');
+  var photo = isWallet ? '' : await readFileAsB64(document.getElementById('ord-photo'));
+  try {
+    var j = await apiCall('/hosting/api/order', {
+      method: 'POST',
+      body: JSON.stringify({
+        plan_id: STATE.ordPlan.id,
+        months: STATE.months,
+        shop_name: document.getElementById('ord-shop-name').value.trim(),
+        bot_token: document.getElementById('ord-bot-token').value.trim(),
+        admin_telegram_id: document.getElementById('ord-admin-tgid').value.trim(),
+        pay_mode: isWallet ? 'wallet' : 'direct',
+        method: isWallet ? '' : STATE.ordPayKey,
+        txid: isWallet ? '' : document.getElementById('ord-txid').value.trim(),
+        photo_b64: photo
+      })
+    });
+    if (!j.ok) {
+      errEl.textContent = j.error || 'Could not place order';
+      errEl.style.display = 'block';
+    } else {
+      if (j.user) { STATE.user = j.user; syncUserHeader(); }
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('deployModal')).hide();
+      toast(j.message || 'Order placed!');
+      openConsoleTab();
+    }
+  } catch (e) {
+    errEl.textContent = 'Error: ' + e;
+    errEl.style.display = 'block';
+  }
+  btn.disabled = false;
+}
+
+/* Client Console Dashboard */
+async function loadDashboard() {
+  try {
+    var j = await apiCall('/hosting/api/dashboard');
+    if (!j.ok) { openAuthModal('login'); return; }
+    STATE.user = j.user;
+    syncUserHeader();
+
+    var rate = Number((STATE.catalog && STATE.catalog.billing && STATE.catalog.billing.bdt_rate) || 122);
+    document.getElementById('con-user-name').textContent = j.user.name;
+    document.getElementById('con-user-id').textContent = j.user.id;
+    document.getElementById('con-user-source').textContent = j.user.source === 'telegram_bot' ? 'Telegram Bot' : 'Website';
+    document.getElementById('con-bal').textContent = Number(j.user.balance || 0).toFixed(2);
+    document.getElementById('con-bal-bdt').textContent = Math.round(Number(j.user.balance || 0) * rate);
+    document.getElementById('con-bots-count').textContent = (j.bots || []).length;
+    document.getElementById('con-spent').textContent = Number(j.user.total_spent || 0).toFixed(2);
+
+    renderMyBots(j.bots || []);
+    renderHistoryTables(j.orders || [], j.deposits || []);
+  } catch (e) {
+    toast('Failed to refresh console: ' + e, false);
+  }
+}
+
+function renderMyBots(bots) {
+  var el = document.getElementById('con-bots-list');
+  if (!bots.length) {
+    el.innerHTML = '<div class="hp-card p-4 text-center text-muted" style="grid-column:1/-1;">No hosted bots deployed yet. Choose a hosting plan to get started.</div>';
+    return;
+  }
+  el.innerHTML = bots.map(function(b) {
+    var expTxt = b.expires_at ? new Date(b.expires_at * 1000).toLocaleDateString() : 'Unlimited';
+    var statusTxt = b.running ? '<span class="text-success fw-semibold">Running</span>' : '<span class="text-danger fw-semibold">Stopped</span>';
+    var botUser = b.bot_username ? ('@' + escH(b.bot_username)) : 'Bot';
+    return '<div class="hp-card p-3">' +
+      '<div class="d-flex justify-content-between align-items-start gap-2 mb-2">' +
+        '<div>' +
+          '<h5 class="fw-bold mb-0">' + escH(b.name) + '</h5>' +
+          '<div class="small text-muted">' + botUser + ' &middot; ' + escH(b.plan_name) + ' &middot; ' + statusTxt + '</div>' +
+        '</div>' +
+        '<div class="text-end small num">' +
+          '<div class="fw-semibold">' + (b.days_left != null ? b.days_left + 'd left' : 'Active') + '</div>' +
+          '<div class="text-muted">Exp: ' + expTxt + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="small text-muted mono mb-3">CPU ' + b.cpu_limit_pct + '% · RAM ' + (b.ram_mb || 0) + '/' + b.ram_limit_mb + 'MB · Disk ' + b.storage_mb + '/' + b.storage_limit_mb + 'MB</div>' +
+      '<div class="hp-access-box mb-3">' +
+        '<div class="fw-bold small mb-1">A-to-Z Admin Access</div>' +
+        (b.kind === 'web'
+          ? ('<div class="hp-copy-line"><span class="text-muted">Web Admin</span><span class="mono text-truncate"><a href="' + escH(b.short_admin_url) + '" target="_blank">' + escH(b.short_admin_url) + '</a></span></div>' +
+             '<div class="hp-copy-line"><span class="text-muted">Login Token</span><span class="d-flex align-items-center gap-1"><code class="fw-semibold">' + escH(b.admin_token) + '</code> <button type="button" class="hp-btn hp-btn-outline hp-btn-sm py-0 px-2" onclick="copyText(\'' + escH(b.admin_token) + '\')">Copy</button></span></div>' +
+             '<div class="hp-copy-line"><span class="text-muted">Storefront</span><span class="mono text-truncate"><a href="' + escH(b.short_store_url) + '" target="_blank">' + escH(b.short_store_url) + '</a></span></div>')
+          : '') +
+        '<div class="hp-copy-line"><span class="text-muted">Telegram Admin</span><span class="mono">Send /admin in ' + botUser + ' (ID ' + escH(b.admin_telegram_id) + ')</span></div>' +
+      '</div>' +
+      '<div class="d-flex flex-wrap gap-2">' +
+        (b.running
+          ? '<button type="button" class="hp-btn hp-btn-outline hp-btn-sm" onclick="botAction(\'' + escH(b.id) + '\',\'stop\')"><i class="fa-solid fa-stop text-danger"></i> Stop</button>'
+          : '<button type="button" class="hp-btn hp-btn-accent hp-btn-sm" onclick="botAction(\'' + escH(b.id) + '\',\'start\')"><i class="fa-solid fa-play"></i> Start</button>') +
+        '<button type="button" class="hp-btn hp-btn-outline hp-btn-sm" onclick="botAction(\'' + escH(b.id) + '\',\'restart\')"><i class="fa-solid fa-rotate"></i> Restart</button>' +
+        '<button type="button" class="hp-btn hp-btn-outline hp-btn-sm" onclick="openLogs(\'' + escH(b.id) + '\')"><i class="fa-solid fa-terminal"></i> Logs</button>' +
+        '<button type="button" class="hp-btn hp-btn-primary hp-btn-sm ms-auto" onclick="openRenewModal(\'' + escH(b.id) + '\',\'' + escH(b.name) + '\',\'' + escH(b.package_id) + '\')"><i class="fa-solid fa-calendar-plus"></i> Renew</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function renderHistoryTables(orders, deposits) {
+  var ob = document.getElementById('con-orders-body');
+  ob.innerHTML = orders.length ? orders.slice(0, 10).map(function(o) {
+    return '<tr><td class="fw-semibold">' + escH(o.shop_name) + '</td><td>' + escH(o.plan_name) + ' · ' + o.months + 'm</td><td class="mono">$' + Number(o.amount_usd || 0).toFixed(2) + '</td><td class="fw-semibold text-capitalize">' + escH(o.status) + '</td></tr>';
+  }).join('') : '<tr><td colspan="4" class="text-muted text-center py-3">No hosting orders yet</td></tr>';
+
+  var db = document.getElementById('con-deps-body');
+  db.innerHTML = deposits.length ? deposits.slice(0, 10).map(function(d) {
+    return '<tr><td class="fw-semibold">' + escH(d.method_name) + '</td><td class="mono">$' + Number(d.amount_usd || 0).toFixed(2) + '</td><td class="mono">' + escH(d.txid) + '</td><td class="fw-semibold text-capitalize">' + escH(d.status) + '</td></tr>';
+  }).join('') : '<tr><td colspan="4" class="text-muted text-center py-3">No deposits yet</td></tr>';
+}
+
+async function botAction(tid, act) {
+  var j = await apiCall('/hosting/api/bots/' + encodeURIComponent(tid) + '/' + act, {method: 'POST', body: JSON.stringify({})});
+  toast(j.message || j.error || 'Updated', !!j.ok);
+  loadDashboard();
+}
+
+async function openLogs(tid) {
+  document.getElementById('logs-pre').textContent = 'Loading...';
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('logsModal')).show();
+  var j = await apiCall('/hosting/api/bots/' + encodeURIComponent(tid) + '/logs');
+  document.getElementById('logs-pre').textContent = (j.ok && j.lines && j.lines.length) ? j.lines.join('\n') : 'No log lines recorded yet.';
+}
+
+function openRenewModal(tid, name, pkgId) {
+  STATE.renTid = tid;
+  STATE.renMonths = 1;
+  document.getElementById('ren-bot-name').textContent = name;
+  document.getElementById('ren-wallet-bal').textContent = Number((STATE.user && STATE.user.balance) || 0).toFixed(2);
+  var p = ((STATE.catalog && STATE.catalog.plans) || []).find(function(x) { return x.id === pkgId; });
+  var html = [1, 3, 6, 12].map(function(m) {
+    var pr = p && p.pricing ? p.pricing[String(m)] : {total_usd: 0, discount_pct: 0};
+    return '<div class="hp-method-row' + (m === 1 ? ' selected' : '') + '" onclick="pickRenewM(' + m + ', this)">' +
+      '<div><div class="fw-semibold">+' + m + ' Month(s)</div><div class="small text-muted">' + (pr.discount_pct > 0 ? 'Includes ' + pr.discount_pct + '% discount' : 'Standard cycle') + '</div></div>' +
+      '<div class="fw-bold mono">$' + Number(pr.total_usd || 0).toFixed(2) + '</div>' +
+    '</div>';
+  }).join('');
+  document.getElementById('ren-options').innerHTML = html;
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('renewModal')).show();
+}
+
+function pickRenewM(m, rowEl) {
+  STATE.renMonths = m;
+  document.querySelectorAll('#ren-options .hp-method-row').forEach(function(r) { r.classList.remove('selected'); });
+  if (rowEl) rowEl.classList.add('selected');
+}
+
+async function confirmRenew() {
+  if (!STATE.renTid) return;
+  var j = await apiCall('/hosting/api/bots/' + encodeURIComponent(STATE.renTid) + '/renew', {
+    method: 'POST',
+    body: JSON.stringify({months: STATE.renMonths})
+  });
+  if (!j.ok) { toast(j.error || 'Renewal failed', false); return; }
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('renewModal')).hide();
+  toast(j.message || 'Subscription renewed!');
+  loadDashboard();
+}
+
+initPortal();
+</script>
+</body>
+</html>

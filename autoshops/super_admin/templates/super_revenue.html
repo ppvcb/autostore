@@ -106,7 +106,43 @@
   </div>
 </div>
 
-<!-- Row 2: Package Breakdown -->
+<!-- Row 2: Pending SaaS Bot Hosting Orders & Deposits Queue -->
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card saas-card h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <h6 class="fw-bold mb-0">
+            <i class="fa-solid fa-rocket text-primary me-2"></i>Hosting Bot Orders Queue
+            <span class="badge bg-warning text-dark ms-1" id="rv-pend-ord-cnt">0</span>
+          </h6>
+          <span class="text-muted" style="font-size:0.74rem;">Direct payments awaiting approval</span>
+        </div>
+        <div id="rv-orders-queue" class="d-flex flex-column gap-2">
+          <div class="text-center text-muted py-3 small">Loading hosting orders…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card saas-card h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <h6 class="fw-bold mb-0">
+            <i class="fa-solid fa-wallet text-success me-2"></i>Hosting Wallet Deposits Queue
+            <span class="badge bg-warning text-dark ms-1" id="rv-pend-dep-cnt">0</span>
+          </h6>
+          <span class="text-muted" style="font-size:0.74rem;">Approve to credit client wallet</span>
+        </div>
+        <div id="rv-deposits-queue" class="d-flex flex-column gap-2">
+          <div class="text-center text-muted py-3 small">Loading hosting deposits…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 3: Package Breakdown -->
 <div class="card saas-card mb-3">
   <div class="card-body p-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -132,7 +168,41 @@
   </div>
 </div>
 
-<!-- Row 3: Client Billing Ledger -->
+<!-- Row 4: SaaS Subscribers Directory (Telegram Bot vs Website Origin) -->
+<div class="card saas-card mb-3">
+  <div class="card-body p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+      <div>
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-users text-primary me-2"></i>Hosting Subscribers Directory</h6>
+        <div class="text-muted" style="font-size:0.74rem;" id="rv-sub-origin-summary">Loading subscriber sources…</div>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button class="filter-pill active" data-subsrc="all" onclick="setSubSourceFilter('all', this)">All</button>
+        <button class="filter-pill" data-subsrc="telegram_bot" onclick="setSubSourceFilter('telegram_bot', this)">Telegram Bot</button>
+        <button class="filter-pill" data-subsrc="website" onclick="setSubSourceFilter('website', this)">Website</button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0" style="font-size:0.82rem;">
+        <thead class="table-light">
+          <tr>
+            <th>Subscriber</th>
+            <th>Origin</th>
+            <th>Contact / Telegram</th>
+            <th>Wallet Balance</th>
+            <th>Total Spent</th>
+            <th>Hosted Bots</th>
+          </tr>
+        </thead>
+        <tbody id="rv-subs-tbody">
+          <tr><td colspan="6" class="text-center text-muted py-3">Loading subscribers…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Row 5: Client Billing Ledger -->
 <div class="card saas-card">
   <div class="card-body p-4">
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -152,6 +222,7 @@
         <thead class="table-light">
           <tr>
             <th>Client Workspace</th>
+            <th>Origin</th>
             <th>Plan &amp; Tier</th>
             <th>Price / Cycle</th>
             <th>Days Left</th>
@@ -161,9 +232,26 @@
           </tr>
         </thead>
         <tbody id="rv-ledger-tbody">
-          <tr><td colspan="7" class="text-center text-muted py-4">Loading billing ledger…</td></tr>
+          <tr><td colspan="8" class="text-center text-muted py-4">Loading billing ledger…</td></tr>
         </tbody>
       </table>
+    </div>
+  </div>
+</div>
+
+<!-- Payment Proof Modal -->
+<div class="modal fade" id="proofModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold">Deposit Payment Proof</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body text-center">
+        <div class="small text-muted mb-2" id="proof-trx-lbl"></div>
+        <img id="proof-img" src="" alt="Payment Screenshot" class="img-fluid rounded border" style="max-height:420px;display:none;margin:0 auto;">
+        <div id="proof-empty" class="text-muted py-4 small" style="display:none;">No screenshot available.</div>
+      </div>
     </div>
   </div>
 </div>
@@ -173,7 +261,9 @@
 {{ super() }}
 <script>
 var _revData = null;
+var _saasOverview = null;
 var _revFilter = 'all';
+var _subSrcFilter = 'all';
 
 function showRevAlert(msg, kind) {
   var el = document.getElementById('rev-alert');
@@ -182,24 +272,200 @@ function showRevAlert(msg, kind) {
   el.textContent = msg;
   el.style.display = '';
   clearTimeout(window._rvAlertTimer);
-  window._rvAlertTimer = setTimeout(function () { el.style.display = 'none'; }, 4200);
+  window._rvAlertTimer = setTimeout(function () { el.style.display = 'none'; }, 4800);
 }
 
 function fmtMoney(v) {
   return '$' + Number(v || 0).toFixed(2);
 }
 
+function formatOriginBadge(src) {
+  var s = String(src || 'admin_manual').toLowerCase();
+  if (s === 'telegram_bot') {
+    return '<span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.68rem;">Telegram Bot</span>';
+  }
+  if (s === 'website') {
+    return '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.68rem;">Website</span>';
+  }
+  return '<span class="badge bg-light text-secondary border" style="font-size:0.68rem;">Admin Manual</span>';
+}
+
 function setRevFilter(f, btn) {
   _revFilter = f;
-  document.querySelectorAll('.filter-pill').forEach(function (el) { el.classList.remove('active'); });
+  document.querySelectorAll('[data-filter]').forEach(function (el) { el.classList.remove('active'); });
   if (btn) btn.classList.add('active');
   renderLedger();
+}
+
+function setSubSourceFilter(f, btn) {
+  _subSrcFilter = f;
+  document.querySelectorAll('[data-subsrc]').forEach(function (el) { el.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  renderSubscribers();
 }
 
 function rowCategory(r) {
   if (r.sub_status === 'suspended' || r.expired) return 'inactive';
   if (r.days_left !== null && r.days_left !== undefined && r.days_left <= 7) return 'expiring';
   return 'active';
+}
+
+function renderSaasQueues() {
+  var ov = _saasOverview || {};
+  var orders = ov.orders || [];
+  var deposits = ov.deposits || [];
+
+  var pendOrd = orders.filter(function (o) { return o.status === 'pending'; });
+  var pendDep = deposits.filter(function (d) { return d.status === 'pending'; });
+  document.getElementById('rv-pend-ord-cnt').textContent = pendOrd.length;
+  document.getElementById('rv-pend-dep-cnt').textContent = pendDep.length;
+
+  var oBox = document.getElementById('rv-orders-queue');
+  var showOrders = pendOrd.concat(orders.filter(function (o) { return o.status !== 'pending'; }).slice(0, 4));
+  if (!showOrders.length) {
+    oBox.innerHTML = '<div class="text-center text-muted py-3 small">No hosting orders yet.</div>';
+  } else {
+    oBox.innerHTML = showOrders.map(function (o) {
+      var isPend = o.status === 'pending';
+      var stCls = o.status === 'approved' ? 'bg-success' : (o.status === 'rejected' ? 'bg-danger' : 'bg-warning text-dark');
+      return '<div class="border rounded-3 p-2 bg-light-subtle">'
+        + '<div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">'
+        + '  <div>'
+        + '    <div class="fw-semibold" style="font-size:0.84rem;">' + escHtml(o.shop_name) + ' ' + formatOriginBadge(o.source) + '</div>'
+        + '    <div class="text-muted" style="font-size:0.74rem;">'
+        + escHtml(o.plan_name) + ' · <b>' + Number(o.months || 1) + 'm</b> · <b>' + fmtMoney(o.amount_usd) + '</b>'
+        + (o.bot_username ? (' · @' + escHtml(o.bot_username)) : '')
+        + '    </div>'
+        + '    <div class="text-muted mono-code" style="font-size:0.72rem;">'
+        + escHtml(o.method_name || o.method || 'Wallet') + ((o.txid || o.trx_id) ? (' · Trx: ' + escHtml(o.txid || o.trx_id)) : '')
+        + (o.admin_telegram_id ? (' · TG ' + escHtml(o.admin_telegram_id)) : '')
+        + '    </div>'
+        + '  </div>'
+        + '  <div class="d-flex align-items-center gap-1 flex-shrink-0">'
+        + (isPend
+          ? '<button class="btn btn-xs btn-success py-1 px-2" style="font-size:0.73rem;" onclick="actSaasOrder(\'' + escJs(o.id) + '\',\'approve\')"><i class="fa-solid fa-check me-1"></i>Approve &amp; Launch</button>'
+            + '<button class="btn btn-xs btn-outline-danger py-1 px-2" style="font-size:0.73rem;" onclick="actSaasOrder(\'' + escJs(o.id) + '\',\'reject\')"><i class="fa-solid fa-xmark"></i></button>'
+          : '<span class="badge ' + stCls + '" style="font-size:0.68rem;">' + escHtml(String(o.status || '').toUpperCase()) + '</span>')
+        + '  </div>'
+        + '</div>'
+        + '</div>';
+    }).join('');
+  }
+
+  var dBox = document.getElementById('rv-deposits-queue');
+  var showDeps = pendDep.concat(deposits.filter(function (d) { return d.status !== 'pending'; }).slice(0, 4));
+  if (!showDeps.length) {
+    dBox.innerHTML = '<div class="text-center text-muted py-3 small">No hosting wallet deposits yet.</div>';
+  } else {
+    dBox.innerHTML = showDeps.map(function (d) {
+      var isPend = d.status === 'pending';
+      var stCls = d.status === 'approved' ? 'bg-success' : (d.status === 'rejected' ? 'bg-danger' : 'bg-warning text-dark');
+      var amtLabel = d.currency === 'BDT'
+        ? (Math.round(Number(d.raw_amount || 0)) + ' BDT (' + fmtMoney(d.amount_usd) + ')')
+        : fmtMoney(d.amount_usd);
+      return '<div class="border rounded-3 p-2 bg-light-subtle">'
+        + '<div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">'
+        + '  <div>'
+        + '    <div class="fw-semibold" style="font-size:0.84rem;">' + escHtml(d.user_name || d.user_id) + ' ' + formatOriginBadge(d.source) + '</div>'
+        + '    <div class="text-muted" style="font-size:0.74rem;">'
+        + escHtml(d.method_name || d.method) + ' · <b>' + escHtml(amtLabel) + '</b>'
+        + '    </div>'
+        + '    <div class="text-muted mono-code" style="font-size:0.72rem;">'
+        + 'Trx: ' + escHtml(d.txid || d.trx_id || '—')
+        + (d.telegram_id ? (' · TG ' + escHtml(d.telegram_id)) : '')
+        + '    </div>'
+        + '  </div>'
+        + '  <div class="d-flex align-items-center gap-1 flex-shrink-0">'
+        + (d.has_photo ? '<button class="btn btn-xs btn-outline-secondary py-1 px-2" style="font-size:0.73rem;" onclick="viewDepositProof(\'' + escJs(d.id) + '\')" title="View Screenshot"><i class="fa-regular fa-image"></i></button>' : '')
+        + (isPend
+          ? '<button class="btn btn-xs btn-success py-1 px-2" style="font-size:0.73rem;" onclick="actSaasDeposit(\'' + escJs(d.id) + '\',\'approve\')"><i class="fa-solid fa-check me-1"></i>Credit</button>'
+            + '<button class="btn btn-xs btn-outline-danger py-1 px-2" style="font-size:0.73rem;" onclick="actSaasDeposit(\'' + escJs(d.id) + '\',\'reject\')"><i class="fa-solid fa-xmark"></i></button>'
+          : '<span class="badge ' + stCls + '" style="font-size:0.68rem;">' + escHtml(String(d.status || '').toUpperCase()) + '</span>')
+        + '  </div>'
+        + '</div>'
+        + '</div>';
+    }).join('');
+  }
+}
+
+function renderSubscribers() {
+  var ov = _saasOverview || {};
+  var users = (ov.users || []).slice();
+  document.getElementById('rv-sub-origin-summary').textContent =
+    users.length + ' total subscribers · ' + Number(ov.users_telegram || 0) + ' via Telegram Bot · ' + Number(ov.users_website || 0) + ' via Website';
+  if (_subSrcFilter !== 'all') {
+    users = users.filter(function (u) { return String(u.source || 'website') === _subSrcFilter; });
+  }
+  var tb = document.getElementById('rv-subs-tbody');
+  if (!users.length) {
+    tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">No subscribers found for this origin.</td></tr>';
+    return;
+  }
+  tb.innerHTML = users.map(function (u) {
+    var contact = [];
+    if (u.email) contact.push(escHtml(u.email));
+    if (u.username) contact.push('@' + escHtml(u.username));
+    if (u.telegram_id) contact.push('TG ' + escHtml(u.telegram_id));
+    return '<tr>'
+      + '<td class="fw-semibold">' + escHtml(u.name || u.id) + '</td>'
+      + '<td>' + formatOriginBadge(u.source) + '</td>'
+      + '<td class="text-muted mono-code" style="font-size:0.74rem;">' + (contact.length ? contact.join(' · ') : '—') + '</td>'
+      + '<td class="tabular fw-semibold text-success">' + fmtMoney(u.balance) + '</td>'
+      + '<td class="tabular">' + fmtMoney(u.total_spent) + '</td>'
+      + '<td class="tabular">' + Number(u.bots_count || 0) + '</td>'
+      + '</tr>';
+  }).join('');
+}
+
+async function actSaasDeposit(depId, act) {
+  var reason = '';
+  if (act === 'reject') {
+    reason = prompt('Reason for rejecting this deposit (optional):') || '';
+  }
+  try {
+    var r = await window.apiFetch('/admin/api/super/saas/deposits/' + encodeURIComponent(depId) + '/' + act, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: reason })
+    });
+    var j = await r.json();
+    if (!j.ok) { showRevAlert(j.error || 'Action failed', 'danger'); return; }
+    showRevAlert(j.message || 'Deposit updated.', 'success');
+    loadRevenue();
+  } catch (e) { showRevAlert('Request failed: ' + e, 'danger'); }
+}
+
+async function actSaasOrder(ordId, act) {
+  var reason = '';
+  if (act === 'reject') {
+    reason = prompt('Reason for rejecting this order (optional):') || '';
+  }
+  try {
+    var r = await window.apiFetch('/admin/api/super/saas/orders/' + encodeURIComponent(ordId) + '/' + act, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: reason })
+    });
+    var j = await r.json();
+    if (!j.ok) { showRevAlert(j.error || 'Action failed', 'danger'); return; }
+    showRevAlert(j.message || 'Order updated.', 'success');
+    loadRevenue();
+  } catch (e) { showRevAlert('Request failed: ' + e, 'danger'); }
+}
+
+async function viewDepositProof(depId) {
+  var img = document.getElementById('proof-img');
+  var emp = document.getElementById('proof-empty');
+  var lbl = document.getElementById('proof-trx-lbl');
+  img.style.display = 'none'; emp.style.display = 'none'; lbl.textContent = 'Loading…';
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('proofModal')).show();
+  try {
+    var r = await window.apiFetch('/admin/api/super/saas/deposits/' + encodeURIComponent(depId) + '/proof');
+    var j = await r.json();
+    lbl.textContent = j.trx_id ? ('TrxID: ' + j.trx_id) : '';
+    if (j.ok && j.photo_b64) {
+      img.src = j.photo_b64;
+      img.style.display = 'block';
+    } else {
+      emp.style.display = 'block';
+    }
+  } catch (e) { lbl.textContent = 'Could not load proof'; }
 }
 
 function renderPlanBreakdown(plans, totalMrr) {
@@ -234,14 +500,14 @@ function renderLedger() {
     if (_revFilter === 'expiring' && cat !== 'expiring') return false;
     if (_revFilter === 'inactive' && cat !== 'inactive') return false;
     if (q) {
-      var hay = ((r.name || '') + ' ' + (r.admin_name || '') + ' ' + (r.plan_name || '')).toLowerCase();
+      var hay = ((r.name || '') + ' ' + (r.admin_name || '') + ' ' + (r.plan_name || '') + ' ' + (r.source || '')).toLowerCase();
       if (hay.indexOf(q) === -1) return false;
     }
     return true;
   });
 
   if (!rows.length) {
-    tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No billing records match the selected filter.</td></tr>';
+    tb.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">No billing records match the selected filter.</td></tr>';
     return;
   }
 
@@ -262,6 +528,7 @@ function renderLedger() {
     return '<tr>'
       + '<td><div class="fw-semibold">' + escHtml(r.name) + '</div>'
       + '<div class="text-muted" style="font-size:0.72rem;">' + escHtml(r.admin_name || r.id) + '</div></td>'
+      + '<td>' + formatOriginBadge(r.source) + '</td>'
       + '<td><div>' + escHtml(r.plan_name || 'Custom') + '</div>'
       + '<span class="badge bg-light text-secondary border" style="font-size:0.66rem;">' + escHtml((r.kind || 'web').toUpperCase()) + '</span></td>'
       + '<td class="tabular fw-semibold">' + fmtMoney(r.price) + '</td>'
@@ -279,10 +546,15 @@ function renderLedger() {
 
 async function loadRevenue() {
   try {
-    var r = await window.apiFetch('/admin/api/super/revenue');
-    var j = await r.json();
+    var results = await Promise.all([
+      window.apiFetch('/admin/api/super/revenue'),
+      window.apiFetch('/admin/api/super/saas/overview')
+    ]);
+    var j = await results[0].json();
+    var ov = await results[1].json();
     if (!j.ok) { showRevAlert(j.error || 'Failed to load revenue telemetry', 'danger'); return; }
     _revData = j;
+    _saasOverview = (ov && ov.ok) ? ov : {};
     var s = j.summary || {};
     document.getElementById('rv-mrr').textContent = fmtMoney(s.mrr);
     document.getElementById('rv-active-sub').textContent = Number(s.active_count || 0) + ' active subscription(s)';
@@ -292,6 +564,8 @@ async function loadRevenue() {
     document.getElementById('rv-inactive').textContent = Number(s.expired_count || 0) + Number(s.suspended_count || 0);
     document.getElementById('rv-inactive-sub').textContent = Number(s.total_clients || 0) + ' total workspaces';
 
+    renderSaasQueues();
+    renderSubscribers();
     renderPlanBreakdown(j.by_plan || [], Number(s.mrr || 0));
     renderLedger();
   } catch (e) {
@@ -318,11 +592,11 @@ async function renewClient(tid, name) {
 function exportLedgerCsv() {
   var rows = (_revData && _revData.ledger) ? _revData.ledger : [];
   if (!rows.length) { showRevAlert('No rows to export.', 'warning'); return; }
-  var hdr = ['ID','Client','Admin','Plan','Kind','Price','Status','DaysLeft','StoreSales','Orders','Users'];
+  var hdr = ['ID','Client','Admin','Origin','Plan','Kind','Price','Status','DaysLeft','StoreSales','Orders','Users'];
   var lines = [hdr.join(',')];
   rows.forEach(function (r) {
     var vals = [
-      r.id, r.name, r.admin_name, r.plan_name, r.kind,
+      r.id, r.name, r.admin_name, r.source || 'admin_manual', r.plan_name, r.kind,
       r.price, (r.expired ? 'expired' : r.sub_status),
       (r.days_left === null || r.days_left === undefined ? 'unlimited' : r.days_left),
       r.store_sales, r.orders, r.users

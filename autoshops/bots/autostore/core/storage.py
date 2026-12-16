@@ -1884,6 +1884,7 @@ class Database:
                 "read_notifications": [],
                 "tier": "Basic Tier",
                 "is_premium": False,
+                "source": "",
             }
         # Backfill ref_code, id, tokens, gems, and storefront fields for existing users
         record = users[key]
@@ -2048,7 +2049,7 @@ class Database:
                 pass
         return changed
 
-    async def register(self, user, ref_by: int = None) -> dict:
+    async def register(self, user, ref_by: int = None, source: str = "telegram_bot") -> dict:
         """Register / refresh a user.
 
         A referral is ONLY recorded for a genuinely new account. An
@@ -2061,7 +2062,11 @@ class Database:
             return {}
         is_new = str(uid) not in self.data.get("users", {})
         record = self.user(uid)
-        changed = False
+        changed = is_new
+        src = str(source or "telegram_bot").strip() or "telegram_bot"
+        if not record.get("source"):
+            record["source"] = src
+            changed = True
         name = getattr(user, "full_name", None) or getattr(user, "name", "")
         if isinstance(user, dict):
             name = user.get("full_name") or user.get("name") or name

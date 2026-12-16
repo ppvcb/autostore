@@ -254,6 +254,42 @@
         </button>
         <span id="g-cred-status" class="small text-muted"></span>
       </div>
+
+      <!-- Website & User Storefront Experience Card -->
+      <div class="card border-0 shadow-sm mt-4" style="border-radius:16px;background:linear-gradient(135deg, #f8f6ff 0%, #ede9fe 100%);border:1.5px solid #c4b5fd !important;">
+        <div class="card-body p-4">
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <div class="d-flex align-items-center gap-3">
+              <div style="width:52px;height:52px;border-radius:14px;background:#673de6;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.45rem;box-shadow:0 6px 18px rgba(103,61,230,.3);flex-shrink:0;">
+                <i class="fa-solid fa-bag-shopping"></i>
+              </div>
+              <div>
+                <h5 class="fw-bold mb-1" style="color:#1e1b4b;">Website &amp; User View (ইউজার ভিউ ও ওয়েবসাইট ভিজিট)</h5>
+                <p class="text-muted small mb-0">Visit your website to see how users interact with the store, products, shopping cart, and deposit systems.</p>
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <button type="button" class="btn btn-primary px-3 py-2 fw-semibold" style="background:#673de6;border:none;border-radius:10px;box-shadow:0 4px 14px rgba(103,61,230,.25);" onclick="openUserStorePreview('{{ panel_prefix() }}/store/', 'Storefront — User View')">
+                <i class="fa-solid fa-eye me-1"></i> In-App User Preview
+              </button>
+              <a href="{{ panel_prefix() }}/store/" target="_blank" rel="noopener" class="btn btn-success px-3 py-2 fw-semibold" style="border-radius:10px;">
+                <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Visit Website (New Tab)
+              </a>
+              <a href="/preview" target="_blank" rel="noopener" class="btn btn-outline-dark px-3 py-2 fw-semibold" style="border-radius:10px;">
+                <i class="fa-solid fa-sliders me-1"></i> Preview Hub
+              </a>
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap mt-3 pt-3 border-top" style="border-color:rgba(196,181,253,.5) !important;">
+            <span class="small text-muted fw-semibold">Live URLs:</span>
+            <span class="badge bg-white text-dark border px-2 py-1"><i class="fa-solid fa-store me-1 text-primary"></i>Storefront: <code class="text-primary">{{ panel_prefix() }}/store/</code></span>
+            <span class="badge bg-white text-dark border px-2 py-1"><i class="fa-solid fa-cloud me-1 text-primary"></i>Hosting: <code class="text-primary">/hosting</code></span>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 ms-auto" onclick="copyStoreUrl(this, '{{ panel_prefix() }}/store/')">
+              <i class="fa-regular fa-copy me-1"></i>Copy Storefront URL
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1067,6 +1103,30 @@
 </div>
 {% endif %}
 
+<!-- Sticky Bottom Storefront Link Bar -->
+<div class="card border-0 shadow-sm mt-4 mb-3" style="border-radius:16px;background:#ffffff;border:1.5px solid #e2e8f0 !important;">
+  <div class="card-body py-3 px-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-3">
+        <div style="width:44px;height:44px;border-radius:12px;background:#059669;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;">
+          <i class="fa-solid fa-store"></i>
+        </div>
+        <div>
+          <h6 class="fw-bold mb-0">Customer Storefront &amp; Website Experience</h6>
+          <p class="text-muted small mb-0">Test your website layout, categories, checkout flow, and deposit gateway from a user's perspective.</p>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button type="button" class="btn btn-sm btn-outline-primary px-3 py-2 fw-semibold" onclick="openUserStorePreview('{{ panel_prefix() }}/store/', 'Storefront — User View')">
+          <i class="fa-solid fa-desktop me-1"></i> Preview as User
+        </button>
+        <a href="{{ panel_prefix() }}/store/" target="_blank" rel="noopener" class="btn btn-sm btn-primary px-3 py-2 fw-semibold" style="background:#673de6;border:none;">
+          <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Open Website
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
