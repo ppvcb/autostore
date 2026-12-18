@@ -68,6 +68,8 @@ fi
 PY=""
 LOGDIR "looking for python..."
 for c in \
+    "$DIR/.venv/bin/python" \
+    "$DIR/venv/bin/python" \
     "$HOME"/virtualenv/*/3.13/bin/python \
     "$HOME"/virtualenv/*/3.12/bin/python \
     "$HOME"/virtualenv/*/3.11/bin/python \

@@ -871,6 +871,7 @@ def _editable(update: Update) -> bool:
 
 async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, action: str) -> None:
     """Route a main-menu action to its panel (works for text + callbacks)."""
+    _uid = update.effective_user.id if update.effective_user else None
     if update.callback_query:
         await safe_answer(update)
 
@@ -1011,6 +1012,8 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, action: str) 
         return
 
     if action == "proxy:open":
+        clear_state(context, *USER_STATES)
+        context.user_data["await_proxy_check"] = True
         store_url = resolve_store_url()
         _use_webapp = store_url.startswith("https://")
         proxy_url = store_url
@@ -1035,20 +1038,17 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, action: str) 
                 InlineKeyboardButton("🌐 Open Web Proxy Checker", url=proxy_url)
             ])
         kb_rows.append([
-            ib("🔍 Check in Bot", G, ICON["search"], callback_data="proxy:check_bot"),
             ib("🔄 Change Country", B, ICON["world"], callback_data="country:change"),
-        ])
-        kb_rows.append([
-            ib("🏠 Main Menu", B, ICON["home"], callback_data="menu:main")
+            ib("🏠 Main Menu", B, ICON["home"], callback_data="menu:main"),
         ])
         text = (
-            "🔑 <b>Proxy Checker &amp; Tools</b>\n"
+            "🔍 <b>Proxy Checker &amp; Tools</b>\n"
             "━━━━━━━━━━━━━━━━━━━━\n"
-            "প্রক্সি চেক ও ভেরিফিকেশন সিস্টেম:\n\n"
-            "• <b>Mini App Proxy Checker:</b> লাইভ স্পিড, পিং ও অ্যাডভান্সড চেকার সহ .txt এক্সপোর্ট\n"
-            "• <b>Check in Bot:</b> সরাসরি টেলিগ্রাম বটে প্রক্সি চেক করুন\n"
-            "• <b>Change Country:</b> প্রক্সির কান্ট্রি কোড পরিবর্তন ও লাইভ টেস্ট করুন\n\n"
-            "👇 নিচের অপশন থেকে বেছে নিন:"
+            "<b>প্রক্সি চেক করার জন্য:</b>\n"
+            "• সরাসরি প্রক্সি সেন্ড করুন (<code>IP:PORT</code> বা <code>IP:PORT:USER:PASS</code>)\n"
+            "• একাধিক প্রক্সি প্রতি লাইনে ১টি করে দিন অথবা সরাসরি <code>.txt</code> ফাইল সেন্ড করুন\n\n"
+            "⚡ <b>Mini App Proxy Checker:</b> ওয়েব মিনি অ্যাপে ফুল স্পিড ও পিং টেস্ট দেখতে নিচের বাটনে চাপুন।\n\n"
+            "👇 এখনই প্রক্সি সেন্ড করুন অথবা নিচের অপশন বেছে নিন:"
         )
         await _deliver(update, text, InlineKeyboardMarkup(kb_rows), parse_mode=HTML, context=context)
         return

@@ -611,6 +611,25 @@
   "threat_log": [],
   "server_alerts": [
     {
+      "id": "al_19f7f2121480",
+      "code": "host_resource_high",
+      "severity": "critical",
+      "category": "host",
+      "title": "High Host Resource Pressure",
+      "detail": "Host CPU 99.5%, RAM 24.8%, Disk 0.2%.",
+      "target_type": "host",
+      "target_id": "local",
+      "target_name": "Platform Server",
+      "actions": [
+        "enforce_all_quotas"
+      ],
+      "status": "active",
+      "count": 1,
+      "created_at": 1797590675.73,
+      "updated_at": 1797590675.73,
+      "resolved_at": 0.0
+    },
+    {
       "id": "al_831d036a1b78",
       "code": "host_resource_high",
       "severity": "critical",

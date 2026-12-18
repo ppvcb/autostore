@@ -359,7 +359,7 @@ def _wrap_catalog_emojis(text: str) -> str:
     cat = _premium_catalog()
     if not cat or not text:
         return text
-    tokens = _cat_tokens()
+    tokens = [t for t in _cat_tokens() if not all(ord(c) < 128 for c in t)]
     out, i, n = [], 0, len(text)
     lower = text.lower()
     while i < n:
@@ -441,9 +441,9 @@ def premiumize(text, parse_mode=None):
     probe = text.replace("\ufe0f", "")
     owner = _owner_face_map()
     if owner:
-        if not any(u in probe for u in owner):
+        if not any(u in probe for u in owner if not all(ord(c) < 128 for c in u)):
             return text, parse_mode
-    elif not any(u in probe for u in _cat_tokens()):
+    elif not any(u in probe for u in _cat_tokens() if not all(ord(c) < 128 for c in u)):
         return text, parse_mode
     fmt = str(parse_mode or "").upper()
     if "HTML" in fmt:
@@ -712,7 +712,8 @@ async def safe_send(first, second=None, text=None, reply_markup=None, **kwargs):
         log.warning("Blocked/deactivated chat: %s", chat_id)
     except TelegramError as exc:
         low = str(exc).lower()
-        if "can't parse entities" in low or "can't find end of the entity" in low:
+        if ("can't parse entities" in low or "can't find end of the entity" in low
+                or "entity_text_invalid" in low or "entity_bounds_invalid" in low):
             log.error("send parse failed (%s): %s - retrying as plain text", chat_id, exc)
             try:
                 plain = dict(kwargs)
@@ -804,7 +805,8 @@ async def safe_edit(update: Update, text: str, reply_markup=None, **kwargs):
             except TelegramError:
                 pass
             return None
-        if "can't parse entities" in msg or "can't find end of the entity" in msg:
+        if ("can't parse entities" in msg or "can't find end of the entity" in msg
+                or "entity_text_invalid" in msg or "entity_bounds_invalid" in msg):
             # Markdown broke (e.g. unescaped "_" in dynamic data) — retry
             # the edit as plain text before falling back to a new message.
             log.error("edit parse failed: %s - retrying as plain text", exc)
