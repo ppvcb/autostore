@@ -811,30 +811,14 @@
     #ai-live-overlay.speaking  #ai-live-canvas { opacity: 1; }
     @keyframes livePulse { 0%,100% { filter: brightness(.8); } 50% { filter: brightness(1.25); } }
 
-    /* ============ MODEL SELECTOR IN THE HEADER ============ */
-    #ai-model-chip {
+    /* ============ CLEAR HISTORY BUTTON IN THE HEADER ============ */
+    #ai-clear-btn {
       background: rgba(255,255,255,.18); border: none; color: #fff;
-      font-size: .68rem; font-weight: 600; padding: 2px 7px; border-radius: 999px;
-      cursor: pointer; max-width: 96px; min-width: 0; overflow: hidden; text-overflow: ellipsis;
-      white-space: nowrap; flex: 0 1 auto;
+      font-size: .72rem; font-weight: 600; width: 26px; height: 26px; border-radius: 50%;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      transition: background .15s ease;
     }
-    #ai-model-chip:hover { background: rgba(255,255,255,.30); }
-    #ai-model-chip::after { content: ' \25BE'; font-size: .62rem; }
-    #ai-model-menu { display: none; }
-    #ai-model-menu.on {
-      display: block; position: absolute; top: 42px; right: 6px; width: 235px;
-      max-height: 280px; overflow-y: auto; background: #fff; border-radius: 12px;
-      box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 40; padding: 6px;
-    }
-    #ai-model-menu .mi {
-      display: block; width: 100%; text-align: left; border: 0; background: none;
-      padding: 8px 10px; border-radius: 8px; cursor: pointer; color: #333; font-size: .8rem;
-    }
-    #ai-model-menu .mi:hover { background: #f3edff; }
-    #ai-model-menu .mi.on { background: #f3edff; font-weight: 700; }
-    #ai-model-menu .mi small { display: block; color: #888; font-weight: 400; font-size: .68rem; }
-    #ai-model-menu .mi.head { font-weight: 700; color: var(--ai-color); cursor: default; }
-    #ai-model-menu .mi.head:hover { background: none; }
+    #ai-clear-btn:hover { background: rgba(255,255,255,.30); }
 
     /* voice status bar */
     #ai-voice-status {
@@ -1490,7 +1474,9 @@ _safeWrapFetch(function(_origFetch) {
   <div class="ai-header">
     <i class="fa-solid fa-robot"></i>
     <span>AI Assistant</span>
-    <button id="ai-model-chip" {% if not is_super_admin() %}onclick="void 0" title="The AI model is chosen by the Super Admin" style="cursor:default;"{% else %}onclick="toggleAiModelMenu(event)" title="Choose a model"{% endif %}>Loading…</button>
+    <button id="ai-clear-btn" onclick="clearAiChat()" title="Clear chat history">
+      <i class="fa-solid fa-trash-can"></i>
+    </button>
     <button id="ai-voice-out-btn" onclick="toggleAiVoiceOut()" title="Read the answer out loud">
       <i class="fa-solid fa-volume-high"></i>
     </button>
@@ -1501,7 +1487,6 @@ _safeWrapFetch(function(_origFetch) {
     <button class="ai-header-close" onclick="toggleAiPanel()" title="Close">
       <i class="fa-solid fa-xmark"></i>
     </button>
-    <div id="ai-model-menu"></div>
   </div>
   <div id="ai-activity-drawer">
     <div class="ai-act-head">
@@ -1873,52 +1858,18 @@ _safeWrapFetch(function(_origFetch) {
   }
 
   function paintModelChip() {
-    const chip = $('ai-model-chip');
-    if (chip) chip.textContent = currentModelName();
     const label = $('ai-status-label');
-    if (label) label.textContent = liveModels.enabled ? 'Auto Store AI' : 'AI off';
+    if (label) label.textContent = liveModels.enabled ? 'Auto Store AI' : 'Auto Store AI';
   }
   window.paintModelChip = paintModelChip;
 
-  window.toggleAiModelMenu = function (ev) {
-    if (ev) ev.stopPropagation();
-    const menu = $('ai-model-menu');
-    if (!menu) return;
-    if (menu.classList.contains('on')) { menu.classList.remove('on'); return; }
-    const items = liveModels.models.map(function (m) {
-      return '<button class="mi' + (m.id === liveModels.active ? ' on' : '') + '" onclick="selectAiModel(\''
-        + m.id + '\')">' + escHtml(m.label || m.model)
-        + '<small>' + escHtml(m.provider + ' · ' + m.model) + '</small></button>';
-    }).join('');
-    menu.innerHTML = items
-      + '<button class="mi' + (liveModels.active ? '' : ' on') + '" onclick="selectAiModel(\'\')">'
-        + '➕ Use the default settings</button>'
-        + (items ? '' : '<span class="mi head">No model has been added yet</span>');
-    menu.classList.add('on');
+  window.clearAiChat = function () {
+    const msgBox = $('ai-messages');
+    if (!msgBox) return;
+    msgBox.innerHTML = '<div class="ai-msg bot">Hello! I am Auto Store AI, your shop assistant 😊 Press the mic for live conversation, or tell me what to do — deposits, orders, users, page navigation — I do it all!</div>';
+    localStorage.removeItem(HISTORY_KEY);
+    showToast('Chat history cleared', 'success');
   };
-
-  window.selectAiModel = async function (id) {
-    $('ai-model-menu').classList.remove('on');
-    try {
-      if (id) {
-        await window.apiFetch('/admin/api/plugins/ai-agent/models/' + id + '/activate', { method: 'POST' });
-      } else {
-        await window.apiFetch('/admin/api/plugins/ai-agent/save', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ active_model: '' }),
-        });
-      }
-    } catch (e) { /* ignore — the reload below shows the truth */ }
-    await loadModels();
-    appendMsg('🔄 From now on: ' + currentModelName(), 'bot');
-  };
-
-  document.addEventListener('click', function (ev) {
-    const menu = $('ai-model-menu');
-    if (menu && menu.classList.contains('on') && !menu.contains(ev.target)) {
-      menu.classList.remove('on');
-    }
-  });
 
   /* =====================================================
      CHAT — send, memory, tool chips, attachments, confirm
@@ -2102,6 +2053,7 @@ _safeWrapFetch(function(_origFetch) {
       }
 
       if (data.navigate) {
+        sessionStorage.setItem('ai_panel_open', '1');
         setTimeout(function () {
           window.location.href = window.panelUrl ? window.panelUrl(data.navigate) : data.navigate;
         }, 1200);
@@ -2382,6 +2334,7 @@ _safeWrapFetch(function(_origFetch) {
         speakText(reply, liveMode);
       }
       if (data.navigate) {
+        sessionStorage.setItem('ai_panel_open', '1');
         setTimeout(function () {
           window.location.href = window.panelUrl ? window.panelUrl(data.navigate) : data.navigate;
         }, 1600);
@@ -3176,6 +3129,11 @@ _safeWrapFetch(function(_origFetch) {
     _refreshBadges();  // first call right away
     _badgeTimer = setTimeout(_badgeTick, 8000);
     _startPagePoller();
+    if (sessionStorage.getItem('ai_panel_open') === '1') {
+      sessionStorage.removeItem('ai_panel_open');
+      const p = $('ai-panel');
+      if (p) p.classList.add('open');
+    }
   });
 
   // ---- expose for manual trigger (e.g. after an approve action) ----
