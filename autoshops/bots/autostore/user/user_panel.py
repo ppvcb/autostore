@@ -730,21 +730,36 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, action: str) 
         return
 
     if action == "proxy:open":
-        # "Proxy Checker" — a Telegram reply-keyboard button cannot
-        # carry a plain t.me URL (keyboard buttons allow no it), so the
-        # bot answers with ONE message carrying ONE inline URL button.
-        # Tapping it opens @AutosVerify_bot exactly like the t.me link
-        # preview card (VIEW BOT) — Telegram handles the open, same
-        # start=ref_ passes through.
-        return await safe_send(
-            update.effective_chat.id,
-            "🤖 <b>AutosVerify bot</b>\nএই বাটনটি চাপলে সরাসরি সেই বটটি খুলে যাবে:",
-            reply_markup=InlineKeyboardMarkup([[
-                InlineKeyboardButton("🚀 Open @AutosVerify_bot",
-                                     url="https://t.me/AutosVerify_bot?start=ref_"),
-            ]]),
-            parse_mode=HTML,
-        )
+        store_url = resolve_store_url()
+        _use_webapp = store_url.startswith("https://")
+        proxy_url = store_url
+        if _use_webapp:
+            try:
+                from storage import append_store_auth
+                proxy_url = append_store_auth(store_url, _uid, ttl=30 * 86400)
+            except Exception:
+                proxy_url = store_url
+            if "?" in proxy_url:
+                proxy_url += "&page=toolsproxy"
+            else:
+                proxy_url += "?page=toolsproxy"
+            return await safe_send(
+                update.effective_chat.id,
+                "🔑 <b>Proxy Checker</b>\nনিচের বাটনটি চাপলে মিনি অ্যাপে প্রক্সি চেকার খুলে যাবে:",
+                reply_markup=InlineKeyboardMarkup([[
+                    InlineKeyboardButton("⚡ Open Proxy Checker", web_app=WebAppInfo(url=proxy_url)),
+                ]]),
+                parse_mode=HTML,
+            )
+        else:
+            return await safe_send(
+                update.effective_chat.id,
+                "🔑 <b>Proxy Checker</b>",
+                reply_markup=InlineKeyboardMarkup([[
+                    InlineKeyboardButton("⚡ Open Proxy Checker", url=store_url or "https://t.me/"),
+                ]]),
+                parse_mode=HTML,
+            )
 
     if action == "menu:store":
         return await cmd_store(update, context)

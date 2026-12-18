@@ -1054,6 +1054,12 @@ def main_menu_markup(is_admin: bool = False, user_id: int = 0) -> ReplyKeyboardM
         except Exception:
             store_launch_url = store_url
 
+    proxy_launch_url = store_launch_url
+    if "?" in proxy_launch_url:
+        proxy_launch_url += "&page=toolsproxy"
+    else:
+        proxy_launch_url += "?page=toolsproxy"
+
     rows = []
     for row in MAIN_MENU:
         if not db.setting("business_enabled", True) and \
@@ -1061,7 +1067,12 @@ def main_menu_markup(is_admin: bool = False, user_id: int = 0) -> ReplyKeyboardM
             continue
         row_btns = []
         for key, label, style, icon in row:
-            web_app = WebAppInfo(url=store_launch_url) if (_use_webapp and key == "m_store") else None
+            web_app = None
+            if _use_webapp:
+                if key == "m_store":
+                    web_app = WebAppInfo(url=store_launch_url)
+                elif key == "m_proxy":
+                    web_app = WebAppInfo(url=proxy_launch_url)
             row_btns.append(
                 kb(f"{button_emoji(key)} {button_label(key, label)}",
                    style, icon, key=key, web_app=web_app)
