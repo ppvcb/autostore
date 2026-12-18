@@ -940,7 +940,8 @@ MENU_ACTIONS = {
     "m_profile": "menu:profile",
     "m_deposit": "menu:deposit",
     "m_history": "menu:orders",
-    "m_proxy": "proxy:open",  # Proxy Checker — inline URL button opens @AutosVerify_bot (t.me deep link, exactly like the VIEW BOT card)
+    "m_proxy": "proxy:open",  # Proxy Checker menu / inline panel
+    "m_country": "country:change",  # Proxy Country Change menu
     "m_support": "menu:support",
     "m_admin": "menu:admin",
 }
@@ -958,6 +959,8 @@ LEGACY_MENU_ROUTES = {
     "History": "menu:orders",
     "Order History": "menu:orders",
     "Proxy Checker": "proxy:open",   # Proxy Checker button
+    "Change Country": "country:change",  # Change Country button
+    "Proxy Country": "country:change",
     "Support": "menu:support",
     "Admin Panel": "menu:admin",
     "মেনু": "menu:main",       # Telegram's built-in keyboard label
@@ -990,7 +993,7 @@ def menu_action(text: str):
 # The USER menu is identical to the reference screenshots -
 # only one extra button (Admin Panel) is added, and only for admins.
 # Each entry is (emoji key, shipped name, colour, icon): the EMOJI and
-# the NAME are owner-editable (\U0001F518 \u09ac\u09be\u099f\u09a8 \u098f\u09a1\u09bf\u099f\u09bf\u0982), the routing follows both.
+# the NAME are owner-editable (🔘 বাটন এডিটিং), the routing follows both.
 MAIN_MENU = [
     [("m_store", "Web Store", G, ICON["world"]),
      ("m_buy", "Buy Product", B, ICON["wallet"])],
@@ -999,7 +1002,8 @@ MAIN_MENU = [
      ("m_deposit", "Deposit", G, ICON["cash"])],
     [("m_history", "History", B, ICON["clock"]),
      ("m_proxy", "Proxy Checker", G, ICON["key"])],
-    [("m_support", "Support", R, ICON["sos"])],
+    [("m_country", "Change Country", B, ICON["world"]),
+     ("m_support", "Support", R, ICON["sos"])],
 ]
 ADMIN_MENU_BUTTON = ("m_admin", "Admin Panel", R, ICON["gear"])
 
@@ -1068,11 +1072,8 @@ def main_menu_markup(is_admin: bool = False, user_id: int = 0) -> ReplyKeyboardM
         row_btns = []
         for key, label, style, icon in row:
             web_app = None
-            if _use_webapp:
-                if key == "m_store":
-                    web_app = WebAppInfo(url=store_launch_url)
-                elif key == "m_proxy":
-                    web_app = WebAppInfo(url=proxy_launch_url)
+            if _use_webapp and key == "m_store":
+                web_app = WebAppInfo(url=store_launch_url)
             row_btns.append(
                 kb(f"{button_emoji(key)} {button_label(key, label)}",
                    style, icon, key=key, web_app=web_app)
@@ -1646,6 +1647,8 @@ BUTTON_EDIT_ITEMS = {
                     "icon": "5420396762189831222"},        # 🎁 gift animated
     "m_proxy":     {"emoji": "🔑", "title": "Proxy Checker (Menu)", "label": "Proxy Checker",
                     "icon": "6005570495603282482"},        # 🔑 key animated
+    "m_country":   {"emoji": "🔄", "title": "Change Country (Menu)", "label": "Change Country",
+                    "icon": "5879585266426973039"},        # 🌐 world/globe animated
     "m_support":   {"emoji": "🆘", "title": "Support (Menu)", "label": "Support",
                     "icon": "5429262837409138106"},        # 🆘 SOS animated
     "m_admin":     {"emoji": "⚙️", "title": "Admin Panel (Menu)", "label": "Admin Panel",
@@ -1975,6 +1978,7 @@ _NEXT_EMOJI_CATS = {
     "m_history": [26, 54, 51],
     "m_refer":   [65, 14, 36],
     "m_proxy":   [53, 29, 68],
+    "m_country": [68, 20, 2],
     "m_support": [55, 54, 26],
     "m_admin":   [16, 38, 54],
     "m_supadmin": [29, 54, 38],

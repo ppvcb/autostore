@@ -70,15 +70,18 @@ from utils import (
 USER_CALLBACK_PREFIXES = (
     "menu:", "dep:", "dpaid:", "drest:", "dhist", "cat:", "nostock:", "prod:", "qm:",
     "qp:", "qc:", "qok:", "qcancel", "qnoop", "oview:", "otp:", "fj:",
-    "sup:", "tmail:",
+    "sup:", "tmail:", "proxy:", "country:",
     "xcancel", "bcat:", "bprod:", "bq:", "bok:", "bcustom:", "bcancel",
 )
 
 # Every key this panel puts into context.user_data while waiting for text.
 # "⛔️ Cancel" (and xcancel:*) must clear ALL of them, otherwise a later
 # message is silently swallowed as input for an abandoned step.
-USER_STATES = ("await_qty", "await_bqty", "await_trx", "await_otp",
-               "await_promo_code")
+USER_STATES = (
+    "await_qty", "await_bqty", "await_trx", "await_otp",
+    "await_promo_code", "await_proxy_check", "await_country_proxy",
+    "await_country_code", "temp_proxies",
+)
 
 # Where "xcancel:<where>" lands. Unknown values fall back to the main menu.
 USER_CANCEL_ROUTES = {
@@ -88,6 +91,8 @@ USER_CANCEL_ROUTES = {
     "deposit": "menu:deposit",
     "profile": "menu:profile",
     "orders": "menu:orders",
+    "proxy": "proxy:open",
+    "country": "country:change",
 }
 
 # ── Deposit wizard message tracking ─────────────────────────────
@@ -261,6 +266,282 @@ def business_packs() -> list:
         except (TypeError, ValueError):
             continue
     return out or [1000, 2000, 3000, 10000]
+
+
+# ===============================================================
+#  PROXY TOOLS & COUNTRY CHANGER (from Proxy_Store)
+# ===============================================================
+COUNTRY_NAMES = {
+    'US': '🇺🇸 United States', 'CA': '🇨🇦 Canada', 'MX': '🇲🇽 Mexico',
+    'GB': '🇬🇧 United Kingdom', 'DE': '🇩🇪 Germany', 'FR': '🇫🇷 France', 'NL': '🇳🇱 Netherlands',
+    'BE': '🇧🇪 Belgium', 'CH': '🇨🇭 Switzerland', 'AT': '🇦🇹 Austria', 'IE': '🇮🇪 Ireland',
+    'SE': '🇸🇪 Sweden', 'NO': '🇳🇴 Norway', 'FI': '🇫🇮 Finland', 'DK': '🇩🇰 Denmark',
+    'IT': '🇮🇹 Italy', 'ES': '🇪🇸 Spain', 'PT': '🇵🇹 Portugal', 'GR': '🇬🇷 Greece',
+    'PL': '🇵🇱 Poland', 'CZ': '🇨🇿 Czech Republic', 'RO': '🇷🇴 Romania', 'HU': '🇭🇺 Hungary',
+    'UA': '🇺🇦 Ukraine', 'RU': '🇷🇺 Russia', 'BG': '🇧🇬 Bulgaria', 'SK': '🇸lovakia',
+    'IN': '🇮🇳 India', 'BD': '🇧🇩 Bangladesh', 'PK': '🇵🇰 Pakistan', 'SG': '🇸🇬 Singapore',
+    'JP': '🇯🇵 Japan', 'KR': '🇰🇷 South Korea', 'CN': '🇨🇳 China', 'HK': '🇭🇰 Hong Kong',
+    'TW': '🇹🇼 Taiwan', 'TH': '🇹🇭 Thailand', 'VN': '🇻🇳 Vietnam', 'ID': '🇮🇩 Indonesia',
+    'MY': '🇲🇾 Malaysia', 'PH': '🇵🇭 Philippines', 'AE': '🇦🇪 United Arab Emirates',
+    'SA': '🇸🇦 Saudi Arabia', 'TR': '🇹🇷 Turkey', 'AU': '🇦🇺 Australia', 'NZ': '🇳🇿 New Zealand',
+    'BR': '🇧🇷 Brazil', 'AR': '🇦🇷 Argentina', 'ZA': '🇿🇦 South Africa', 'EG': '🇪🇬 Egypt'
+}
+
+
+def test_proxy_connection(proxy_str: str = ""):
+    if not proxy_str:
+        return False, "ভুল ফরম্যাট! (IP:PORT অথবা IP:PORT:USER:PASS দিন)"
+    import time
+    import requests
+    parts = str(proxy_str).strip().split(':')
+    if len(parts) == 2:
+        ip, port = parts
+        proxy_url = f"http://{ip}:{port}"
+    elif len(parts) == 4:
+        ip, port, user, pwd = parts
+        proxy_url = f"http://{user}:{pwd}@{ip}:{port}"
+    else:
+        return False, "ভুল ফরম্যাট! (IP:PORT অথবা IP:PORT:USER:PASS দিন)"
+
+    proxies = {"http": proxy_url, "https": proxy_url}
+    start_time = time.time()
+    try:
+        resp = requests.get("http://ip-api.com/json", proxies=proxies, timeout=6)
+        latency = round((time.time() - start_time) * 1000, 2)
+        if resp.status_code == 200:
+            data = resp.json()
+            if data.get("status") == "success":
+                return True, {
+                    "ip": data.get("query"),
+                    "country": data.get("country", "Unknown"),
+                    "city": data.get("city", "Unknown"),
+                    "isp": data.get("isp", "Unknown"),
+                    "ping": latency
+                }
+            return True, {"ip": ip, "country": "Unknown", "city": "Unknown", "isp": "Unknown", "ping": latency}
+        return False, "প্রক্সি রেসপন্স করছে না।"
+    except Exception:
+        return False, "কানেকশন টাইমআউট / ডেড প্রক্সি!"
+
+
+def modify_proxy_country(proxy_str: str = "", target_country_code: str = "") -> str:
+    if not proxy_str:
+        return ""
+    import re
+    target_code = str(target_country_code or "").strip().upper()
+    parts = str(proxy_str).strip().split(':')
+    if len(parts) < 4:
+        return str(proxy_str)
+    ip, port, user, pwd = parts[0], parts[1], parts[2], parts[3]
+    if re.search(r'[-_][a-zA-Z]{2}$', user):
+        new_user = re.sub(r'[-_][a-zA-Z]{2}$', f'-{target_code}', user)
+    elif '-zone-' in user or '-country-' in user:
+        if '-country-' in user:
+            new_user = re.sub(r'-country-[a-zA-Z]{2}', f'-country-{target_code.lower()}', user)
+        else:
+            new_user = f"{user}-country-{target_code.lower()}"
+    else:
+        new_user = f"{user}-{target_code}"
+    return f"{ip}:{port}:{new_user}:{pwd}"
+
+
+def country_pick_keyboard() -> InlineKeyboardMarkup:
+    from keyboards import ib, B, R, ICON
+    return InlineKeyboardMarkup([
+        [
+            ib("🇺🇸 US", B, ICON["world"], callback_data="country:set:US"),
+            ib("🇬🇧 GB", B, ICON["world"], callback_data="country:set:GB"),
+            ib("🇨🇦 CA", B, ICON["world"], callback_data="country:set:CA"),
+            ib("🇩🇪 DE", B, ICON["world"], callback_data="country:set:DE"),
+        ],
+        [
+            ib("🇫🇷 FR", B, ICON["world"], callback_data="country:set:FR"),
+            ib("🇯🇵 JP", B, ICON["world"], callback_data="country:set:JP"),
+            ib("🇦🇺 AU", B, ICON["world"], callback_data="country:set:AU"),
+            ib("🇳🇱 NL", B, ICON["world"], callback_data="country:set:NL"),
+        ],
+        [
+            ib("⛔️ Cancel", R, ICON["no"], callback_data="xcancel:home"),
+        ]
+    ])
+
+
+async def process_proxy_check(update: Update, context: ContextTypes.DEFAULT_TYPE, raw_text: str) -> None:
+    clear_state(context, "await_proxy_check")
+    chat_id = update.effective_chat.id
+    lines = [l.strip() for l in (raw_text or "").splitlines() if l.strip()]
+    if not lines:
+        await safe_send(chat_id, "❌ কোনো প্রক্সি পাওয়া যায়নি! সঠিক ফরম্যাটে (IP:PORT বা IP:PORT:USER:PASS) প্রক্সি পাঠান।")
+        return
+
+    if len(lines) == 1:
+        proxy_str = lines[0]
+        status_msg = await safe_send(chat_id, "⏳ চেকিং...")
+        is_live, data = test_proxy_connection(proxy_str)
+        if status_msg:
+            try:
+                await status_msg.delete()
+            except Exception:
+                pass
+        if is_live:
+            res = (
+                f"✅ <b>PROXY ALIVE!</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━━\n"
+                f"📡 <b>IP:</b> <code>{esc(data.get('ip', ''))}</code>\n"
+                f"🌍 <b>Country:</b> {esc(data.get('country', 'Unknown'))}\n"
+                f"🏙️ <b>City:</b> {esc(data.get('city', 'Unknown'))}\n"
+                f"🏢 <b>ISP:</b> {esc(data.get('isp', 'Unknown'))}\n"
+                f"⚡ <b>Ping:</b> {data.get('ping', 0)} ms\n"
+                f"━━━━━━━━━━━━━━━━━━━━\n"
+                f"🔑 <code>{esc(proxy_str)}</code>"
+            )
+        else:
+            res = (
+                f"❌ <b>DEAD PROXY!</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━━\n"
+                f"⚠️ {data}\n"
+                f"🔑 <code>{esc(proxy_str)}</code>"
+            )
+        from keyboards import ib, G, B, ICON
+        kb = InlineKeyboardMarkup([
+            [ib("🔍 Check Another", G, ICON["search"], callback_data="proxy:check_bot"),
+             ib("🔄 Change Country", B, ICON["world"], callback_data="country:change")],
+            [ib("🏠 Main Menu", B, ICON["home"], callback_data="menu:main")],
+        ])
+        await safe_send(chat_id, res, reply_markup=kb, parse_mode=HTML)
+        return
+
+    status_msg = await safe_send(chat_id, f"⏳ {len(lines)} টি প্রক্সি চেক করা হচ্ছে... অনুগ্রহ করে একটু অপেক্ষা করুন।")
+    live_results = []
+    dead_results = []
+    for p in lines:
+        is_live, data = test_proxy_connection(p)
+        if is_live:
+            live_results.append((p, data))
+        else:
+            dead_results.append((p, data))
+
+    if status_msg:
+        try:
+            await status_msg.delete()
+        except Exception:
+            pass
+
+    res_text = (
+        f"🔍 <b>Bulk Proxy Check Report</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"📊 <b>Total:</b> {len(lines)} | ✅ <b>Live:</b> {len(live_results)} | ❌ <b>Dead:</b> {len(dead_results)}\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+    )
+    if live_results:
+        res_text += "🟢 <b>Live Proxies:</b>\n"
+        for idx, (lp, info) in enumerate(live_results[:20], 1):
+            res_text += f"#{idx} | <code>{esc(lp)}</code> ({info.get('country','?')}, {info.get('ping',0)}ms)\n"
+        if len(live_results) > 20:
+            res_text += f"\n<i>...and {len(live_results) - 20} more live proxies (file attached below)</i>\n"
+
+    from keyboards import ib, G, B, ICON
+    kb = InlineKeyboardMarkup([
+        [ib("🔍 Check Another", G, ICON["search"], callback_data="proxy:check_bot"),
+         ib("🔄 Change Country", B, ICON["world"], callback_data="country:change")],
+        [ib("🏠 Main Menu", B, ICON["home"], callback_data="menu:main")],
+    ])
+
+    if len(live_results) > 20 or len(res_text) > 3500:
+        import io
+        file_data = "\n".join([lp[0] for lp in live_results])
+        bio = io.BytesIO(file_data.encode("utf-8"))
+        bio.name = "Live_Proxies.txt"
+        await safe_send(chat_id, res_text, reply_markup=kb, parse_mode=HTML)
+        if live_results:
+            try:
+                await context.bot.send_document(
+                    chat_id=chat_id,
+                    document=bio,
+                    caption=f"✅ {len(live_results)} Live Proxies Export",
+                )
+            except Exception as doc_exc:
+                log.warning("failed to send live proxies doc: %s", doc_exc)
+    else:
+        await safe_send(chat_id, res_text, reply_markup=kb, parse_mode=HTML)
+
+
+async def process_country_change(update: Update, context: ContextTypes.DEFAULT_TYPE, target_country_code: str) -> None:
+    clear_state(context, "await_country_code", "await_country_proxy")
+    chat_id = update.effective_chat.id
+    target_code = (target_country_code or "").strip().upper()
+    proxies = context.user_data.pop("temp_proxies", []) or []
+    if not proxies:
+        await safe_send(chat_id, "❌ সেশন শেষ হয়ে গেছে! আবার '🔄 Change Country' বাটনে চাপ দিয়ে প্রক্সি পাঠান।")
+        return
+
+    country_display = COUNTRY_NAMES.get(target_code, f"🌐 {target_code}")
+    status_msg = await safe_send(
+        chat_id,
+        f"⏳ <b>Target: {esc(country_display)}</b>\n"
+        f"মোট {len(proxies)} টি প্রক্সির কান্ট্রি পরিবর্তন ও কানেকশন লাইভ চেক করা হচ্ছে...\n"
+        "অনুগ্রহ করে কয়েক সেকেন্ড অপেক্ষা করুন।",
+        parse_mode=HTML,
+    )
+
+    live_results = []
+    dead_results = []
+    for p in proxies:
+        mod_p = modify_proxy_country(p, target_code)
+        is_live, data = test_proxy_connection(mod_p)
+        if is_live:
+            live_results.append((mod_p, data))
+        else:
+            dead_results.append((mod_p, data))
+
+    if status_msg:
+        try:
+            await status_msg.delete()
+        except Exception:
+            pass
+
+    res_text = (
+        f"🌐 <b>Country Change Report</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"🎯 <b>Target:</b> {country_display} (<code>{target_code}</code>)\n"
+        f"📊 <b>Total:</b> {len(proxies)} | ✅ <b>Live:</b> {len(live_results)} | ❌ <b>Dead:</b> {len(dead_results)}\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+    )
+
+    if live_results:
+        res_text += "🟢 <b>Converted Live Proxies:</b>\n"
+        for idx, (lp, info) in enumerate(live_results[:20], 1):
+            ping = info.get('ping', 0) if isinstance(info, dict) else 0
+            res_text += f"#{idx} | <code>{esc(lp)}</code> ({ping}ms)\n"
+        if len(live_results) > 20:
+            res_text += f"\n<i>...and {len(live_results) - 20} more live proxies (file attached below)</i>\n"
+    else:
+        res_text += "⚠️ কোনো প্রক্সি লাইভ রেসপন্স করেনি অথবা কান্ট্রি পরিবর্তন সাপোর্ট করেনি।\n"
+
+    from keyboards import ib, G, B, ICON
+    kb = InlineKeyboardMarkup([
+        [ib("🔄 Change Another Country", B, ICON["world"], callback_data="country:change"),
+         ib("🔍 Proxy Checker", G, ICON["search"], callback_data="proxy:open")],
+        [ib("🏠 Main Menu", B, ICON["home"], callback_data="menu:main")],
+    ])
+
+    if len(live_results) > 20 or len(res_text) > 3500:
+        import io
+        file_data = "\n".join([lp[0] for lp in live_results])
+        bio = io.BytesIO(file_data.encode("utf-8"))
+        bio.name = f"Live_Proxies_{target_code}.txt"
+        await safe_send(chat_id, res_text, reply_markup=kb, parse_mode=HTML)
+        if live_results:
+            try:
+                await context.bot.send_document(
+                    chat_id=chat_id,
+                    document=bio,
+                    caption=f"✅ {len(live_results)} Live Proxies ({target_code})",
+                )
+            except Exception as doc_exc:
+                log.warning("failed to send country proxies doc: %s", doc_exc)
+    else:
+        await safe_send(chat_id, res_text, reply_markup=kb, parse_mode=HTML)
 
 
 # ===============================================================
@@ -733,33 +1014,62 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, action: str) 
         store_url = resolve_store_url()
         _use_webapp = store_url.startswith("https://")
         proxy_url = store_url
-        if _use_webapp:
+        if _use_webapp and _uid:
             try:
                 from storage import append_store_auth
                 proxy_url = append_store_auth(store_url, _uid, ttl=30 * 86400)
             except Exception:
                 proxy_url = store_url
-            if "?" in proxy_url:
-                proxy_url += "&page=toolsproxy"
-            else:
-                proxy_url += "?page=toolsproxy"
-            return await safe_send(
-                update.effective_chat.id,
-                "🔑 <b>Proxy Checker</b>\nনিচের বাটনটি চাপলে মিনি অ্যাপে প্রক্সি চেকার খুলে যাবে:",
-                reply_markup=InlineKeyboardMarkup([[
-                    InlineKeyboardButton("⚡ Open Proxy Checker", web_app=WebAppInfo(url=proxy_url)),
-                ]]),
-                parse_mode=HTML,
-            )
+        if "?" in proxy_url:
+            proxy_url += "&page=toolsproxy"
         else:
-            return await safe_send(
-                update.effective_chat.id,
-                "🔑 <b>Proxy Checker</b>",
-                reply_markup=InlineKeyboardMarkup([[
-                    InlineKeyboardButton("⚡ Open Proxy Checker", url=store_url or "https://t.me/"),
-                ]]),
-                parse_mode=HTML,
-            )
+            proxy_url += "?page=toolsproxy"
+
+        kb_rows = []
+        if _use_webapp:
+            kb_rows.append([
+                InlineKeyboardButton("⚡ Open Mini App Proxy Checker", web_app=WebAppInfo(url=proxy_url))
+            ])
+        elif store_url:
+            kb_rows.append([
+                InlineKeyboardButton("🌐 Open Web Proxy Checker", url=proxy_url)
+            ])
+        kb_rows.append([
+            ib("🔍 Check in Bot", G, ICON["search"], callback_data="proxy:check_bot"),
+            ib("🔄 Change Country", B, ICON["world"], callback_data="country:change"),
+        ])
+        kb_rows.append([
+            ib("🏠 Main Menu", B, ICON["home"], callback_data="menu:main")
+        ])
+        text = (
+            "🔑 <b>Proxy Checker &amp; Tools</b>\n"
+            "━━━━━━━━━━━━━━━━━━━━\n"
+            "প্রক্সি চেক ও ভেরিফিকেশন সিস্টেম:\n\n"
+            "• <b>Mini App Proxy Checker:</b> লাইভ স্পিড, পিং ও অ্যাডভান্সড চেকার সহ .txt এক্সপোর্ট\n"
+            "• <b>Check in Bot:</b> সরাসরি টেলিগ্রাম বটে প্রক্সি চেক করুন\n"
+            "• <b>Change Country:</b> প্রক্সির কান্ট্রি কোড পরিবর্তন ও লাইভ টেস্ট করুন\n\n"
+            "👇 নিচের অপশন থেকে বেছে নিন:"
+        )
+        await _deliver(update, text, InlineKeyboardMarkup(kb_rows), parse_mode=HTML, context=context)
+        return
+
+    if action == "country:change":
+        clear_state(context, *USER_STATES)
+        context.user_data["await_country_proxy"] = True
+        text = (
+            "🌐 <b>Proxy Country Change (কান্ট্রি পরিবর্তন)</b>\n"
+            "━━━━━━━━━━━━━━━━━━━━\n"
+            "কাঙ্ক্ষিত কান্ট্রি পরিবর্তন করতে আপনার প্রক্সি পাঠান:\n\n"
+            "📌 <b>ফরম্যাট:</b> <code>IP:PORT:USER:PASS</code>\n"
+            "• প্রতি লাইনে একটি করে প্রক্সি পেস্ট করুন\n"
+            "• অথবা সরাসরি প্রক্সি লিস্টের <code>.txt</code> ফাইল আপলোড করুন\n\n"
+            "👇 এখন প্রক্সি পেস্ট করুন অথবা .txt ফাইল সেন্ড করুন:"
+        )
+        kb = InlineKeyboardMarkup([
+            [ib("⛔️ Cancel", R, ICON["no"], callback_data="xcancel:home")]
+        ])
+        await _deliver(update, text, kb, parse_mode=HTML, context=context)
+        return
 
     if action == "menu:store":
         return await cmd_store(update, context)
@@ -1775,6 +2085,35 @@ async def on_media(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if await block_gate(update, context):
         return
 
+    # Check if a text document (.txt) was uploaded for proxy checking or country change
+    doc = getattr(message, "document", None)
+    if doc:
+        file_name = (getattr(doc, "file_name", "") or "").lower()
+        mime = (getattr(doc, "mime_type", "") or "").lower()
+        if file_name.endswith(".txt") or mime.startswith("text/"):
+            try:
+                tg_file = await doc.get_file()
+                file_bytes = await tg_file.download_as_bytearray()
+                content = file_bytes.decode("utf-8", errors="ignore")
+                lines = [l.strip() for l in content.splitlines() if l.strip()]
+                if context.user_data.get("await_country_proxy"):
+                    if not lines:
+                        return await safe_send(update.effective_chat.id, "❌ ফাইলটি খালি! প্রক্সি থাকা .txt ফাইল দিন।")
+                    context.user_data["temp_proxies"] = lines
+                    clear_state(context, "await_country_proxy")
+                    context.user_data["await_country_code"] = True
+                    sample_part = f"\nপ্রথম প্রক্সি: <code>{esc(lines[0])}</code>\n" if lines else ""
+                    text_resp = (
+                        f"✅ <b>{len(lines)} টি প্রক্সি ফাইল থেকে রিসিভ হয়েছে!</b>{sample_part}\n"
+                        f"🌍 <b>কাঙ্ক্ষিত কান্ট্রি কোড লিখুন</b> (যেমন: <code>US</code>, <code>GB</code>, <code>CA</code>, <code>DE</code>, <code>FR</code>, <code>JP</code>):\n"
+                        f"অথবা নিচের বাটনগুলো থেকে সরাসরি সিলেক্ট করুন 👇"
+                    )
+                    return await safe_send(update.effective_chat.id, text_resp, reply_markup=country_pick_keyboard(), parse_mode=HTML)
+                elif context.user_data.get("await_proxy_check"):
+                    return await process_proxy_check(update, context, content)
+            except Exception as f_exc:
+                log.warning("failed to download txt proxy doc: %s", f_exc)
+
     state = context.user_data.get("await_trx") or {}
     file_id = _largest_photo_file_id(message)
 
@@ -2018,6 +2357,32 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
                 ]]),
             )
         return
+
+    # 2d) Proxy Checker input
+    if context.user_data.get("await_proxy_check"):
+        return await process_proxy_check(update, context, text)
+
+    # 2e) Country change: proxy input
+    if context.user_data.get("await_country_proxy"):
+        lines = [l.strip() for l in text.splitlines() if l.strip()]
+        if not lines:
+            await safe_send(update.effective_chat.id, "❌ কোনো প্রক্সি পাওয়া যায়নি! সঠিক ফরম্যাটে (IP:PORT:USER:PASS) প্রক্সি দিন।")
+            return
+        context.user_data["temp_proxies"] = lines
+        clear_state(context, "await_country_proxy")
+        context.user_data["await_country_code"] = True
+        sample_part = f"\nপ্রথম প্রক্সি: <code>{esc(lines[0])}</code>\n" if lines else ""
+        text_resp = (
+            f"✅ <b>{len(lines)} টি প্রক্সি রিসিভ হয়েছে!</b>{sample_part}\n"
+            f"🌍 <b>কাঙ্ক্ষিত কান্ট্রি কোড বা নাম লিখুন</b> (যেমন: <code>US</code>, <code>GB</code>, <code>CA</code>, <code>DE</code>, <code>FR</code>, <code>JP</code>):\n"
+            f"অথবা নিচের বাটনগুলো থেকে সরাসরি সিলেক্ট করুন 👇"
+        )
+        return await safe_send(update.effective_chat.id, text_resp, reply_markup=country_pick_keyboard(), parse_mode=HTML)
+
+    # 2f) Country change: target country code input
+    if context.user_data.get("await_country_code"):
+        target_code = text.strip().upper()
+        return await process_country_change(update, context, target_code)
 
     # 3) Persistent menu buttons
     # The face is owner-editable, so the label (emoji stripped) decides
@@ -2846,6 +3211,30 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         except Exception as exc:  # pragma: no cover - network
             log.warning("sup:copyid failed: %s", exc)
         return
+
+    if data == "proxy:check_bot":
+        clear_state(context, *USER_STATES)
+        context.user_data["await_proxy_check"] = True
+        await safe_answer(update)
+        text = (
+            "🔍 <b>Proxy Checker (Bot)</b>\n"
+            "━━━━━━━━━━━━━━━━━━━━\n"
+            "চেক করার জন্য প্রক্সি পাঠান:\n"
+            "• ফরম্যাট: <code>IP:PORT</code> অথবা <code>IP:PORT:USER:PASS</code>\n"
+            "• প্রতি লাইনে ১টি করে একাধিক প্রক্সি পাঠাতে পারেন\n"
+            "• অথবা সরাসরি <code>.txt</code> ফাইল আপলোড করুন!\n\n"
+            "👇 প্রক্সি পাঠান:"
+        )
+        return await safe_edit(update, text, reply_markup=user_cancel_kb("xcancel:proxy"), parse_mode=HTML)
+
+    if data == "country:change":
+        await safe_answer(update)
+        return await show(update, context, "country:change")
+
+    if data.startswith("country:set:"):
+        await safe_answer(update)
+        target_code = data.split(":", 2)[2].upper()
+        return await process_country_change(update, context, target_code)
 
     # Referral callback removed
 

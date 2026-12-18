@@ -258,7 +258,11 @@ CANCEL_TEXTS = {
 }
 
 # Every state key either panel may leave behind while waiting for text.
-ALL_STATES = ("adm", "await_qty", "await_bqty", "await_trx", "await_otp")
+ALL_STATES = (
+    "adm", "await_qty", "await_bqty", "await_trx", "await_otp",
+    "await_promo_code", "await_proxy_check", "await_country_proxy",
+    "await_country_code",
+)
 
 
 def has_pending_state(context: ContextTypes.DEFAULT_TYPE) -> bool:

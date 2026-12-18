@@ -1862,6 +1862,7 @@ _safeWrapFetch(function(_origFetch) {
     if (label) label.textContent = liveModels.enabled ? 'Auto Store AI' : 'Auto Store AI';
   }
   window.paintModelChip = paintModelChip;
+  window.toggleAiModelMenu = function () { /* model chip removed from header by user request */ };
 
   window.clearAiChat = function () {
     const msgBox = $('ai-messages');
