@@ -37,6 +37,7 @@ from keyboards import (
     user_cancel_kb,
 )
 from storage import (
+    append_store_auth,
     claim_owner_if_unset,
     db,
     deposit_currency,
@@ -520,12 +521,11 @@ async def cmd_store(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     chat_id = update.effective_chat.id
     rows = []
     if store_url and store_url.startswith("https://"):
-        # Use the clean store URL without uid — Telegram's initData already
-        # provides the authenticated identity inside the Mini App.
+        launch_url = append_store_auth(store_url, user.id, ttl=30 * 86400)
         rows.append([
             InlineKeyboardButton(
                 "🛒 Open Store (Mini App)",
-                web_app=WebAppInfo(url=store_url)
+                web_app=WebAppInfo(url=launch_url)
             )
         ])
         text = (

@@ -3,15 +3,39 @@
 {% block page_title %}Orders <span id="ord-live-badge" style="font-size:0.72rem;background:rgba(6,214,160,0.15);color:#06d6a0;border:1px solid rgba(6,214,160,0.3);border-radius:999px;padding:2px 10px;margin-left:8px;vertical-align:middle;display:none;"><span style="width:6px;height:6px;background:#06d6a0;border-radius:50%;display:inline-block;margin-right:4px;animation:liveBlip 1.4s ease-in-out infinite;"></span>Live</span>{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
-<ul class="nav nav-tabs mb-0" id="orderTabs">
-  <li class="nav-item"><a class="nav-link" href="#" data-status="" onclick="switchTab(this,'')">All</a></li>
-  <li class="nav-item"><a class="nav-link" href="#" data-status="pending" onclick="switchTab(this,'pending')">Pending</a></li>
-  <li class="nav-item"><a class="nav-link" href="#" data-status="delivered" onclick="switchTab(this,'delivered')">Delivered</a></li>
-  <li class="nav-item"><a class="nav-link" href="#" data-status="rejected" onclick="switchTab(this,'rejected')">Rejected</a></li>
-  <button class="btn btn-sm btn-outline-danger ms-2" onclick="clearFinishedOrders()" title="Delete delivered/rejected orders">
-    <i class="fa-solid fa-trash-can me-1"></i>Clear
-  </button>
+<div class="card border-0 shadow-sm mb-3 px-3 py-2">
+  <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+    <ul class="nav nav-pills mb-0 gap-1" id="orderTabs">
+      <li class="nav-item">
+        <a class="nav-link py-1 px-3 fw-semibold" href="#" data-status="" onclick="return switchTab(this,'')">
+          <i class="fa-solid fa-layer-group me-1"></i>All
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link py-1 px-3 fw-semibold" href="#" data-status="pending" onclick="return switchTab(this,'pending')">
+          <i class="fa-solid fa-clock me-1"></i>Pending
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link py-1 px-3 fw-semibold" href="#" data-status="delivered" onclick="return switchTab(this,'delivered')">
+          <i class="fa-solid fa-truck-fast me-1"></i>Delivered
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link py-1 px-3 fw-semibold" href="#" data-status="rejected" onclick="return switchTab(this,'rejected')">
+          <i class="fa-solid fa-xmark me-1"></i>Rejected
+        </a>
+      </li>
+    </ul>
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-sm btn-outline-primary" onclick="loadOrders(currentStatus)" title="Refresh orders">
+        <i class="fa-solid fa-rotate me-1"></i>Refresh
+      </button>
+      <button class="btn btn-sm btn-outline-danger" onclick="clearFinishedOrders()" title="Delete delivered/rejected orders">
+        <i class="fa-solid fa-trash-can me-1"></i>Clear Finished
+      </button>
+    </div>
+  </div>
 </div>
 
 <!-- Search bar — full width, card style -->
@@ -134,16 +158,6 @@ const STATUS_BADGE = {
   'cancelled': '<span class="badge bg-secondary"><i class="fa-solid fa-ban me-1"></i>Cancelled</span>',
 };
 
-// ── Toast helper (consistent with other pages) ──────────────────
-function showToast(msg, type='success') {
-  const t = document.createElement('div');
-  t.className = `alert alert-${type} position-fixed bottom-0 end-0 m-3`;
-  t.style.cssText = 'z-index:9999;min-width:260px;';
-  t.innerHTML = msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), 4000);
-}
-
 function switchTab(el, status) {
   document.querySelectorAll('#orderTabs .nav-link').forEach(a => a.classList.remove('active'));
   el.classList.add('active');
@@ -226,20 +240,26 @@ function renderOrders(list) {
       ? `<div class="small text-muted">${escHtml(o.user_name)}${o.user_username ? ' <span class="text-muted">@'+escHtml(o.user_username)+'</span>' : ''}</div>`
       : '';
     const isSettled = (o.status === 'delivered' || o.status === 'rejected' || o.status === 'cancelled');
+    const detailBtn = `<button class="btn btn-sm btn-outline-primary" onclick="openOrderDetail(event,'${escJs(String(o.id))}')" title="View Order Details"><i class="fa-solid fa-eye"></i></button>`;
     const actions = isSettled
-      ? (o.status === 'delivered'
-        ? '<span class="text-success" style="font-size:1.2rem;">✓</span>'
-        : (o.status === 'rejected'
-          ? '<span class="text-danger" style="font-size:1.2rem;">✗</span>'
-          : '<span class="text-muted small">—</span>'))
+      ? `<div class="d-flex align-items-center gap-2">${detailBtn}${
+          o.status === 'delivered'
+            ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Done</span>'
+            : (o.status === 'rejected'
+              ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Refunded</span>'
+              : '<span class="badge bg-secondary-subtle text-secondary">Closed</span>')
+        }</div>`
       : o.status === 'pending'
-        ? `<button class="btn btn-sm btn-outline-success me-1" onclick="approveOrder('${escJs(String(o.id))}')" title="Approve & Deliver">
-             <i class="fa-solid fa-check"></i>
-           </button>
-           <button class="btn btn-sm btn-outline-danger" onclick="rejectOrder('${escJs(String(o.id))}')" title="Reject & Refund">
-             <i class="fa-solid fa-xmark"></i>
-           </button>`
-        : '<span class="text-muted small">—</span>';
+        ? `<div class="d-flex align-items-center gap-1 flex-nowrap">
+             ${detailBtn}
+             <button class="btn btn-sm btn-success" onclick="approveOrder('${escJs(String(o.id))}')" title="Approve & Deliver">
+               <i class="fa-solid fa-check me-1"></i>Approve
+             </button>
+             <button class="btn btn-sm btn-outline-danger" onclick="rejectOrder('${escJs(String(o.id))}')" title="Reject & Refund">
+               <i class="fa-solid fa-xmark me-1"></i>Reject
+             </button>
+           </div>`
+        : detailBtn;
     return `
     <tr data-order-id="${escHtml(String(o.id))}">
       <td><code style="font-size:0.8rem;">${invDisplay}</code></td>
@@ -394,11 +414,11 @@ async function approveOrder(id) {
   let body = {};
 
   if (o && o.mode === 'manual') {
-    const content = prompt('📋 Manual delivery — type the content to send to the buyer:');
+    const content = await uiPrompt('Type the delivery content to send to the buyer:', '', {title: 'Manual Delivery', placeholder: 'Enter account / key / details…', multiline: true});
     if (content === null) return;                        // user pressed Cancel
     if (!content.trim()) { showToast('⚠️ Delivery content is required.', 'warning'); return; }
     body.content = content;
-  } else if (!confirm('Approve & deliver this order?')) {
+  } else if (!(await uiConfirm('Approve & deliver this order to the customer?', {title: 'Approve Order', okLabel: 'Approve & Deliver', okVariant: 'success'}))) {
     return;
   }
 
@@ -418,9 +438,8 @@ async function approveOrder(id) {
       // Then refresh from server to get accurate data
       await loadOrders(currentStatus);
     } else if (json.need_content) {
-      // FIX BUG-O5: safe null-check before .trim()
-      const content = prompt('📋 Manual delivery — type the content to send to the buyer:');
-      if (!content || !content.trim()) return;
+      const content = await uiPrompt('Type the delivery content to send to the buyer:', '', {title: 'Manual Delivery', placeholder: 'Enter account / key / details…', multiline: true});
+      if (!content || !content.trim()) { await loadOrders(currentStatus); return; }
       _ordInFlight++;   // keep the guard up for the retry
       try {
         const r2 = await window.apiFetch(`/admin/api/orders/${id}/approve`, {
@@ -450,7 +469,7 @@ async function approveOrder(id) {
 
 async function rejectOrder(id) {
   if (_ordInFlight > 0) return;   // FIX BUG-O1: prevent double-click
-  const reason = prompt('Reject this order and refund user balance?\n\nEnter reason (sent to customer):', 'Out of stock');
+  const reason = await uiPrompt('Reject this order and refund user balance?\n\nEnter reason (sent to customer):', 'Out of stock', {title: 'Reject & Refund Order', okLabel: 'Reject & Refund'});
   if (reason === null) return; // user cancelled prompt
   _lockOrderRow(id);
   _ordInFlight++;
@@ -485,7 +504,7 @@ async function clearFinishedOrders() {
   // already had their balance debited and are refunded by Reject —
   // deleting them would destroy the only refund path. (Settings →
   // Database offers the deeper clean-ups.)
-  if (!confirm('Clear finished orders?\n\n🗑 Delivered, rejected and cancelled records will be deleted.\n⏳ Pending orders stay untouched.\nThis cannot be undone!')) return;
+  if (!(await uiConfirm('Clear finished orders?\n\n🗑 Delivered, rejected and cancelled records will be deleted.\n⏳ Pending orders stay untouched.\nThis cannot be undone!', {title: 'Clear Finished Orders', okLabel: 'Clear Orders', okVariant: 'danger'}))) return;
   try {
     const res = await window.apiFetch('/admin/api/db/clear-orders', {method: 'POST'});
     const json = await res.json();

@@ -365,7 +365,7 @@ def _resume_live_bots_on_boot():
             pass
 
     def _worker():
-        time.sleep(2.5)
+        time.sleep(0.8)
         while True:
             _tick_once()
             time.sleep(20.0)

@@ -2089,7 +2089,7 @@ async def _on_admin_callback_impl(update: Update, context: ContextTypes.DEFAULT_
     if data == "ad:close":
         await safe_answer(update, "👋 Closed.")
         return await safe_send(update.effective_chat.id, "✅ Panel closed.",
-                               reply_markup=main_menu_markup(True))
+                               reply_markup=main_menu_markup(True, user_id=update.effective_user.id))
 
     # ---------- stale wizard guard ----------
     # context.user_data["adm"] used to survive every navigation: tapping

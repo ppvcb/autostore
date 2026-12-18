@@ -99,6 +99,91 @@
     background: #fff; border: 1px solid rgba(0,0,0,.15); border-radius: 10px;
     box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 12px; max-width: 330px;
   }
+  /* ---- Visual Drag-and-Drop Telegram Keyboard Layout Builder ---- */
+  .kb-tg-frame {
+    background: radial-gradient(circle at top right, #182538 0%, #0e1621 75%);
+    border-radius: 14px;
+    padding: 14px;
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+  .kb-tg-msg {
+    background: #182533;
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px 12px 12px 4px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    font-size: 0.82rem;
+    color: #dbeafe;
+  }
+  .kb-row-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+    margin-bottom: 6px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1px dashed rgba(255,255,255,0.12);
+    transition: background .15s ease, border-color .15s ease;
+  }
+  .kb-row-wrap.kb-drop-hover {
+    background: rgba(99,102,241,0.22);
+    border-color: #818cf8;
+  }
+  .kb-row-btns {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 6px;
+    min-height: 38px;
+    flex-wrap: nowrap;
+  }
+  .kb-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: grab;
+    user-select: none;
+    transition: transform .12s ease, opacity .12s ease, box-shadow .12s ease;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kb-btn:active { cursor: grabbing; }
+  .kb-btn.kb-dragging { opacity: 0.45; transform: scale(0.97); }
+  .kb-btn.kb-drop-hover { outline: 2px solid #fbbf24; outline-offset: 1px; }
+  .kb-btn-primary { background: linear-gradient(135deg, #2b7cd3 0%, #1d64b8 100%); }
+  .kb-btn-success { background: linear-gradient(135deg, #229e53 0%, #187a3e 100%); }
+  .kb-btn-danger  { background: linear-gradient(135deg, #d94444 0%, #b32d2d 100%); }
+  .kb-row-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .kb-row-tools button {
+    padding: 1px 5px;
+    font-size: 0.66rem;
+    line-height: 1.15;
+    border-radius: 4px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.08);
+    color: #cbd5e1;
+  }
+  .kb-row-tools button:hover {
+    background: rgba(255,255,255,0.2);
+    color: #fff;
+  }
   .code-box .cb-title { font-size: .85rem; font-weight: 700; }
   .code-box .cb-hint { font-size: .74rem; }
 </style>
@@ -177,12 +262,6 @@
               <div class="form-check form-switch">
                 <input class="form-check-input" type="checkbox" id="tool-proxy-enabled">
                 <label class="form-check-label" for="tool-proxy-enabled">Proxy Live Check ON</label>
-              </div>
-            </div>
-            <div class="col-md-4 col-sm-6">
-              <div class="form-check form-switch">
-                <input class="form-check-input" type="checkbox" id="tool-number-enabled">
-                <label class="form-check-label" for="tool-number-enabled">Number / SIM Live ON</label>
               </div>
             </div>
             <div class="col-md-4 col-sm-6">
@@ -275,15 +354,11 @@
               <a href="{{ panel_prefix() }}/store/" target="_blank" rel="noopener" class="btn btn-success px-3 py-2 fw-semibold" style="border-radius:10px;">
                 <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Visit Website (New Tab)
               </a>
-              <a href="/preview" target="_blank" rel="noopener" class="btn btn-outline-dark px-3 py-2 fw-semibold" style="border-radius:10px;">
-                <i class="fa-solid fa-sliders me-1"></i> Preview Hub
-              </a>
             </div>
           </div>
           <div class="d-flex align-items-center gap-2 flex-wrap mt-3 pt-3 border-top" style="border-color:rgba(196,181,253,.5) !important;">
-            <span class="small text-muted fw-semibold">Live URLs:</span>
+            <span class="small text-muted fw-semibold">Live URL:</span>
             <span class="badge bg-white text-dark border px-2 py-1"><i class="fa-solid fa-store me-1 text-primary"></i>Storefront: <code class="text-primary">{{ panel_prefix() }}/store/</code></span>
-            <span class="badge bg-white text-dark border px-2 py-1"><i class="fa-solid fa-cloud me-1 text-primary"></i>Hosting: <code class="text-primary">/hosting</code></span>
             <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 ms-auto" onclick="copyStoreUrl(this, '{{ panel_prefix() }}/store/')">
               <i class="fa-regular fa-copy me-1"></i>Copy Storefront URL
             </button>
@@ -730,6 +805,85 @@
     </div>
   </div>
 </div>
+
+      <!-- Visual Drag-and-Drop Keyboard Layout Builder -->
+      <div class="card mb-4 border-0 shadow-sm" id="kb-layout-builder" style="border:1.5px solid #e0e7ff !important;">
+        <div class="card-body p-3">
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+            <div>
+              <h6 class="mb-0 fw-bold" style="color:#3a0ca3;">
+                <i class="fa-solid fa-table-cells-large me-2"></i>Visual Bot Keyboard Layout Builder
+              </h6>
+              <div class="text-muted small">Drag buttons between rows to rearrange User &amp; Admin screens live.</div>
+            </div>
+            <div class="btn-group btn-group-sm" role="group">
+              <button type="button" class="btn btn-primary" id="kb-side-user" onclick="kbSwitchSide('user')">
+                <i class="fa-solid fa-user me-1"></i>User Side
+              </button>
+              <button type="button" class="btn btn-outline-primary" id="kb-side-admin" onclick="kbSwitchSide('admin')">
+                <i class="fa-solid fa-shield-halved me-1"></i>Admin Side
+              </button>
+            </div>
+          </div>
+
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 px-2 py-2 rounded" style="background:#f5f7ff;">
+            <div class="d-flex align-items-center gap-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="kb-prev-btn" onclick="kbStepScreen(-1)">
+                <i class="fa-solid fa-arrow-left me-1"></i>Back
+              </button>
+              <div>
+                <div class="fw-semibold small" id="kb-screen-title">Loading…</div>
+                <div class="text-muted" style="font-size:0.72rem;" id="kb-screen-meta"></div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="kb-next-btn" onclick="kbStepScreen(1)">
+                Next<i class="fa-solid fa-arrow-right ms-1"></i>
+              </button>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="kbAddRow()" title="Add empty row">
+                <i class="fa-solid fa-plus me-1"></i>Add Row
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="kbReflow(2)" title="Arrange 2 buttons per row">
+                2-Per-Row
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="kbReflow(1)" title="Arrange 1 button per row">
+                1-Per-Row
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-danger" onclick="kbResetScreenLayout()">
+                <i class="fa-solid fa-rotate-left me-1"></i>Reset Layout
+              </button>
+              <button type="button" class="btn btn-sm btn-primary" id="kb-save-btn" onclick="kbSaveLayout()">
+                <i class="fa-solid fa-floppy-disk me-1"></i>Save Layout
+              </button>
+            </div>
+          </div>
+
+          <div class="row g-3 align-items-start">
+            <div class="col-lg-8">
+              <div class="kb-tg-frame">
+                <div class="kb-tg-msg">
+                  <div class="fw-semibold mb-1" id="kb-preview-header">🤖 Telegram Bot Screen Preview</div>
+                  <div class="opacity-75" id="kb-screen-hint" style="font-size:0.76rem;">Drag any button to another row or slot to reorder.</div>
+                </div>
+                <div id="kb-rows-canvas"></div>
+              </div>
+            </div>
+            <div class="col-lg-4">
+              <div class="border rounded-3 p-3 bg-light h-100">
+                <div class="fw-semibold small mb-2"><i class="fa-solid fa-wand-magic-sparkles me-1 text-primary"></i>How to customize</div>
+                <ul class="small text-muted ps-3 mb-2" style="line-height:1.55;">
+                  <li>Switch between <strong>User Side</strong> &amp; <strong>Admin Side</strong> above, and page with <strong>Back / Next</strong>.</li>
+                  <li><strong>Drag &amp; drop</strong> any button onto another button or row to move it.</li>
+                  <li>Use <strong>+ Add Row</strong>, <strong>2-Per-Row</strong>, or row <strong>▲ / ▼</strong> buttons for fast grid tuning.</li>
+                  <li>Click <strong>Save Layout</strong> to apply immediately in the live Telegram bot.</li>
+                </ul>
+                <div class="small text-muted border-top pt-2 mt-2" id="kb-dirty-status">Synced with bot</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div id="buttons-list"><p class="text-muted mb-0">Loading...</p></div>
     </div>
   </div>
@@ -1102,31 +1256,6 @@
   </div>
 </div>
 {% endif %}
-
-<!-- Sticky Bottom Storefront Link Bar -->
-<div class="card border-0 shadow-sm mt-4 mb-3" style="border-radius:16px;background:#ffffff;border:1.5px solid #e2e8f0 !important;">
-  <div class="card-body py-3 px-4">
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-      <div class="d-flex align-items-center gap-3">
-        <div style="width:44px;height:44px;border-radius:12px;background:#059669;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;">
-          <i class="fa-solid fa-store"></i>
-        </div>
-        <div>
-          <h6 class="fw-bold mb-0">Customer Storefront &amp; Website Experience</h6>
-          <p class="text-muted small mb-0">Test your website layout, categories, checkout flow, and deposit gateway from a user's perspective.</p>
-        </div>
-      </div>
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <button type="button" class="btn btn-sm btn-outline-primary px-3 py-2 fw-semibold" onclick="openUserStorePreview('{{ panel_prefix() }}/store/', 'Storefront — User View')">
-          <i class="fa-solid fa-desktop me-1"></i> Preview as User
-        </button>
-        <a href="{{ panel_prefix() }}/store/" target="_blank" rel="noopener" class="btn btn-sm btn-primary px-3 py-2 fw-semibold" style="background:#673de6;border:none;">
-          <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Open Website
-        </a>
-      </div>
-    </div>
-  </div>
-</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -1394,8 +1523,6 @@ async function loadSettings() {
   if (t2fa) t2fa.checked = settingsData.tools_2fa_enabled !== false;
   const tProxy = document.getElementById('tool-proxy-enabled');
   if (tProxy) tProxy.checked = settingsData.tools_proxy_enabled !== false;
-  const tNum = document.getElementById('tool-number-enabled');
-  if (tNum) tNum.checked = settingsData.tools_number_enabled !== false;
   const tRedeem = document.getElementById('tool-redeem-enabled');
   if (tRedeem) tRedeem.checked = settingsData.redeem_enabled !== false;
   const tRef = document.getElementById('tool-referral-enabled');
@@ -1875,7 +2002,6 @@ async function saveGeneral() {
     business_packs: packs.length ? packs : [1000, 2000, 3000, 10000],
     tools_2fa_enabled: !!document.getElementById('tool-2fa-enabled')?.checked,
     tools_proxy_enabled: !!document.getElementById('tool-proxy-enabled')?.checked,
-    tools_number_enabled: !!document.getElementById('tool-number-enabled')?.checked,
     redeem_enabled: !!document.getElementById('tool-redeem-enabled')?.checked,
     referral_enabled: !!document.getElementById('tool-referral-enabled')?.checked,
     auto_premium_on_deposit: !!document.getElementById('g-auto-premium-deposit')?.checked,
@@ -2333,7 +2459,7 @@ async function addForceJoin() {
 async function deleteForceJoin(i) {
   const c = fjData[i];
   if (!c) return;
-  if (!confirm(`Delete @${c.username}?`)) return;
+  if (!(await uiConfirm(`Delete @${c.username}?`, {title: 'Remove Force Join Channel', okLabel: 'Delete', okVariant: 'danger'}))) return;
   const res = await window.apiFetch('/admin/api/force-join/' + i, {method: 'DELETE'});
   const json = await res.json();
   if (json.ok) { showToast('Deleted', 'success'); loadForceJoin(); }
@@ -2342,7 +2468,7 @@ async function deleteForceJoin(i) {
 
 async function clearForceJoin() {
   if (!fjData.length) { showToast('Nothing to clear', 'danger'); return; }
-  if (!confirm(`⚠️ Delete all ${fjData.length} channels?\n\nThis cannot be undone.`)) return;
+  if (!(await uiConfirm(`Delete all ${fjData.length} channels?\n\nThis cannot be undone.`, {title: 'Clear Force Join Channels', okLabel: 'Delete All', okVariant: 'danger'}))) return;
   const res = await window.apiFetch('/admin/api/force-join/clear', {method: 'POST'});
   const json = await res.json();
   if (json.ok) { showToast(`${json.cleared} channels deleted`, 'success'); loadForceJoin(); }
@@ -2408,7 +2534,7 @@ function renderAdmins() {
 async function addAdmin() {
   const id = document.getElementById('ad-id').value.trim();
   const role = document.getElementById('ad-role').value;
-  if (!id) { alert('Telegram ID required'); return; }
+  if (!id) { await uiAlert('Telegram ID is required.', {title: 'Validation'}); return; }
   const res = await window.apiFetch('/admin/api/admins', {
     method: 'POST',
     headers: {'Content-Type':'application/json'},
@@ -2417,17 +2543,17 @@ async function addAdmin() {
   const json = await res.json();
   if (json.ok) {
     document.getElementById('ad-id').value = '';
-    alert('✅ Added!');
+    showToast('✅ Admin/Helper added!', 'success');
     loadAdmins();
-  } else alert('Error: ' + (json.error || 'Unknown'));
+  } else await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Error', variant: 'danger'});
 }
 
 async function removeAdmin(uid) {
-  if (!confirm('Remove ID ' + uid + '?')) return;
+  if (!(await uiConfirm('Remove ID ' + uid + ' from staff list?', {title: 'Remove Staff', okLabel: 'Remove', okVariant: 'danger'}))) return;
   const res = await window.apiFetch('/admin/api/admins/' + uid, {method: 'DELETE'});
   const json = await res.json();
-  if (json.ok) { alert('✅ Removed'); loadAdmins(); }
-  else alert('Error: ' + (json.error || 'Unknown'));
+  if (json.ok) { showToast('✅ Removed', 'success'); loadAdmins(); }
+  else await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Error', variant: 'danger'});
 }
 
 async function saveHelperPerms(uid) {
@@ -2442,8 +2568,8 @@ async function saveHelperPerms(uid) {
     body: JSON.stringify({perms: wanted})
   });
   const json = await res.json();
-  if (json.ok) { alert('✅ Permissions saved'); loadAdmins(); }
-  else alert('Error: ' + (json.error || 'Unknown'));
+  if (json.ok) { showToast('✅ Permissions saved', 'success'); loadAdmins(); }
+  else await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Error', variant: 'danger'});
 }
 
 async function loadDbInfo() {
@@ -2583,7 +2709,8 @@ async function saveBackup() {
     body: JSON.stringify(body)
   });
   const json = await res.json();
-  alert(json.ok ? '✅ Backup settings saved!' : 'Error: ' + (json.error || 'Unknown'));
+  if (json.ok) showToast('✅ Backup settings saved!', 'success');
+  else await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Backup Error', variant: 'danger'});
 }
 
 async function runBackupNow() {
@@ -2591,9 +2718,9 @@ async function runBackupNow() {
   const json = await res.json();
   if (json.ok) {
     const kb = json.size ? Math.round(json.size / 1024) : '?';
-    alert(`✅ Full backup done!\n📦 Size: ${kb} KB\n🗑 Removed: ${json.pruned || 0} old copies\n\n✅ database + secrets + config are all in the backup`);
+    await uiAlert(`Full backup completed!\n\n📦 Size: ${kb} KB\n🗑 Removed: ${json.pruned || 0} old copies\n\nDatabase, secrets & config are backed up.`, {title: 'Backup Complete', variant: 'success'});
   } else {
-    alert('Error: ' + (json.error || 'Unknown'));
+    await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Backup Error', variant: 'danger'});
   }
 }
 
@@ -2603,8 +2730,8 @@ function dbExport() {
 
 async function dbImport() {
   const input = document.getElementById('db-file');
-  if (!input.files || !input.files[0]) { alert('Choose a .json backup file first'); return; }
-  if (!confirm('This .json backup will REPLACE the whole database!\n\n✅ Users, Orders, Products, Categories, Deposits, Settings — everything is replaced\n✅ The uploaded file is deleted automatically\n\nContinue?')) return;
+  if (!input.files || !input.files[0]) { await uiAlert('Choose a .json backup file first.', {title: 'No File Selected'}); return; }
+  if (!(await uiConfirm('This .json backup will REPLACE the whole database!\n\n✅ Users, Orders, Products, Categories, Deposits, Settings — everything is replaced\n✅ The uploaded file is deleted automatically\n\nContinue?', {title: 'Restore Database Backup', okLabel: 'Restore Now', okVariant: 'danger'}))) return;
   const fd = new FormData();
   fd.append('file', input.files[0]);
   const btn = document.querySelector('[onclick="dbImport()"]');
@@ -2614,15 +2741,15 @@ async function dbImport() {
     const json = await res.json();
     if (json.ok) {
       const d = json.data || {};
-      alert('✅ ' + (json.message || 'Restore done!') + '\n\n' +
+      await uiAlert((json.message || 'Restore done!') + '\n\n' +
             '👥 Users: ' + (d.users || 0) + '\n' +
             '📦 Products: ' + (d.products || 0) + '\n' +
             '📂 Categories: ' + (d.categories || 0) + '\n' +
-            '🧾 Orders: ' + (d.orders || 0));
+            '🧾 Orders: ' + (d.orders || 0), {title: 'Database Restored', variant: 'success'});
       input.value = '';
       loadDbInfo();
     } else {
-      alert('❌ Error: ' + (json.error || 'Unknown error'));
+      await uiAlert('Error: ' + (json.error || 'Unknown error'), {title: 'Restore Failed', variant: 'danger'});
     }
   } finally {
     if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-file-import me-1"></i>Import (.json)'; }
@@ -2630,18 +2757,20 @@ async function dbImport() {
 }
 
 async function dbClearOrders() {
-  if (!confirm('Delete all Delivered/Rejected orders?\n\nThis cannot be undone!')) return;
+  if (!(await uiConfirm('Delete all Delivered/Rejected orders?\n\nThis cannot be undone!', {title: 'Clear Old Orders', okLabel: 'Clear Orders', okVariant: 'danger'}))) return;
   const res = await window.apiFetch('/admin/api/db/clear-orders', {method: 'POST'});
   const json = await res.json();
-  alert(json.ok ? '✅ ' + json.cleared + ' orders deleted!' : 'Error');
+  if (json.ok) showToast('✅ ' + json.cleared + ' orders deleted!', 'success');
+  else await uiAlert(json.error || 'Failed to clear orders', {title: 'Error', variant: 'danger'});
   loadDbInfo();
 }
 
 async function dbClearUsers() {
-  if (!confirm('Delete every user account?\n\nBackups, referral data and orders are all lost!')) return;
+  if (!(await uiConfirm('Delete every user account?\n\nBackups, referral data and orders are all lost!', {title: 'Clear All Users', okLabel: 'Delete All Users', okVariant: 'danger'}))) return;
   const res = await window.apiFetch('/admin/api/db/clear-users', {method: 'POST'});
   const json = await res.json();
-  alert(json.ok ? '✅ ' + json.cleared + ' users deleted!' : 'Error');
+  if (json.ok) showToast('✅ ' + json.cleared + ' users deleted!', 'success');
+  else await uiAlert(json.error || 'Failed to clear users', {title: 'Error', variant: 'danger'});
   loadDbInfo();
 }
 
@@ -2666,9 +2795,9 @@ async function dbFactoryReset() {
     'To confirm, type RESET below:'
   ].join('\n');
 
-  const t = prompt(msg);
+  const t = await uiPrompt(msg, '', {title: 'Factory Reset Confirmation', placeholder: 'Type RESET', okLabel: 'Confirm Reset'});
   if (t !== 'RESET') {
-    if (t !== null) alert('❌ Cancelled — that was not the right confirmation.');
+    if (t !== null) showToast('Cancelled — exact RESET text did not match.', 'warning');
     return;
   }
 
@@ -2683,7 +2812,7 @@ async function dbFactoryReset() {
     if (json.ok) {
       const d = json.data || {};
       const details = [
-        '✅ Factory Reset is done!',
+        'Factory Reset completed!',
         '',
         '🗑️ Deleted:',
         '  👥 Users: ' + (d.users || 0),
@@ -2692,31 +2821,266 @@ async function dbFactoryReset() {
         '  💳 Deposits: ' + (d.deposits || 0),
         '  📢 Broadcasts: ' + (d.broadcasts || 0),
         '',
-        '✅ Permanent categories (VPN/Mail/Proxy) are intact.',
-        '✅ Settings and admins are safe.',
-        '',
-        'The page will reload.'
+        '✅ Permanent categories (VPN/Mail/Proxy) and settings are intact.',
       ].join('\n');
-      alert(details);
+      await uiAlert(details, {title: 'Factory Reset Complete', variant: 'success'});
       loadDbInfo();
-      // Reload to refresh all counters on the page
-      setTimeout(() => { window.location.reload(); }, 1200);
+      setTimeout(() => { window.location.reload(); }, 800);
     } else {
-      alert('❌ Error: ' + (json.error || 'Factory Reset failed.'));
+      await uiAlert('Error: ' + (json.error || 'Factory Reset failed.'), {title: 'Error', variant: 'danger'});
     }
   } catch(e) {
-    alert('❌ Network error: ' + e);
+    await uiAlert('Network error: ' + e, {title: 'Network Error', variant: 'danger'});
   } finally {
     if (btn) { btn.disabled = false; btn.innerHTML = origText; }
   }
 }
 
-// ---- 🔗 Button Editor (every face + name) ----
+// ---- 🔗 Button Editor + Visual Drag-and-Drop Keyboard Layout Builder ----
 let btnData = [];
 let faceMode = 'premium';   // the bot is Premium-only now (Simple is gone)
 // every face Telegram can draw as a Premium icon (normalised) — comes
 // from /admin/api/buttons, so the preview can mirror the bot exactly
 let btnFaces = [];
+let kbScreens = [];
+let kbSide = 'user';
+let kbIndex = 0;
+let kbDirty = false;
+let _kbDragState = null;
+
+function _kbFilteredScreens() {
+  return (kbScreens || []).filter(s => s.side === kbSide);
+}
+function _kbActiveScreen() {
+  const list = _kbFilteredScreens();
+  if (!list.length) return null;
+  if (kbIndex >= list.length) kbIndex = 0;
+  if (kbIndex < 0) kbIndex = list.length - 1;
+  return list[kbIndex];
+}
+function kbSwitchSide(side) {
+  kbSide = side === 'admin' ? 'admin' : 'user';
+  kbIndex = 0;
+  kbDirty = false;
+  const uBtn = document.getElementById('kb-side-user');
+  const aBtn = document.getElementById('kb-side-admin');
+  if (uBtn) uBtn.className = 'btn ' + (kbSide === 'user' ? 'btn-primary' : 'btn-outline-primary');
+  if (aBtn) aBtn.className = 'btn ' + (kbSide === 'admin' ? 'btn-primary' : 'btn-outline-primary');
+  renderKbBuilder();
+}
+function kbStepScreen(delta) {
+  const list = _kbFilteredScreens();
+  if (!list.length) return;
+  kbIndex = (kbIndex + delta + list.length) % list.length;
+  kbDirty = false;
+  renderKbBuilder();
+}
+function _kbSetDirty(flag) {
+  kbDirty = !!flag;
+  const st = document.getElementById('kb-dirty-status');
+  if (st) {
+    st.innerHTML = kbDirty
+      ? '<span class="text-warning fw-semibold"><i class="fa-solid fa-circle-dot me-1"></i>Unsaved layout changes — click Save Layout</span>'
+      : '<span class="text-success"><i class="fa-solid fa-check-circle me-1"></i>Synced with bot</span>';
+  }
+}
+function renderKbBuilder() {
+  const canvas = document.getElementById('kb-rows-canvas');
+  const titleEl = document.getElementById('kb-screen-title');
+  const metaEl = document.getElementById('kb-screen-meta');
+  const hintEl = document.getElementById('kb-screen-hint');
+  const prevBtn = document.getElementById('kb-prev-btn');
+  const nextBtn = document.getElementById('kb-next-btn');
+  if (!canvas) return;
+  const list = _kbFilteredScreens();
+  const scr = _kbActiveScreen();
+  if (!scr) {
+    canvas.innerHTML = '<div class="text-center text-white-50 py-3 small">No keyboard layout data loaded yet.</div>';
+    if (titleEl) titleEl.textContent = 'No screens';
+    return;
+  }
+  if (titleEl) titleEl.textContent = scr.title || scr.id;
+  if (metaEl) metaEl.textContent = `Screen ${kbIndex + 1} of ${list.length} • ${(scr.rows || []).length} rows`;
+  if (hintEl) hintEl.textContent = scr.hint || 'Drag buttons across rows to rearrange.';
+  if (prevBtn) prevBtn.disabled = list.length <= 1;
+  if (nextBtn) nextBtn.disabled = list.length <= 1;
+  _kbSetDirty(kbDirty);
+
+  const rows = Array.isArray(scr.rows) ? scr.rows : [];
+  canvas.innerHTML = rows.map((row, rIdx) => {
+    const btnsHtml = (row || []).map((key, cIdx) => {
+      const item = (scr.items && scr.items[key]) || {};
+      const pv = item.preview || {};
+      const styleCls = item.style === 'success' ? 'kb-btn-success'
+        : item.style === 'danger' ? 'kb-btn-danger' : 'kb-btn-primary';
+      const face = pv.icon_face || (pv.mode === 'premium' && pv.icon ? pv.icon : '') || safeEmoji(item.emoji, '');
+      const label = pv.text || item.label || key;
+      const display = face && !String(label).includes(face) ? `${face} ${label}` : label;
+      return `<div class="kb-btn ${styleCls}" draggable="true"
+                   data-row="${rIdx}" data-col="${cIdx}" data-key="${escHtml(key)}"
+                   title="${escHtml(key)} — drag to move"
+                   ondragstart="kbDragStart(event, ${rIdx}, ${cIdx})"
+                   ondragover="kbDragOverBtn(event)"
+                   ondragleave="kbDragLeave(event)"
+                   ondrop="kbDropOnBtn(event, ${rIdx}, ${cIdx})"
+                   ondragend="kbDragEnd(event)">
+                <span class="text-truncate">${escHtml(display)}</span>
+              </div>`;
+    }).join('');
+    return `<div class="kb-row-wrap" data-row="${rIdx}"
+                 ondragover="kbDragOverRow(event)"
+                 ondragleave="kbDragLeave(event)"
+                 ondrop="kbDropOnRow(event, ${rIdx})">
+              <div class="kb-row-btns">${btnsHtml || '<span class="small text-white-50 align-self-center mx-auto">Empty row — drop a button here</span>'}</div>
+              <div class="kb-row-tools">
+                <button type="button" onclick="kbMoveRow(${rIdx}, -1)" title="Move row up" ${rIdx === 0 ? 'disabled' : ''}>▲</button>
+                <button type="button" onclick="kbMoveRow(${rIdx}, 1)" title="Move row down" ${rIdx === rows.length - 1 ? 'disabled' : ''}>▼</button>
+                ${row.length === 0 && rows.length > 1 ? `<button type="button" onclick="kbDeleteRow(${rIdx})" title="Remove empty row">✕</button>` : ''}
+              </div>
+            </div>`;
+  }).join('');
+}
+function kbDragStart(ev, rIdx, cIdx) {
+  _kbDragState = { r: rIdx, c: cIdx };
+  ev.dataTransfer.effectAllowed = 'move';
+  try { ev.dataTransfer.setData('text/plain', `${rIdx}:${cIdx}`); } catch(_) {}
+  if (ev.currentTarget) ev.currentTarget.classList.add('kb-dragging');
+}
+function kbDragEnd(ev) {
+  if (ev.currentTarget) ev.currentTarget.classList.remove('kb-dragging');
+  document.querySelectorAll('.kb-drop-hover').forEach(el => el.classList.remove('kb-drop-hover'));
+  _kbDragState = null;
+}
+function kbDragOverBtn(ev) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (ev.currentTarget) ev.currentTarget.classList.add('kb-drop-hover');
+}
+function kbDragOverRow(ev) {
+  ev.preventDefault();
+  if (ev.currentTarget) ev.currentTarget.classList.add('kb-drop-hover');
+}
+function kbDragLeave(ev) {
+  if (ev.currentTarget) ev.currentTarget.classList.remove('kb-drop-hover');
+}
+function kbDropOnBtn(ev, targetRow, targetCol) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (!_kbDragState) return;
+  const scr = _kbActiveScreen();
+  if (!scr) return;
+  const { r: srcRow, c: srcCol } = _kbDragState;
+  if (srcRow === targetRow && srcCol === targetCol) return;
+  const moved = scr.rows[srcRow].splice(srcCol, 1)[0];
+  if (!moved) return;
+  let insertCol = targetCol;
+  if (srcRow === targetRow && srcCol < targetCol) insertCol = Math.max(0, targetCol);
+  scr.rows[targetRow].splice(insertCol, 0, moved);
+  scr.rows = scr.rows.filter(r => r.length > 0);
+  kbDirty = true;
+  renderKbBuilder();
+}
+function kbDropOnRow(ev, targetRow) {
+  ev.preventDefault();
+  if (!_kbDragState) return;
+  const scr = _kbActiveScreen();
+  if (!scr) return;
+  const { r: srcRow, c: srcCol } = _kbDragState;
+  const moved = scr.rows[srcRow].splice(srcCol, 1)[0];
+  if (!moved) return;
+  scr.rows[targetRow].push(moved);
+  scr.rows = scr.rows.filter(r => r.length > 0);
+  kbDirty = true;
+  renderKbBuilder();
+}
+function kbAddRow() {
+  const scr = _kbActiveScreen();
+  if (!scr) return;
+  scr.rows.push([]);
+  renderKbBuilder();
+}
+function kbDeleteRow(rIdx) {
+  const scr = _kbActiveScreen();
+  if (!scr || scr.rows.length <= 1) return;
+  if ((scr.rows[rIdx] || []).length === 0) {
+    scr.rows.splice(rIdx, 1);
+    renderKbBuilder();
+  }
+}
+function kbMoveRow(rIdx, delta) {
+  const scr = _kbActiveScreen();
+  if (!scr) return;
+  const next = rIdx + delta;
+  if (next < 0 || next >= scr.rows.length) return;
+  const tmp = scr.rows[rIdx];
+  scr.rows[rIdx] = scr.rows[next];
+  scr.rows[next] = tmp;
+  kbDirty = true;
+  renderKbBuilder();
+}
+function kbReflow(cols) {
+  const scr = _kbActiveScreen();
+  if (!scr) return;
+  const flat = scr.rows.flat().filter(Boolean);
+  const next = [];
+  for (let i = 0; i < flat.length; i += cols) {
+    next.push(flat.slice(i, i + cols));
+  }
+  scr.rows = next.length ? next : [[]];
+  kbDirty = true;
+  renderKbBuilder();
+}
+async function kbSaveLayout() {
+  const scr = _kbActiveScreen();
+  if (!scr) return;
+  const rows = (scr.rows || []).filter(r => Array.isArray(r) && r.length > 0);
+  if (!rows.length) { showToast('Layout must keep at least one button.', 'warning'); return; }
+  const btn = document.getElementById('kb-save-btn');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Saving…'; }
+  try {
+    const res = await window.apiFetch('/admin/api/buttons/layout', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({screen_id: scr.id, rows})
+    });
+    const json = await res.json();
+    if (json.ok) {
+      if (Array.isArray(json.screens)) kbScreens = json.screens;
+      kbDirty = false;
+      renderKbBuilder();
+      showToast('✅ Keyboard layout saved! Live bot updated.', 'success');
+    } else {
+      await uiAlert('Error: ' + (json.error || 'Could not save layout'), {title: 'Layout Error', variant: 'danger'});
+    }
+  } catch (e) {
+    await uiAlert('Network error: ' + e, {title: 'Network Error', variant: 'danger'});
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i>Save Layout'; }
+  }
+}
+async function kbResetScreenLayout() {
+  const scr = _kbActiveScreen();
+  if (!scr) return;
+  if (!(await uiConfirm(`Reset "${scr.title || scr.id}" rows back to the default layout?`, {title: 'Reset Keyboard Layout', okLabel: 'Reset Layout', okVariant: 'danger'}))) return;
+  try {
+    const res = await window.apiFetch('/admin/api/buttons/layout/reset', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({screen_id: scr.id})
+    });
+    const json = await res.json();
+    if (json.ok) {
+      if (Array.isArray(json.screens)) kbScreens = json.screens;
+      kbDirty = false;
+      renderKbBuilder();
+      showToast('♻️ Layout restored to default.', 'success');
+    } else {
+      await uiAlert('Error: ' + (json.error || 'Could not reset layout'), {title: 'Error', variant: 'danger'});
+    }
+  } catch (e) {
+    await uiAlert('Network error: ' + e, {title: 'Network Error', variant: 'danger'});
+  }
+}
 
 async function loadButtons() {
   try {
@@ -2726,9 +3090,14 @@ async function loadButtons() {
     btnData = json.data || [];
     faceMode = 'premium';   // Simple is gone; Premium-only
     btnFaces = json.faces || [];
+    if (json.layouts && Array.isArray(json.layouts.screens)) {
+      kbScreens = json.layouts.screens;
+      kbDirty = false;
+    }
     paintPremiumAlarm(json.premium_error);
   } catch (e) { return; }
   paintFaceMode();
+  renderKbBuilder();
   renderButtons();
 }
 
@@ -3176,6 +3545,11 @@ async function saveButton(key) {
     const r2 = btnData.find(b => b.key === key);
     if (r2) { r2.emoji = emoji; r2.label = label; r2.icon = icon; r2.logo = logo; }
     paintPreview(key);
+    try {
+      const lres = await window.apiFetch('/admin/api/buttons/layout');
+      const ljson = await lres.json();
+      if (ljson.ok && Array.isArray(ljson.screens)) { kbScreens = ljson.screens; renderKbBuilder(); }
+    } catch (_) {}
     showToast('✅ Saved! The bot reads the panel within a minute '
       + 'and shows it from the next message.', 'success');
   } else {
@@ -3184,13 +3558,14 @@ async function saveButton(key) {
 }
 
 async function nextEmojiAll(btn) {
-  if (!confirm('Give EVERY button a fresh Premium emoji (category-wise)?\n\n'
+  if (!(await uiConfirm('Give EVERY button a fresh Premium emoji (category-wise)?\n\n'
              + '• Every button in the shop gets a new emoji — the menu, '
              + 'the admin panel, the system controls AND the emoji in '
              + 'the bot\'s messages.\n'
              + '• The four brand logos (bKash / Nagad / Rocket / Binance Pay) '
              + 'stay exactly as they are.\n'
-             + '• Press “Reset All” later to go back to the shipped default.')) return;
+             + '• Press “Reset All” later to go back to the shipped default.',
+             {title: 'Randomize Premium Emojis', okLabel: 'Apply Next Emojis', okVariant: 'success'}))) return;
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Applying…'; }
   try {
     const res = await window.apiFetch('/admin/api/buttons/next-emoji', {method: 'POST'});
@@ -3214,11 +3589,11 @@ async function nextEmojiAll(btn) {
 }
 
 async function resetButtons() {
-  if (!confirm('Reset every button face and name to the default?')) return;
+  if (!(await uiConfirm('Reset every button face and name to the default?', {title: 'Reset All Buttons', okLabel: 'Reset All', okVariant: 'danger'}))) return;
   const res = await window.apiFetch('/admin/api/buttons/reset', {method: 'POST'});
   const json = await res.json();
-  if (json.ok) { alert('♻️ Every button is back to the default.'); loadButtons(); }
-  else alert('Error: ' + (json.error || 'Unknown'));
+  if (json.ok) { showToast('♻️ Every button is back to the default.', 'success'); loadButtons(); }
+  else await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Error', variant: 'danger'});
 }
 
 async function doSave(body, successMsg) {
@@ -3243,15 +3618,6 @@ async function doSave(body, successMsg) {
     showToast(successMsg, 'success');
   }
   else showToast('Error: ' + (json.error || 'Unknown'), 'danger');
-}
-
-function showToast(msg, type='success') {
-  const t = document.createElement('div');
-  t.className = `alert alert-${type} position-fixed bottom-0 end-0 m-3`;
-  t.style.zIndex = '9999';
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), 3000);
 }
 
 
@@ -3371,12 +3737,13 @@ async function saveSmsSecret() {
 }
 
 async function clearSmsSecret() {
-  if (!confirm(
+  if (!(await uiConfirm(
     'Turn the secret off?\n\n' +
     'Security will be off — anyone could send fake SMS.\n\n' +
     'Also turn off "Sign with HMAC-SHA-256" in the phone app, ' +
-    'or every SMS will fail with 403 invalid signature.'
-  )) return;
+    'or every SMS will fail with 403 invalid signature.',
+    {title: 'Turn Off SMS Secret', okLabel: 'Turn Off', okVariant: 'danger'}
+  ))) return;
   document.getElementById('sms-secret').value = '';
   await saveSmsSecret();
 }

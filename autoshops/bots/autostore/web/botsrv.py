@@ -39,13 +39,26 @@ LOCK_FILE = os.path.join(DATA_DIR, "bot.lock")
 LOG_FILE = os.path.join(DATA_DIR, "bot.log")
 STARTED_AT_FILE = os.path.join(DATA_DIR, "bot.started_at")
 WANTED_FILE = os.path.join(DATA_DIR, "bot.wanted")
+STOPPED_FILE = os.path.join(DATA_DIR, "bot.stopped")
 
 
 def is_wanted() -> bool:
-    """True if the root bot should stay alive 24/7 (manually started or auto-start env)."""
+    """True if the root bot should stay alive 24/7 (configured & not stopped, or wanted)."""
     if os.environ.get("AUTOSTORE_AUTO_START_BOT", "").strip() == "1":
         return True
-    return os.path.exists(WANTED_FILE)
+    if os.path.exists(WANTED_FILE):
+        return True
+    if os.path.exists(STOPPED_FILE):
+        return False
+    try:
+        sys.path.insert(0, os.path.join(PRODUCT_DIR, "core"))
+        import config as _cfg
+        tok = str(_cfg.get_active_bot_token() or "").strip()
+        if tok and ":" in tok and "PUT_YOUR" not in tok.upper():
+            return True
+    except Exception:
+        pass
+    return False
 
 
 def trim_log_if_large(max_bytes: int = 4 * 1024 * 1024, keep_bytes: int = 1024 * 1024) -> int:
@@ -314,6 +327,8 @@ def _start_locked() -> dict:
                          "check logs below (probable cause: missing requirements "
                          "or invalid BOT_TOKEN)"}
     try:
+        if os.path.exists(STOPPED_FILE):
+            os.remove(STOPPED_FILE)
         with open(WANTED_FILE, "w", encoding="utf-8") as fh:
             fh.write(str(time.time()))
     except OSError:
@@ -339,6 +354,8 @@ def _stop_locked() -> dict:
     try:
         if os.path.exists(WANTED_FILE):
             os.remove(WANTED_FILE)
+        with open(STOPPED_FILE, "w", encoding="utf-8") as fh:
+            fh.write(str(time.time()))
     except OSError:
         pass
     pids = find_running()

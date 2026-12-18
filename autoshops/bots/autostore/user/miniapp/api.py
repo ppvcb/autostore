@@ -10,9 +10,11 @@ import core  # noqa: E402,F401
 import config
 from flask import Blueprint, jsonify, request, Response
 from storage import (
+    check_store_session,
     db, deposit_claimed, deposit_paid, deposit_remaining, deposit_unit,
-    deposit_is_partial, money, safe_float, fmt_ts,
+    deposit_is_partial, issue_store_session, money, safe_float, fmt_ts,
     method_currency, owner_id, admin_id_list, dollar_rate,
+    STORE_SESSION_TTL,
 )
 
 store_api = Blueprint("store_api", __name__, url_prefix="/store/api")
@@ -72,35 +74,15 @@ def _verify_telegram_init(init_data: str) -> dict | None:
 # the next 7 days.  HMAC-SHA256 keyed off the BOT_TOKEN — possession of
 # the token is exactly as strong as possession of valid initData, and
 # nothing can be minted without the token secret.
-SESSION_TTL = 7 * 86400
+SESSION_TTL = STORE_SESSION_TTL
 
 
-def _session_secret() -> bytes:
-    return _hmac.new(b"store-session-v1",
-                     (config.get_bot_token() or "store-session").encode(),
-                     hashlib.sha256).digest()
-
-
-def _issue_session(uid: int) -> str:
-    exp = int(time.time()) + SESSION_TTL
-    payload = f"{uid}:{exp}"
-    sig = _hmac.new(_session_secret(), payload.encode(),
-                    hashlib.sha256).hexdigest()[:40]
-    return f"{uid}:{exp}:{sig}"
+def _issue_session(uid: int, ttl: int = SESSION_TTL) -> str:
+    return issue_store_session(uid, ttl=ttl)
 
 
 def _check_session(token: str) -> int | None:
-    try:
-        uid_s, exp_s, sig = str(token).split(":", 2)
-        uid, exp = int(uid_s), int(exp_s)
-        payload = f"{uid}:{exp}"
-        want = _hmac.new(_session_secret(), payload.encode(),
-                         hashlib.sha256).hexdigest()[:40]
-        if uid > 0 and exp >= time.time() and _hmac.compare_digest(want, sig):
-            return uid
-    except Exception:
-        pass
-    return None
+    return check_store_session(token)
 
 
 def _extract_x_tg_user() -> dict:
@@ -114,13 +96,24 @@ def _extract_x_tg_user() -> dict:
         return {}
 
 
+def _extract_session_token(body: dict | None = None) -> str:
+    b = body if isinstance(body, dict) else {}
+    return (
+        request.headers.get("X-Store-Session", "").strip()
+        or str(b.get("session", "") or "").strip()
+        or str(b.get("tg_auth", "") or "").strip()
+        or str(request.args.get("session", "") or "").strip()
+        or str(request.args.get("tg_auth", "") or "").strip()
+    )
+
+
 def _get_tg_user(require_verified: bool = False) -> dict | None:
     """Resolve the caller's Telegram identity.
 
     Accepted proofs, strongest first:
       1. cryptographically-verified Telegram initData (and safe enrichment
          of photo_url from X-Telegram-User when ids match);
-      2. a signed session token matched against the caller id.
+      2. a signed session / tg_auth token matched against BOT_TOKEN.
     """
     body = request.get_json(force=True, silent=True) or {}
     x_tg = _extract_x_tg_user()
@@ -141,9 +134,7 @@ def _get_tg_user(require_verified: bool = False) -> dict | None:
                         verified[k] = x_tg.get(k)
             return verified
 
-    sess = (request.headers.get("X-Store-Session", "").strip()
-            or str(body.get("session", "") or "").strip()
-            or str(request.args.get("session", "") or "").strip())
+    sess = _extract_session_token(body)
     if sess:
         uid = _check_session(sess)
         if uid:
@@ -543,6 +534,57 @@ def shop_info():
     })
 
 
+_tg_chat_probe_ts: dict[int, float] = {}
+
+
+def _hydrate_tg_profile_if_missing(uid: int, rec: dict) -> dict:
+    """Fill missing name/username for session-authenticated users via Bot API getChat."""
+    if not rec or uid <= 0:
+        return rec
+    cur_name = str(rec.get("name") or "").strip()
+    cur_uname = str(rec.get("username") or "").strip()
+    if cur_name and cur_uname:
+        return rec
+    now_ts = time.time()
+    last_probe = _tg_chat_probe_ts.get(uid, 0.0)
+    if now_ts - last_probe < 600:
+        return rec
+    token = (config.get_bot_token() or "").strip()
+    if not token:
+        return rec
+    _tg_chat_probe_ts[uid] = now_ts
+    if len(_tg_chat_probe_ts) > 512:
+        _tg_chat_probe_ts.pop(next(iter(_tg_chat_probe_ts)))
+    try:
+        with urllib.request.urlopen(
+            f"https://api.telegram.org/bot{token}/getChat?chat_id={uid}",
+            timeout=2.5,
+        ) as r:
+            res = json.loads(r.read().decode("utf-8"))
+        chat = res.get("result") or {}
+        if not res.get("ok") or not isinstance(chat, dict):
+            return rec
+        fn = str(chat.get("first_name") or "").strip()
+        ln = str(chat.get("last_name") or "").strip()
+        full = (f"{fn} {ln}".strip() or str(chat.get("title") or "").strip())
+        uname = str(chat.get("username") or "").strip()
+        changed = False
+        if full and not cur_name:
+            rec["name"] = full
+            changed = True
+        if uname and not cur_uname:
+            rec["username"] = uname
+            changed = True
+        if changed:
+            try:
+                db._sync_save()
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return rec
+
+
 def _guest_reason() -> str:
     """WHY this caller is a Guest — so the Mini App can say something
     useful instead of silently showing an empty account.
@@ -552,16 +594,15 @@ def _guest_reason() -> str:
     Telegram users were treated like strangers.
     """
     body = request.get_json(force=True, silent=True) or {}
-    sess = (request.headers.get("X-Store-Session", "").strip()
-            or str(body.get("session", "") or "").strip())
+    sess = _extract_session_token(body)
     auth = (request.headers.get("X-Telegram-Init-Data", "").strip()
-            or str(body.get("initData", "") or "").strip())
+            or str(body.get("initData", "") or request.args.get("initData", "") or "").strip())
     if not (config.get_bot_token() or "").strip():
         return "no_bot_token"
     if auth:
         return "initdata_rejected"     # sent, but the hash did not verify
     if sess:
-        return "session_expired"       # OTP session older than 7 days
+        return "session_expired"       # session / tg_auth token expired or invalid
     return "not_in_telegram"           # opened in a plain browser
 
 
@@ -588,6 +629,7 @@ def me():
     if not rec:
         return jsonify({"ok": False, "error": "Could not create user"}), 500
     uid = int(tg.get("id", 0))
+    rec = _hydrate_tg_profile_if_missing(uid, rec)
     user_orders_list = [
         o for o in (db.data.get("orders") or [])
         if isinstance(o, dict) and o.get("user_id") == uid and str(o.get("status") or "").lower() != "rejected"
@@ -605,7 +647,8 @@ def me():
         photo_url = f"/store/api/avatar/{uid}"
     is_prem = db.is_premium_record(rec)
     tier_lbl = "Premium Tier" if is_prem else str(rec.get("tier") or "Basic Tier")
-    return jsonify({"ok": True, "guest": False, "data": {
+    minted_sess = _issue_session(uid) if uid > 0 else ""
+    return jsonify({"ok": True, "guest": False, "session": minted_sess, "data": {
         "id": uid,
         "name": disp_name,
         "username": rec.get("username", ""),

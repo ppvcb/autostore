@@ -4292,3 +4292,95 @@ async def claim_owner_if_unset(user_id: int) -> bool:
     admins.append(user_id)
     await save_db()
     return True
+
+
+STORE_SESSION_TTL = 7 * 86400
+
+
+def _store_session_secret() -> bytes:
+    import hashlib
+    import hmac
+    import config as _cfg
+
+    tok = (_cfg.get_bot_token() or "store-session").strip() or "store-session"
+    return hmac.new(b"store-session-v1", tok.encode("utf-8"), hashlib.sha256).digest()
+
+
+def issue_store_session(uid: int, ttl: int = STORE_SESSION_TTL) -> str:
+    import hashlib
+    import hmac
+
+    try:
+        uid_i = int(uid or 0)
+    except (TypeError, ValueError):
+        return ""
+    if uid_i <= 0:
+        return ""
+    try:
+        ttl_i = max(60, int(ttl or STORE_SESSION_TTL))
+    except (TypeError, ValueError):
+        ttl_i = STORE_SESSION_TTL
+    exp = int(time.time()) + ttl_i
+    payload = f"{uid_i}:{exp}"
+    sig = hmac.new(
+        _store_session_secret(), payload.encode("utf-8"), hashlib.sha256
+    ).hexdigest()[:40]
+    return f"{uid_i}:{exp}:{sig}"
+
+
+def check_store_session(token: str) -> int | None:
+    import hashlib
+    import hmac
+
+    try:
+        uid_s, exp_s, sig = str(token or "").strip().split(":", 2)
+        uid = int(uid_s)
+        exp = int(exp_s)
+        payload = f"{uid}:{exp}"
+        want = hmac.new(
+            _store_session_secret(), payload.encode("utf-8"), hashlib.sha256
+        ).hexdigest()[:40]
+        if uid > 0 and exp >= time.time() and hmac.compare_digest(want, sig):
+            return uid
+    except Exception:
+        pass
+    return None
+
+
+def append_store_auth(url: str, uid: int, ttl: int = 30 * 86400) -> str:
+    """Attach a signed short-lived tg_auth token to a Mini App URL.
+
+    Telegram Reply Keyboard `web_app` buttons launch Simple Web Apps where
+    `Telegram.WebApp.initData` is always empty by Telegram design. Attaching a
+    BOT_TOKEN-signed `tg_auth` token lets the Mini App securely authenticate
+    and show the user's real Telegram profile & stats automatically.
+    """
+    import urllib.parse as _up
+    import config as _cfg
+
+    raw = str(url or "").strip()
+    if not raw:
+        return raw
+    try:
+        uid_i = int(uid or 0)
+    except (TypeError, ValueError):
+        return raw
+    if uid_i <= 0 or not (_cfg.get_bot_token() or "").strip():
+        return raw
+    tok = issue_store_session(uid_i, ttl=ttl)
+    if not tok:
+        return raw
+    try:
+        parts = _up.urlsplit(raw)
+        q = [
+            (k, v)
+            for k, v in _up.parse_qsl(parts.query, keep_blank_values=True)
+            if k not in ("tg_auth", "session")
+        ]
+        q.append(("tg_auth", tok))
+        return _up.urlunsplit(
+            (parts.scheme, parts.netloc, parts.path, _up.urlencode(q), parts.fragment)
+        )
+    except Exception:
+        return raw
+

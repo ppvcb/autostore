@@ -11,6 +11,15 @@
       <i class="fa-solid fa-bullhorn me-2"></i>Send a Broadcast
     </h5>
 
+    <!-- Title (optional) -->
+    <div class="mb-3">
+      <label class="form-label fw-semibold">
+        Notification Title <span class="text-muted fw-normal small">(optional — shown in Mini App &amp; alerts)</span>
+      </label>
+      <input type="text" id="bc-title" class="form-control" maxlength="100"
+             placeholder="e.g. Flash Restock, Important Update…">
+    </div>
+
     <!-- Message -->
     <div class="mb-3">
       <label class="form-label fw-semibold">Message <span class="text-danger">*</span></label>
@@ -71,7 +80,7 @@
         </button>
       </div>
       <input type="hidden" id="bc-send-to" value="users">
-      <div class="form-text mt-1" id="bc-target-hint">Broadcast will go to all registered users.</div>
+      <div class="form-text mt-1" id="bc-target-hint">👥 Broadcast will go to all Telegram users and deliver live inside the Mini App 🔔 Notifications center.</div>
     </div>
 
     <div class="d-flex align-items-center gap-3 flex-wrap">
@@ -123,9 +132,9 @@ let _bcRefreshInterval = null;
 
 // ─── Target Selector ────────────────────────────────────────────
 const _targetHints = {
-  users:   '👥 Broadcast will go to all registered users.',
+  users:   '👥 Broadcast will go to all Telegram users and deliver live inside the Mini App 🔔 Notifications center.',
   channel: '📢 Broadcast will be posted to the History Channel only.',
-  both:    '🌐 Broadcast will go to all users AND be posted to the History Channel.',
+  both:    '🌐 Broadcast will go to all users, deliver live in the Mini App 🔔 Notifications center, AND post to the History Channel.',
 };
 function setBcTarget(t) {
   _bcTarget = t;
@@ -185,10 +194,11 @@ async function bcUploadImage(input) {
   }
 }
 
-function bcAddPhotoUrl() {
-  const val = prompt('Telegram file_id or https:// image URL:');
+async function bcAddPhotoUrl() {
+  const val = await uiPrompt('Enter a Telegram file_id or https:// image URL:', '', {title: 'Add Broadcast Image', placeholder: 'https://... or file_id'});
   if (!val || !val.trim()) return;
-  _bcPhotos.push({type:'url', value: val.trim(), thumb: val.startsWith('http') ? val.trim() : ''});
+  const trimmed = val.trim();
+  _bcPhotos.push({type:'url', value: trimmed, thumb: trimmed.startsWith('http') ? trimmed : ''});
   _renderPhotoList();
 }
 
@@ -310,6 +320,7 @@ async function loadBroadcasts() {
             ${json.data.map(r => `
               <tr>
                 <td style="max-width:260px;">
+                  ${r.title ? `<div class="fw-semibold" style="color:#3a0ca3;font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;">${escHtml(r.title)}</div>` : ''}
                   <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;"
                        title="${escHtml(r.text)}">${escHtml(r.text)}</div>
                   ${progress(r)}

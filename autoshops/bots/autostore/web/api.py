@@ -3617,6 +3617,32 @@ def save_settings():
             # setting "disappears" without anybody noticing.
             ignored.append(key)
     _fast_save()
+    if "store_url" in body or "app_url" in body or "web_store_url" in body:
+        import contextvars as _ctxvars
+
+        def _sync_menu_btn():
+            try:
+                from keyboards import resolve_store_url
+                s_url = resolve_store_url()
+                tok = (config.get_bot_token() or "").strip()
+                if tok and s_url.startswith("https://"):
+                    payload = _json.dumps({
+                        "menu_button": {
+                            "type": "web_app",
+                            "text": "🛒 Open Store",
+                            "web_app": {"url": s_url},
+                        }
+                    }).encode("utf-8")
+                    req = urllib.request.Request(
+                        f"https://api.telegram.org/bot{tok}/setChatMenuButton",
+                        data=payload,
+                        headers={"Content-Type": "application/json"},
+                    )
+                    urllib.request.urlopen(req, timeout=5)
+            except Exception:
+                pass
+        _ctx = _ctxvars.copy_context()
+        threading.Thread(target=lambda: _ctx.run(_sync_menu_btn), daemon=True).start()
     return jsonify({"ok": True, "ignored": ignored})
 
 

@@ -97,6 +97,13 @@
   "saas_orders": [],
   "audit_log": [
     {
+      "at": 1797576121.58,
+      "action": "auth.failed",
+      "detail": "Failed panel login attempt",
+      "actor": "anonymous",
+      "target": ""
+    },
+    {
       "at": 1797347023.99,
       "action": "tenant.update",
       "detail": "Updated client hy",

@@ -32,6 +32,7 @@
 <title>Auto Store</title>
 <link rel="preconnect" href="https://telegram.org" crossorigin>
 <link rel="stylesheet" href="/static/vendor/fontawesome/css-all.min.css?v=1">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 window.addEventListener('unhandledrejection',function(e){var st=e&&e.reason&&e.reason.stack?String(e.reason.stack):'';if((e.reason&&e.reason.message==='Failed to fetch')||st.indexOf('chrome-extension://')!==-1){e.preventDefault();}});
 function _openExternalUrl(u){
@@ -42,14 +43,12 @@ function _openExternalUrl(u){
   }catch(_){}
 }
 (function(){
-  var isTg=window.TelegramWebviewProxy!==undefined||(location.href.indexOf('tgWebAppData')>-1)||(document.referrer&&document.referrer.indexOf('telegram')>-1);
-  if(!isTg){
+  if(!window.Telegram||!window.Telegram.WebApp||typeof window.Telegram.WebApp.ready!=='function'){
     window.Telegram=window.Telegram||{};
-    window.Telegram.WebApp={initData:'',initDataUnsafe:{user:{id:0,first_name:'Guest',username:'',language_code:'en'},start_param:''},version:'7.0',platform:'web',colorScheme:'dark',isExpanded:true,viewportHeight:window.innerHeight,viewportStableHeight:window.innerHeight,ready:function(){},expand:function(){},close:function(){},isVersionAtLeast:function(){return true;},showAlert:function(m,cb){if(cb)cb();},showConfirm:function(m,cb){if(cb)cb(true);},openLink:function(u){_openExternalUrl(u);},openTelegramLink:function(u){_openExternalUrl(u);},HapticFeedback:{impactOccurred:function(){},notificationOccurred:function(){},selectionChanged:function(){}},BackButton:{isVisible:false,show:function(){this.isVisible=true;},hide:function(){this.isVisible=false;},onClick:function(cb){this._cb=cb;},offClick:function(){this._cb=null;}},MainButton:{isVisible:false,show:function(){},hide:function(){},setText:function(){},onClick:function(){},enable:function(){},disable:function(){}}};
+    window.Telegram.WebApp=window.Telegram.WebApp||{initData:'',initDataUnsafe:{user:{id:0,first_name:'Guest',username:'',language_code:'en'},start_param:''},version:'7.0',platform:'web',colorScheme:'dark',isExpanded:true,viewportHeight:window.innerHeight,viewportStableHeight:window.innerHeight,ready:function(){},expand:function(){},close:function(){},isVersionAtLeast:function(){return true;},showAlert:function(m,cb){if(cb)cb();},showConfirm:function(m,cb){if(cb)cb(true);},openLink:function(u){_openExternalUrl(u);},openTelegramLink:function(u){_openExternalUrl(u);},HapticFeedback:{impactOccurred:function(){},notificationOccurred:function(){},selectionChanged:function(){}},BackButton:{isVisible:false,show:function(){this.isVisible=true;},hide:function(){this.isVisible=false;},onClick:function(cb){this._cb=cb;},offClick:function(){this._cb=null;}},MainButton:{isVisible:false,show:function(){},hide:function(){},setText:function(){},onClick:function(){},enable:function(){},disable:function(){}}};
   }
 })();
 </script>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 /* ─── Variables & Themes ────────────────────────────── */
 :root {
@@ -358,22 +357,29 @@ body[data-theme="light"] .bottom-nav{border-color:rgba(15,23,42,0.12)!important;
   box-shadow:0 12px 28px rgba(0,0,0,0.38);
 }
 .welcome-card-home.is-premium,.balance-card-tech.is-premium{
-  background:linear-gradient(145deg,#78350f 0%,#451a03 52%,#1c0a02 100%);
-  border-color:rgba(253,224,71,0.88);
-  box-shadow:0 14px 36px rgba(245,158,11,0.32),inset 0 1px 0 rgba(254,240,138,0.24);
+  background:linear-gradient(135deg,#4c1d95 0%,#9d174d 36%,#c2410c 72%,#0e7490 100%);
+  background-size:200% 200%;
+  border-color:rgba(253,224,71,0.92);
+  box-shadow:0 16px 40px rgba(236,72,153,0.34),0 0 24px rgba(245,158,11,0.28),inset 0 1px 0 rgba(255,255,255,0.28);
 }
 .tier-pill{
   font-size:10px;color:#fbbf24;background:rgba(251,191,36,0.12);
   padding:3px 9px;border-radius:12px;font-weight:700;border:1px solid rgba(251,191,36,0.28);
 }
 .tier-pill.is-premium{
-  color:#fef08a;background:linear-gradient(135deg,rgba(245,158,11,0.36),rgba(234,179,8,0.22));
-  border-color:rgba(253,224,71,0.72);box-shadow:0 2px 12px rgba(245,158,11,0.28);
+  color:#fff;
+  background:linear-gradient(135deg,#f59e0b 0%,#ec4899 52%,#8b5cf6 100%);
+  border-color:rgba(254,240,138,0.88);
+  box-shadow:0 4px 16px rgba(236,72,153,0.42);
+  text-shadow:0 1px 2px rgba(0,0,0,0.35);
 }
 .profile-user-info{text-align:center;margin-bottom:10px;padding-top:2px;}
 .pui-avatar-box{width:66px;height:66px;margin:0 auto 8px;position:relative;}
 .pui-avatar{width:100%;height:100%;border-radius:50%;border:2px solid #fbbf24;padding:2px;object-fit:cover;}
-.pui-avatar.is-premium,.cb-avatar.is-premium{border-color:#fde047;box-shadow:0 0 16px rgba(250,204,21,0.45);}
+.pui-avatar.is-premium,.cb-avatar.is-premium{
+  border:2.5px solid #fde047;
+  box-shadow:0 0 18px rgba(236,72,153,0.58),0 0 8px rgba(250,204,21,0.65);
+}
 .pui-name{font-size:18px;font-weight:800;color:#fff;margin-bottom:4px;}
 .pui-id{font-size:11px;color:rgba(255,255,255,0.85);background:rgba(0,0,0,0.3);padding:3px 10px;border-radius:10px;display:inline-flex;align-items:center;gap:6px;font-family:monospace;cursor:pointer;}
 .pui-est-val{font-size:26px;font-weight:900;color:#fff;margin-top:6px;line-height:1.1;}
@@ -762,6 +768,11 @@ body[data-theme="light"] .proxy-meta-grid{border-top-color:rgba(15,23,42,0.08);}
           <span class="tier-pill is-premium" id="homeTierBadge" style="display:none;font-size:9.5px;padding:3px 9px;">👑 Premium Tier</span>
         </div>
         <div class="wc-greeting">Hello, <span id="homeName">Guest</span>! <i id="homeVerifiedIcon" class="fas fa-check-circle" style="color:#22c55e;font-size:19px;display:none;vertical-align:middle;"></i></div>
+        <div id="homeConnectBar" style="display:none;margin:8px 0 10px;">
+          <button type="button" onclick="openConnectModal()" style="display:inline-flex;align-items:center;gap:7px;background:rgba(251,191,36,0.18);border:1px solid rgba(251,191,36,0.48);color:#fde68a;border-radius:999px;padding:6px 14px;font-size:11.5px;font-weight:800;cursor:pointer;">
+            <i class="fab fa-telegram-plane"></i> Connect Telegram Account
+          </button>
+        </div>
         <div class="wc-balance-row">
           <div class="wc-balance-item">
             <div class="wc-bal-left">
@@ -1130,6 +1141,16 @@ body[data-theme="light"] .proxy-meta-grid{border-top-color:rgba(15,23,42,0.08);}
           </div>
           <div class="pui-name"><span id="profName">Guest</span> <i id="profVerifiedIcon" class="fas fa-check-circle" style="color:#22c55e;font-size:16px;display:none;vertical-align:middle;"></i></div>
           <div class="pui-id" onclick="copyId()">ID: #<span id="profId">0</span> <i class="fas fa-copy" style="color:#fbbf24;"></i></div>
+          <div id="profConnectBar" style="display:none;margin:8px 0 6px;">
+            <button type="button" onclick="openConnectModal()" style="display:inline-flex;align-items:center;gap:7px;background:linear-gradient(135deg,#0ea5e9,#2563eb);border:none;color:#fff;border-radius:999px;padding:7px 16px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 6px 16px rgba(37,99,235,0.35);">
+              <i class="fab fa-telegram-plane"></i> Connect Telegram Account
+            </button>
+          </div>
+          <div id="profDisconnectBtn" style="display:none;margin:4px 0 4px;">
+            <button type="button" onclick="disconnectSession()" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);color:rgba(255,255,255,0.78);border-radius:999px;padding:4px 12px;font-size:10.5px;font-weight:700;cursor:pointer;">
+              <i class="fas fa-sync-alt"></i> Switch Account
+            </button>
+          </div>
           <div class="pui-est-val" id="profBalance">$0.00</div>
           <div class="pui-est-lbl">AVAILABLE BALANCE</div>
         </div>
@@ -1323,9 +1344,10 @@ body[data-theme="light"] .proxy-meta-grid{border-top-color:rgba(15,23,42,0.08);}
       <div class="gv-card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
           <div style="font-size:13px;font-weight:900;color:#fbbf24;letter-spacing:0.5px;"><i class="fas fa-list"></i> RESULTS</div>
-          <div style="display:flex;align-items:center;gap:6px;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <button type="button" id="pxProtoFilterBtn" onclick="cycleProxyResultFilter()" style="background:rgba(59,130,246,0.16);border:1px solid rgba(59,130,246,0.35);color:#60a5fa;border-radius:10px;padding:5px 10px;font-size:11px;font-weight:800;cursor:pointer;"><i class="fas fa-filter"></i> <span id="pxProtoFilterLbl">All</span></button>
             <button type="button" onclick="copyAliveProxies()" style="background:rgba(34,197,94,0.18);border:1px solid rgba(34,197,94,0.38);color:#4ade80;border-radius:10px;padding:5px 10px;font-size:11px;font-weight:800;cursor:pointer;"><i class="fas fa-copy"></i> Copy Live</button>
+            <button type="button" onclick="exportAliveProxies()" style="background:rgba(168,85,247,0.18);border:1px solid rgba(168,85,247,0.38);color:#c084fc;border-radius:10px;padding:5px 10px;font-size:11px;font-weight:800;cursor:pointer;"><i class="fas fa-download"></i> Export .txt</button>
           </div>
         </div>
         <div id="proxyCheckResult">
@@ -1577,6 +1599,29 @@ body[data-theme="light"] .proxy-meta-grid{border-top-color:rgba(15,23,42,0.08);}
   </div>
 </div>
 
+<!-- Connect Telegram Account Sheet -->
+<div class="sheet-overlay" id="connectModal" onclick="if(event.target===this)closeConnectModal()">
+  <div class="sheet sheet-centered">
+    <button onclick="closeConnectModal()" style="position:absolute;top:14px;right:16px;width:30px;height:30px;border-radius:50%;background:var(--bg-secondary);border:1px solid var(--border-color);color:var(--text-sub);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;">×</button>
+    <div class="sheet-handle"></div>
+    <div style="width:54px;height:54px;border-radius:18px;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 12px;box-shadow:0 8px 20px rgba(37,99,235,0.35);"><i class="fab fa-telegram-plane"></i></div>
+    <div style="font-size:18px;font-weight:900;text-align:center;margin-bottom:4px;">Connect Telegram Account</div>
+    <div style="font-size:12px;color:var(--text-sub);text-align:center;line-height:1.45;margin-bottom:14px;">Open directly in Telegram or verify with your Telegram User ID (message @userinfobot or /start the bot to get your ID).</div>
+    <a id="connectBotLink" href="https://t.me/" target="_blank" rel="noopener noreferrer" class="gv-btn" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;margin-bottom:12px;">
+      <i class="fab fa-telegram-plane"></i> Open Mini App in Telegram
+    </a>
+    <div style="text-align:center;font-size:11px;color:var(--text-muted);margin-bottom:10px;">— OR VERIFY VIA OTP —</div>
+    <label class="input-label">Telegram User ID</label>
+    <input type="number" class="gv-input" id="connUidInput" placeholder="e.g. 7672601379" style="margin-bottom:10px;">
+    <button type="button" class="gv-btn-outline" id="connSendOtpBtn" onclick="requestConnectOtp()" style="margin-bottom:10px;">📩 Send 6-Digit OTP to Telegram</button>
+    <div id="connOtpStep" style="display:none;">
+      <label class="input-label">6-Digit OTP Code (from Bot)</label>
+      <input type="text" class="gv-input" id="connOtpInput" placeholder="123456" maxlength="6" style="text-align:center;font-weight:800;letter-spacing:4px;font-size:17px;">
+      <button type="button" class="gv-btn" id="connVerifyOtpBtn" onclick="verifyConnectOtp()">✅ Verify &amp; Connect Profile</button>
+    </div>
+  </div>
+</div>
+
 <!-- Telegram Only Gate -->
 <div id="tgOnlyGate" style="display:none;position:absolute;inset:0;z-index:10100;background:rgba(9,6,4,0.96);backdrop-filter:blur(14px);align-items:center;justify-content:center;padding:24px;text-align:center;">
   <div style="background:var(--bg-card);border:1.5px solid rgba(251,191,36,0.35);border-radius:26px;padding:28px 22px;max-width:340px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,0.65);">
@@ -1617,6 +1662,8 @@ let _historyCache=[], _ordersCache=[], _depHistoryCache=[], _currentCreds=null, 
 let _totpLiveSecret='', _totpLiveRaw='', _totpLiveDigits=6, _totpLiveAlgo='SHA1', _totpLiveTimer=null, _totpLivePeriod=30, _totpServerSkew=0;
 let _depSubView='home', _depLocalPhotoB64='', _depCryptoPhotoB64='';
 let _lbPeriod='weekly', _lbCache={weekly:null,monthly:null}, _lbTickTimer=null;
+const _INITIAL_PAGE = (function(){try{return (new URLSearchParams(location.search).get('page')||'').trim().toLowerCase();}catch(_){return '';}})();
+let _notifInitDone=false, _knownNotifIds=new Set(), _lastUnreadNotifCount=-1;
 
 // ── Theme Boot ────────────────────────────────────────
 function setTheme(name){
@@ -1634,11 +1681,92 @@ function setTheme(name){
 (function(){try{setTheme(localStorage.getItem(_LS_THEME)||'amber');}catch(_){}})();
 
 // ── Identity Resolution ───────────────────────────────
-(function(){
-  if(tg){try{tg.ready();tg.expand();tg.setHeaderColor('#090604');tg.setBackgroundColor('#090604');}catch(_){}}
-  _initData=(tg&&tg.initData)||'';
-  if(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user){_userObj=tg.initDataUnsafe.user;_uid=_userObj.id||0;}
-  try{_session=localStorage.getItem(_LS_SESSION)||'';}catch(_){}
+function _extractTgInitData(){
+  const live=window.Telegram?.WebApp;
+  if(live&&live.initData&&String(live.initData).trim()) return String(live.initData).trim();
+  const sources=[location.hash||'',location.search||''];
+  for(const src of sources){
+    if(!src)continue;
+    try{
+      const cleaned=src.replace(/^[#?]/,'');
+      const p=new URLSearchParams(cleaned);
+      const d=p.get('tgWebAppData');
+      if(d&&d.indexOf('hash=')!==-1) return d;
+    }catch(_){}
+  }
+  try{
+    const raw=sessionStorage.getItem('__telegram__initParams');
+    if(raw){
+      const obj=JSON.parse(raw);
+      if(obj&&obj.tgWebAppData&&String(obj.tgWebAppData).indexOf('hash=')!==-1){
+        return String(obj.tgWebAppData);
+      }
+    }
+  }catch(_){}
+  return '';
+}
+
+function _parseUserFromInitData(rawInit){
+  if(!rawInit)return null;
+  try{
+    const p=new URLSearchParams(rawInit);
+    const u=p.get('user');
+    if(u){const obj=JSON.parse(u);if(obj&&obj.id)return obj;}
+  }catch(_){}
+  return null;
+}
+
+function _syncTelegramBridge(){
+  const liveTg=window.Telegram?.WebApp||tg;
+  if(liveTg){try{liveTg.ready();liveTg.expand();liveTg.setHeaderColor('#090604');liveTg.setBackgroundColor('#090604');}catch(_){}}
+  let urlAuth='';
+  for(const src of [location.search||'',location.hash||'']){
+    if(!src)continue;
+    try{
+      const p=new URLSearchParams(src.replace(/^[#?]/,''));
+      const a=(p.get('tg_auth')||p.get('session')||'').trim();
+      if(a&&a.indexOf(':')!==-1){urlAuth=a;break;}
+    }catch(_){}
+  }
+  if(urlAuth){
+    _session=urlAuth;
+    try{localStorage.setItem(_LS_SESSION,_session);}catch(_){}
+    const tokUid=parseInt(urlAuth.split(':')[0]||'0',10)||0;
+    if(tokUid>0){
+      _uid=tokUid;
+      try{localStorage.setItem(_LS_UID,String(tokUid));}catch(_){}
+    }
+    try{
+      const u=new URL(location.href);
+      let changed=false;
+      if(u.searchParams.has('tg_auth')){u.searchParams.delete('tg_auth');changed=true;}
+      if(u.searchParams.has('session')){u.searchParams.delete('session');changed=true;}
+      if(changed&&history&&typeof history.replaceState==='function'){
+        history.replaceState(null,'',u.pathname+u.search+u.hash);
+      }
+    }catch(_){}
+  }
+  const freshInit=_extractTgInitData();
+  if(freshInit&&freshInit!==_initData){_initData=freshInit;}
+  const parsedU=_parseUserFromInitData(_initData);
+  const unsafeU=(liveTg&&liveTg.initDataUnsafe&&liveTg.initDataUnsafe.user&&liveTg.initDataUnsafe.user.id)?liveTg.initDataUnsafe.user:null;
+  if(parsedU){
+    _userObj=parsedU;_uid=parsedU.id||_uid;
+    if(!urlAuth){
+      try{
+        const s=localStorage.getItem(_LS_SESSION)||'';
+        if(s&&parseInt(s.split(':')[0]||'0',10)!==Number(parsedU.id)){
+          _session='';localStorage.removeItem(_LS_SESSION);
+        }
+      }catch(_){}
+    }
+  }
+  else if(unsafeU&&(!_userObj||!_userObj.id)){_userObj=unsafeU;_uid=unsafeU.id||_uid;}
+  try{
+    const sp=(liveTg&&liveTg.initDataUnsafe&&liveTg.initDataUnsafe.start_param)||(_initData?new URLSearchParams(_initData).get('start_param'):'')||'';
+    if(sp&&sp.startsWith('ref_'))localStorage.setItem(_LS_REF,sp.slice(4).trim());
+  }catch(_){}
+  try{if(!_session)_session=localStorage.getItem(_LS_SESSION)||'';}catch(_){}
   const qp=new URLSearchParams(location.search);
   const qref=qp.get('ref');
   if(qref)try{localStorage.setItem(_LS_REF, qref.trim());}catch(_){}
@@ -1646,7 +1774,9 @@ function setTheme(name){
   if(qu&&!_uid)_uid=parseInt(qu)||0;
   if(!_uid){try{const s=localStorage.getItem(_LS_UID);if(s)_uid=parseInt(s)||0;}catch(_){}}
   if(_uid)try{localStorage.setItem(_LS_UID,String(_uid));}catch(_){}
-})();
+  return Boolean(freshInit||urlAuth);
+}
+_syncTelegramBridge();
 
 // ── Offline ───────────────────────────────────────────
 function _setOffline(v){
@@ -1687,21 +1817,92 @@ async function api(path,method='GET',body=null,opts=null){
 
 let _connectNudged=false;
 function _needConnect(isWrite){
-  if(isWrite){showToast('🤖 Open inside Telegram to continue','error');return;}
+  if(isWrite){
+    openConnectModal();
+    showToast('🤖 Connect your Telegram account to continue','error');
+    return;
+  }
   if(_connectNudged)return;_connectNudged=true;
-  showToast('🤖 Open inside Telegram to view your account','error');
+  showToast('🤖 Connect Telegram to view your account','error');
 }
 
 let _guestNudged=false;
 function explainGuest(reason){
   if(_guestNudged)return;_guestNudged=true;
   const msgs={
-    initdata_rejected:'⚠️ Telegram login did not verify. Reopen from the bot button.',
-    session_expired:'🔐 Session expired — reopen from the bot button.',
-    not_in_telegram:'🤖 Open this Mini App inside Telegram.',
+    initdata_rejected:'⚠️ Telegram login did not verify. Tap Connect Telegram or reopen from the bot.',
+    session_expired:'🔐 Session expired — reconnect via Telegram.',
+    not_in_telegram:'🤖 Tap Connect Telegram to link your account.',
     no_bot_token:'⚙️ Store bot token is not configured yet.'
   };
   showToast(msgs[reason]||msgs.not_in_telegram,'error');
+}
+
+function openConnectModal(){
+  const m=document.getElementById('connectModal');
+  if(!m)return;
+  const botU=String(_shopInfo.bot_username||'').replace(/^@/,'').trim();
+  const link=document.getElementById('connectBotLink');
+  if(link){
+    link.href=botU?('https://t.me/'+encodeURIComponent(botU)):'https://t.me/';
+    link.innerHTML=botU?(`<i class="fab fa-telegram-plane"></i> Open @${escH(botU)} in Telegram`):'<i class="fab fa-telegram-plane"></i> Open Bot in Telegram';
+  }
+  const ui=document.getElementById('connUidInput');
+  if(ui&&_uid>0)ui.value=String(_uid);
+  m.classList.add('show');
+}
+function closeConnectModal(){
+  const m=document.getElementById('connectModal');
+  if(m)m.classList.remove('show');
+}
+async function requestConnectOtp(){
+  const uid=parseInt(document.getElementById('connUidInput')?.value||'0');
+  if(!uid||uid<=0)return showToast('Enter a valid Telegram User ID','error');
+  const btn=document.getElementById('connSendOtpBtn');
+  if(btn){btn.disabled=true;btn.textContent='Sending OTP...';}
+  const r=await api('/auth/request-otp','POST',{uid});
+  if(btn){btn.disabled=false;btn.textContent='📩 Send 6-Digit OTP to Telegram';}
+  if(r.ok){
+    _uid=uid;
+    try{localStorage.setItem(_LS_UID,String(uid));}catch(_){}
+    const step=document.getElementById('connOtpStep');
+    if(step)step.style.display='block';
+    showToast('✅ OTP sent! Check your Telegram bot chat.','success');
+  }else{
+    showToast(r.error||'Could not send OTP. Start the bot first!','error');
+  }
+}
+async function verifyConnectOtp(){
+  const uid=parseInt(document.getElementById('connUidInput')?.value||'0');
+  const code=(document.getElementById('connOtpInput')?.value||'').trim();
+  if(!uid||uid<=0)return showToast('Enter your Telegram User ID','error');
+  if(!code||code.length!==6)return showToast('Enter the 6-digit OTP code','error');
+  const btn=document.getElementById('connVerifyOtpBtn');
+  if(btn){btn.disabled=true;btn.textContent='Verifying...';}
+  let ref='';try{ref=localStorage.getItem(_LS_REF)||'';}catch(_){}
+  const r=await api('/auth/verify-otp','POST',{uid,code,ref});
+  if(btn){btn.disabled=false;btn.textContent='✅ Verify & Connect Profile';}
+  if(r.ok&&r.session){
+    _session=r.session;
+    _uid=uid;
+    try{
+      localStorage.setItem(_LS_SESSION,_session);
+      localStorage.setItem(_LS_UID,String(uid));
+    }catch(_){}
+    closeConnectModal();
+    showToast('✅ Telegram profile connected!','success');haptic('success');
+    await loadMe(true);
+    _prefetchAll();
+  }else{
+    showToast(r.error||'Verification failed','error');
+  }
+}
+function disconnectSession(){
+  _session='';
+  try{localStorage.removeItem(_LS_SESSION);}catch(_){}
+  if(!_initData){_uid=0;try{localStorage.removeItem(_LS_UID);}catch(_){}}
+  loadMe(true);
+  openConnectModal();
 }
 
 function showToast(msg,type=''){
@@ -1847,7 +2048,8 @@ function _fallbackAvatar(name){
 
 function _setAvatars(url,fallbackName){
   const fb=_fallbackAvatar(fallbackName);
-  const finalSrc=(url&&(/^https?:\/\//i.test(url)||url.startsWith('/')))?url:fb;
+  const resolved=(url&&url.startsWith('/store/')&&_STORE_PREFIX)?(_STORE_PREFIX+url):url;
+  const finalSrc=(resolved&&(/^https?:\/\//i.test(resolved)||resolved.startsWith('/')))?resolved:fb;
   ['avatarImg','profAvatarImg','lbMyAvatar'].forEach(id=>{
     const img=document.getElementById(id);
     if(!img)return;
@@ -1874,10 +2076,13 @@ function _applyPremiumVisual(isPrem){
 
 async function loadMe(silentAuth=false){
   try{
+    _syncTelegramBridge();
     const liveTg=window.Telegram?.WebApp;
-    if(liveTg&&liveTg.initData&&!_initData)_initData=liveTg.initData;
-    if(liveTg&&liveTg.initDataUnsafe?.user&&!_userObj){_userObj=liveTg.initDataUnsafe.user;_uid=_userObj.id||_uid;}
     const r=await api('/me','GET',null,{silentAuth:true});if(!r.ok)return;
+    if(r.session){
+      _session=r.session;
+      try{localStorage.setItem(_LS_SESSION,_session);}catch(_){}
+    }
     const d=r.data||{};
     _isGuest=!!r.guest;
     _balance=d.balance||0;_currency=d.currency||'USDT';
@@ -1890,12 +2095,28 @@ async function loadMe(silentAuth=false){
     }
     const bb=document.getElementById('bellBadge');
     if(bb){if(unread>0){bb.textContent=unread>99?'99+':unread;bb.classList.add('show');}else bb.classList.remove('show');}
+    if(silentAuth && _notifInitDone && unread > _lastUnreadNotifCount){
+      _syncNotifFeed(true);
+    }
+    _lastUnreadNotifCount = unread;
+
+    const hcb=document.getElementById('homeConnectBar');
+    const pcb=document.getElementById('profConnectBar');
+    const pdb=document.getElementById('profDisconnectBtn');
 
     if(r.guest){
+      if(r.reason==='session_expired'){
+        _session='';
+        try{localStorage.removeItem(_LS_SESSION);}catch(_){}
+        if(!_initData){_uid=0;try{localStorage.removeItem(_LS_UID);}catch(_){}}
+      }
       _setAvatars('','Guest');
       _applyPremiumVisual(false);
       show('homeVerifiedIcon',false);
       show('profVerifiedIcon',false);
+      if(hcb)hcb.style.display='block';
+      if(pcb)pcb.style.display='block';
+      if(pdb)pdb.style.display='none';
       setEl('homeName','Guest');
       setEl('homeBalance',fmtMoneyVal(0));
       setEl('homeOrders','0');
@@ -1909,6 +2130,9 @@ async function loadMe(silentAuth=false){
       if(!silentAuth&&!_features.telegram_only) explainGuest(r.reason);
       return;
     }
+    if(hcb)hcb.style.display='none';
+    if(pcb)pcb.style.display='none';
+    if(pdb)pdb.style.display=(!_initData&&_session)?'block':'none';
     if(d.id){_uid=d.id;try{localStorage.setItem(_LS_UID,String(d.id));}catch(_){}}
     const first=d.name?d.name.split(' ')[0]:(d.username||'User');
     try{localStorage.setItem(_LS_NAME,d.name||first);}catch(_){}
@@ -2053,6 +2277,21 @@ function renderHistoryList(){
 
 // ── Notifications Page ────────────────────────────────
 let _notifCache=[];
+function _resolveStoreMediaUrl(url){
+  const u=String(url||'').trim();
+  if(!u)return '';
+  const resolved=(u.startsWith('/store/')&&_STORE_PREFIX)?(_STORE_PREFIX+u):u;
+  return (/^(https?:\/\/|\/)/i.test(resolved))?resolved:'';
+}
+function _openNotifBtn(url){
+  const u=String(url||'').trim();
+  if(!u)return;
+  if((u.startsWith('https://t.me/')||u.startsWith('tg://'))&&tg?.openTelegramLink){
+    tg.openTelegramLink(u);
+  }else{
+    _openExternalUrl(u);
+  }
+}
 function _updateBellBadgeFromList(items){
   const bb=document.getElementById('bellBadge');
   if(!bb)return;
@@ -2061,6 +2300,39 @@ function _updateBellBadgeFromList(items){
   const unread=readAll?0:(items||[]).filter(n=>!(n.read||(_isGuest&&lr.includes(n.id)))).length;
   if(unread>0){bb.textContent=unread>99?'99+':unread;bb.classList.add('show');}
   else bb.classList.remove('show');
+}
+function _recordNotifIds(items, announceNew){
+  const list=Array.isArray(items)?items:[];
+  const lr=_isGuest?_getGuestReadSet():[];
+  const guestReadAll=_isGuest&&lr.includes('all');
+  const newlyArrived=[];
+  list.forEach(n=>{
+    if(!n||!n.id)return;
+    const isRead=!!(n.read||guestReadAll||(_isGuest&&lr.includes(n.id)));
+    if(!_knownNotifIds.has(n.id)){
+      _knownNotifIds.add(n.id);
+      if(_notifInitDone&&announceNew&&!isRead&&n.type==='broadcast'){
+        newlyArrived.push(n);
+      }
+    }
+  });
+  _notifInitDone=true;
+  if(newlyArrived.length){
+    const top=newlyArrived[0];
+    const snippet=String(top.text||'').replace(/\s+/g,' ').trim().slice(0,68);
+    showToast('📣 '+String(top.title||'Announcement')+(snippet?': '+snippet:''),'info');
+    haptic('success');
+  }
+}
+async function _syncNotifFeed(announceNew=false){
+  try{
+    const r=await api('/notifications','GET',null,{silentAuth:true});
+    if(!r.ok)return;
+    _notifCache=Array.isArray(r.data)?r.data:[];
+    _recordNotifIds(_notifCache, announceNew);
+    _updateBellBadgeFromList(_notifCache);
+    if(_curPage==='notifications') _renderNotifs();
+  }catch(_){}
 }
 function _renderNotifs(){
   const box=document.getElementById('notificationsList');
@@ -2075,13 +2347,22 @@ function _renderNotifs(){
     const isRead=!!(n.read||guestReadAll||(_isGuest&&lr.includes(n.id)));
     const ico={broadcast:'fa-bullhorn',order:'fa-box',deposit:'fa-wallet',redeem:'fa-ticket-alt'}[n.type]||'fa-bell';
     const unreadDot=isRead?'':'<span style="width:8px;height:8px;border-radius:50%;background:#ef4444;display:inline-block;margin-right:6px;"></span>';
+    const photoUrl=_resolveStoreMediaUrl(n.photo_url);
+    const photoHtml=photoUrl?`<div style="margin:8px 0 6px;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,0.1);background:rgba(0,0,0,0.22);"><img src="${escH(photoUrl)}" alt="Notice media" loading="lazy" style="width:100%;max-height:220px;object-fit:cover;display:block;" onerror="this.parentElement.style.display='none'"></div>`:'';
+    const btns=Array.isArray(n.buttons)?n.buttons.filter(b=>b&&b.label&&b.url):[];
+    const btnsHtml=btns.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;">${btns.map(b=>`<button type="button" onclick="event.stopPropagation();_openNotifBtn('${escJs(b.url)}')" style="background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.38);color:var(--accent-color);border-radius:10px;padding:6px 11px;font-size:11.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><i class="fas fa-external-link-alt" style="font-size:10px;"></i> ${escH(b.label)}</button>`).join('')}</div>`:'';
     return `<div class="gv-card" onclick="openNotification(${idx})" style="margin-bottom:10px;cursor:pointer;${isRead?'opacity:0.78;':'border-color:var(--accent-color);'}">
       <div style="display:flex;align-items:flex-start;gap:12px;">
         <div class="act-icon" style="flex-shrink:0;"><i class="fas ${ico}"></i></div>
         <div style="flex:1;min-width:0;">
-          <div style="font-size:14px;font-weight:800;margin-bottom:4px;">${unreadDot}${escH(n.title||'Notice')}</div>
-          <div style="font-size:13px;color:var(--text-sub);line-height:1.45;white-space:pre-line;word-break:break-word;">${escH(n.text||'')}</div>
-          <div style="font-size:10.5px;color:var(--text-muted);margin-top:6px;">${escH(n.time||'')}</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+            <div style="font-size:14px;font-weight:800;color:var(--text-main);">${unreadDot}${escH(n.title||'Notice')}</div>
+            ${!isRead?'<span class="badge badge-yellow" style="font-size:9px;padding:2px 7px;flex-shrink:0;">NEW</span>':''}
+          </div>
+          ${photoHtml}
+          <div style="font-size:13px;color:var(--text-sub);line-height:1.48;white-space:pre-line;word-break:break-word;">${escH(n.text||'')}</div>
+          ${btnsHtml}
+          <div style="font-size:10.5px;color:var(--text-muted);margin-top:7px;">${escH(n.time||'')}</div>
         </div>
       </div>
     </div>`;
@@ -2093,6 +2374,7 @@ async function loadNotifications(){
     const r=await api('/notifications','GET',null,{silentAuth:true});
     if(!r.ok)return;
     _notifCache=Array.isArray(r.data)?r.data:[];
+    _recordNotifIds(_notifCache, false);
     _updateBellBadgeFromList(_notifCache);
     _renderNotifs();
   }catch(_){}
@@ -2771,6 +3053,22 @@ function cycleProxyResultFilter(){
 function copyAliveProxies(){
   if(!_lastAliveProxies.length)return showToast('No live proxies to copy','error');
   navigator.clipboard?.writeText(_lastAliveProxies.join('\n')).then(()=>showToast('📋 Copied '+_lastAliveProxies.length+' live proxy(s)!','success'));
+}
+function exportAliveProxies(){
+  if(!_lastAliveProxies.length)return showToast('No live proxies to export','error');
+  try{
+    const blob=new Blob([_lastAliveProxies.join('\n')+'\n'],{type:'text/plain;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download='live-proxies.txt';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url);},120);
+    showToast('⬇️ Exported '+_lastAliveProxies.length+' live proxy(s)!','success');
+  }catch(_){
+    copyAliveProxies();
+  }
 }
 function _fmtMbQuota(q){
   if(!q)return '';
@@ -3691,7 +3989,7 @@ async function updateTransferRecipientPreview(){
   card.style.display='flex';
   setEl('transferRecName','User #'+uid);
   const av=document.getElementById('transferRecAvatar');
-  if(av) av.src='/store/api/avatar/'+uid;
+  if(av) av.src=_STORE_PREFIX+'/store/api/avatar/'+uid;
 }
 
 // ── Invite & Referral Page ────────────────────────────
@@ -3776,7 +4074,7 @@ function _prefetchAll(){
   api('/products','GET',null,{silentAuth:true}).then(r=>{if(r.ok){_products=r.data||[];_cats=r.categories||[];_shopLoaded=true;renderCatChips();applyShopFilter();}}).catch(()=>{});
   if(_features.business_enabled!==false) api('/business','GET',null,{silentAuth:true}).then(r=>{if(r.ok)_renderBizState(r);}).catch(()=>{});
   loadDeposit(true);
-  api('/notifications','GET',null,{silentAuth:true}).then(r=>{if(r.ok&&Array.isArray(r.data)){_notifCache=r.data;_updateBellBadgeFromList(_notifCache);}}).catch(()=>{});
+  api('/notifications','GET',null,{silentAuth:true}).then(r=>{if(r.ok&&Array.isArray(r.data)){_notifCache=r.data;_recordNotifIds(_notifCache,false);_updateBellBadgeFromList(_notifCache);}}).catch(()=>{});
   api('/leaderboard?period=weekly','GET',null,{silentAuth:true}).then(r=>{if(r.ok)_lbCache.weekly=r;}).catch(()=>{});
   api('/leaderboard?period=monthly','GET',null,{silentAuth:true}).then(r=>{if(r.ok)_lbCache.monthly=r;}).catch(()=>{});
   if(!_isGuest){
@@ -3790,6 +4088,14 @@ function _prefetchAll(){
   await Promise.all([loadShopInfo(),loadMe()]);
   _prefetchAll();
   syncLangLabel();
+  if(_INITIAL_PAGE && _INITIAL_PAGE !== 'home' && document.getElementById(_INITIAL_PAGE + 'Page')){
+    goTo(_INITIAL_PAGE);
+  }
+  if(_isGuest){
+    [350, 1200, 2600].forEach(ms => setTimeout(() => {
+      if(_isGuest && _syncTelegramBridge()) loadMe(true).then(() => { if(!_isGuest)_prefetchAll(); });
+    }, ms));
+  }
   window.addEventListener('autostore:langchange',syncLangLabel);
   window._arInt=setInterval(()=>{
     if(document.hidden)return;
@@ -3799,8 +4105,12 @@ function _prefetchAll(){
     else if(_curPage==='deposit')loadDeposit(true);
     else if(_curPage==='transfer'&&!_isGuest)loadTransfer();
   },15000);
-  setInterval(()=>{if(!document.hidden&&_curPage==='home')loadBroadcast();},30000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{loadMe(true);if(_curPage==='home')loadHomeOrders();else if(_curPage==='deposit')loadDeposit(true);},400);});
+  setInterval(()=>{
+    if(document.hidden)return;
+    if(_curPage==='home')loadBroadcast();
+    _syncNotifFeed(true);
+  },30000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{loadMe(true);_syncNotifFeed(true);if(_curPage==='home')loadHomeOrders();else if(_curPage==='deposit')loadDeposit(true);},400);});
 })();
 </script>
 <script src="/static/i18n.js?v=1"></script>

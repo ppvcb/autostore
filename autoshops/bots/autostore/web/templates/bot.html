@@ -179,60 +179,6 @@
   </div>
 </div>
 
-<!-- ═══ Quota usage against the assigned package ═══ -->
-<div class="card border-0 shadow-sm mb-4" id="bs-quota-card" style="display:none;">
-  <div class="card-body py-3 px-4">
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-      <span class="fw-semibold" style="font-size:0.9rem;">
-        <i class="fa-solid fa-layer-group me-1" style="color:#7c3aed;"></i>
-        Package usage — <span id="bs-quota-name">—</span>
-      </span>
-      <span class="badge rounded-pill" id="bs-quota-kind"
-            style="background:#7c3aed;color:#fff;font-size:0.62rem;padding:3px 9px;"></span>
-    </div>
-
-    <div id="bs-quota-warn" class="alert alert-danger py-2 mb-3" style="display:none;font-size:0.82rem;"></div>
-
-    <div class="row g-3">
-      <div class="col-md-4">
-        <div class="d-flex justify-content-between small mb-1">
-          <span>CPU</span><span id="bs-quota-cpu-txt">—</span>
-        </div>
-        <div class="progress" style="height:8px;">
-          <div id="bs-quota-cpu" class="progress-bar" style="width:0%;background:#e63946;transition:width .6s;"></div>
-        </div>
-      </div>
-      <div class="col-md-4">
-        <div class="d-flex justify-content-between small mb-1">
-          <span>RAM</span><span id="bs-quota-ram-txt">—</span>
-        </div>
-        <div class="progress" style="height:8px;">
-          <div id="bs-quota-ram" class="progress-bar" style="width:0%;background:#4361ee;transition:width .6s;"></div>
-        </div>
-      </div>
-      <div class="col-md-4">
-        <div class="d-flex justify-content-between small mb-1">
-          <span>Storage</span><span id="bs-quota-storage-txt">—</span>
-        </div>
-        <div class="progress" style="height:8px;">
-          <div id="bs-quota-storage" class="progress-bar" style="width:0%;background:#06d6a0;transition:width .6s;"></div>
-        </div>
-      </div>
-    </div>
-
-    {% if is_super_admin() %}
-    <div class="d-flex align-items-center gap-2 mt-3 pt-3 border-top small">
-      <input type="checkbox" id="bs-autostop" onchange="toggleAutoStop(this.checked)"
-             style="cursor:pointer;">
-      <label for="bs-autostop" style="cursor:pointer;margin:0;">
-        Auto-stop the bot when a quota is exceeded
-      </label>
-      <span class="text-muted" id="bs-autostop-state"></span>
-    </div>
-    {% endif %}
-  </div>
-</div>
-
 {% if not active_tenant() and is_super_admin() %}
 <!-- ═══ Cron Job Keep-Alive Box (Super Admin Host Only) ═══ -->
 <div class="card border-0 shadow-sm mb-4"
@@ -265,28 +211,6 @@
                          padding:3px 8px;font-size:0.68rem;cursor:pointer;">
             <i class="fa-solid fa-copy"></i>
           </button>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-{% else %}
-<!-- ═══ Cloud Auto-Keepalive & Quota Guard Status (Isolated Container) ═══ -->
-<div class="card border-0 shadow-sm mb-4"
-     style="border-left:4px solid #673de6 !important;background:linear-gradient(135deg,#faf8ff 0%,#f3eefe 100%);">
-  <div class="card-body py-3 px-4">
-    <div class="d-flex align-items-center gap-3">
-      <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
-           style="width:38px;height:38px;background:#ebe4ff;">
-        <i class="fa-solid fa-shield-heart" style="color:#673de6;font-size:1rem;"></i>
-      </div>
-      <div class="flex-grow-1 min-w-0">
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-          <span class="fw-semibold" style="color:#4c1d95;font-size:0.9rem;">24/7 Cloud Auto-Keepalive</span>
-          <span class="badge rounded-pill" style="background:#673de6;color:#fff;font-size:0.62rem;padding:2px 8px;">Strict Quota Sandbox</span>
-        </div>
-        <div class="text-muted small mt-1">
-          Your bot runs inside an isolated container monitored 24/7. If CPU or RAM exceeds your package limit, it automatically restarts to stay online safely.
         </div>
       </div>
     </div>
@@ -352,18 +276,6 @@
                 onclick="switchTab('log')">
           <i class="fa-solid fa-scroll me-1"></i>bot.log
         </button>
-        {% if not active_tenant() and is_super_admin() %}
-        <button id="tab-term-btn"
-                class="btn btn-sm btn-outline-secondary"
-                onclick="switchTab('terminal')">
-          <i class="fa-solid fa-terminal me-1"></i>Terminal
-        </button>
-        {% elif active_tenant() and active_tenant().get('allow_terminal') %}
-        <a href="{{ panel_prefix() }}/admin/terminal"
-           class="btn btn-sm btn-outline-dark">
-          <i class="fa-solid fa-terminal me-1"></i>Terminal
-        </a>
-        {% endif %}
       </div>
       <!-- Log tab actions -->
       <div id="log-actions" class="d-flex gap-2">

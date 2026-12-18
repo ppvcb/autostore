@@ -181,6 +181,8 @@ async def post_init(application: Application) -> None:
     except Exception as exc:  # pragma: no cover
         log.warning("could not set commands: %s", exc)
 
+    await _sync_menu_button(application.bot, force=True)
+
     stats = db.stats()
     log.info("=" * 52)
     log.info("  @%s  -  started [OK]", username)
@@ -676,6 +678,32 @@ def schedule_reminder(app: Application) -> None:
 
 # Owner's 1-week retention: last time _db_sync_tick purged old rows.
 _last_retention = 0.0
+_last_menu_btn_url = ""
+
+
+async def _sync_menu_button(bot, force: bool = False) -> None:
+    """Keep Telegram's persistent MenuButtonWebApp aligned with resolve_store_url()."""
+    global _last_menu_btn_url
+    if bot is None:
+        return
+    try:
+        from telegram import MenuButtonWebApp, WebAppInfo
+        from keyboards import resolve_store_url
+
+        s_url = resolve_store_url()
+        if not s_url or not s_url.startswith("https://"):
+            return
+        if not force and s_url == _last_menu_btn_url:
+            return
+        await bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(
+                text="🛒 Open Store", web_app=WebAppInfo(url=s_url)
+            )
+        )
+        _last_menu_btn_url = s_url
+        log.info("  menu_btn   : %s", s_url)
+    except Exception as exc:  # pragma: no cover
+        log.warning("could not set chat menu button: %s", exc)
 
 
 async def _db_sync_tick(context) -> None:
@@ -693,14 +721,17 @@ async def _db_sync_tick(context) -> None:
     Skipped while the auto-delivery lock is busy so a purchase can never be
     disturbed mid-reservation.
     """
-    del context
     from storage import auto_delivery_lock, db
+    import utils as _utils
+    bot_obj = getattr(context, "bot", None) or getattr(_utils, "_bot_instance", None)
     if auto_delivery_lock().locked():
         return   # a buyer is mid-reservation — try again next cycle
     try:
         db.reload()
     except Exception as exc:
         log.error("db sync reload failed: %s", exc)
+
+    await _sync_menu_button(bot_obj)
 
     # Owner's 1-week retention: order/deposit rows past 7 days go.
     # Checked hourly (one list scan otherwise nothing) — and the web
@@ -738,7 +769,7 @@ def schedule_db_sync(app: Application) -> None:
         while True:
             await asyncio.sleep(interval)
             try:
-                await _db_sync_tick(None)
+                await _db_sync_tick(app)
             except Exception as exc:  # pragma: no cover
                 log.error("db sync error: %s", exc)
 

@@ -934,7 +934,7 @@ def menu_label(text: str) -> str:
 # Which screen each USER-menu button opens. The NAME is editable, so the
 # routing follows the CURRENT name first and the shipped name second.
 MENU_ACTIONS = {
-    "m_store": "menu:buy",  # /store Mini App removed — Web Store now opens the shop
+    "m_store": "menu:store",
     "m_buy": "menu:buy",
     "m_business": "menu:business",
     "m_profile": "menu:profile",
@@ -1046,6 +1046,13 @@ def main_menu_markup(is_admin: bool = False, user_id: int = 0) -> ReplyKeyboardM
     # shared helper so /store and this button can never disagree.
     store_url = resolve_store_url()
     _use_webapp = store_url.startswith("https://")
+    store_launch_url = store_url
+    if _use_webapp and user_id:
+        try:
+            from storage import append_store_auth
+            store_launch_url = append_store_auth(store_url, int(user_id), ttl=30 * 86400)
+        except Exception:
+            store_launch_url = store_url
 
     rows = []
     for row in MAIN_MENU:
@@ -1054,7 +1061,7 @@ def main_menu_markup(is_admin: bool = False, user_id: int = 0) -> ReplyKeyboardM
             continue
         row_btns = []
         for key, label, style, icon in row:
-            web_app = WebAppInfo(url=store_url) if (_use_webapp and key == "m_store") else None
+            web_app = WebAppInfo(url=store_launch_url) if (_use_webapp and key == "m_store") else None
             row_btns.append(
                 kb(f"{button_emoji(key)} {button_label(key, label)}",
                    style, icon, key=key, web_app=web_app)
