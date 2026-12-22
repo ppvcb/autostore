@@ -169,7 +169,8 @@
       "active_model": ""
     },
     "ai_models": [],
-    "shop_name": "AlphaShop"
+    "shop_name": "AlphaShop",
+    "sms_webhook_secret": "b495b0d41547338eb65076e557e12acc2619e13f9b53e384"
   },
   "categories": [
     {

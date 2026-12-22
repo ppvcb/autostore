@@ -211,6 +211,22 @@ def login_required(f):
                     t_auth = {}
                 t_auth[tid] = True
                 session["tenant_auth"] = t_auth
+                try:
+                    from web import security_kit as _sk
+                    sid = _secrets.token_hex(16)
+                    ip = (request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote_addr or "")[:64]
+                    ua = request.headers.get("User-Agent", "")[:180]
+                    ep = _sk.register_session(tid, sid, "super-preview", ip, ua)
+                    t_ep = session.get("tenant_epochs")
+                    if not isinstance(t_ep, dict): t_ep = {}
+                    t_ep[tid] = ep
+                    session["tenant_epochs"] = t_ep
+                    t_sid = session.get("tenant_sids")
+                    if not isinstance(t_sid, dict): t_sid = {}
+                    t_sid[tid] = sid
+                    session["tenant_sids"] = t_sid
+                except Exception:
+                    pass
                 if "_csrf_token" not in session:
                     session["_csrf_token"] = _secrets.token_hex(16)
                 session.modified = True

@@ -50,6 +50,36 @@ def _mysql_fire(fn, *args, **kwargs):
     threading.Thread(target=_run, daemon=True).start()
 
 
+try:
+    import fcntl as _fcntl
+except ImportError:
+    _fcntl = None
+
+
+class _CrossProcessLock:
+    def __init__(self, target_path: str):
+        self.lockfile = f"{target_path}.flock"
+        self.fd = None
+
+    def __enter__(self):
+        if _fcntl:
+            try:
+                self.fd = os.open(self.lockfile, os.O_CREAT | os.O_RDWR, 0o666)
+                _fcntl.flock(self.fd, _fcntl.LOCK_EX)
+            except Exception:
+                pass
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if self.fd is not None and _fcntl:
+            try:
+                _fcntl.flock(self.fd, _fcntl.LOCK_UN)
+                os.close(self.fd)
+            except Exception:
+                pass
+
+
+
 def _mysql_cfg(settings: dict) -> dict:
     """Return the MySQL config for the bot-side real-time sync, else None.
 
@@ -132,6 +162,12 @@ DEFAULT_SETTINGS = {
     "business_min_qty": 1000,
     "business_discount": 10.0,  # % off retail price, auto-applied
     "business_packs": [1000, 2000, 3000, 10000],
+    "business_packages": [
+        {"id": "bronze", "name": "Bronze Reseller", "min_deposit": 500, "discount_pct": 5.0, "badge": "🥉", "desc": "Starter reseller wholesale tier"},
+        {"id": "silver", "name": "Silver VIP", "min_deposit": 2000, "discount_pct": 10.0, "badge": "🥈", "desc": "Popular reseller wholesale tier"},
+        {"id": "gold", "name": "Gold Wholesaler", "min_deposit": 5000, "discount_pct": 15.0, "badge": "🥇", "desc": "High volume wholesale orders"},
+        {"id": "platinum", "name": "Platinum Enterprise", "min_deposit": 10000, "discount_pct": 25.0, "badge": "💎", "desc": "Maximum wholesale tier"},
+    ],
     # ---- Storefront Live Tools, Redeem & Referral ----
     "tools_2fa_enabled": True,
     "tools_proxy_enabled": True,
@@ -1557,9 +1593,10 @@ class Database:
     def _sync_save(self) -> None:
         """Synchronous save called via asyncio.to_thread — never blocks event loop."""
         with self.lock:
-            self._merge_all_from_disk()
-            self._dump()
-            self._save_mysql_cfg()
+            with _CrossProcessLock(self.path):
+                self._merge_all_from_disk()
+                self._dump()
+                self._save_mysql_cfg()
             # MySQL is the source of truth — mirror every save there so the
             # database never lags behind the in-memory state. Fire-and-forget
             # so the bot / web panel never wait on the network.

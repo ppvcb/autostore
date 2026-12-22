@@ -371,10 +371,11 @@ def _store_features() -> dict:
         except Exception:
             pass
     return {
-        "business_enabled": db.setting("business_enabled") is not False,
+        "business_enabled": True,
         "business_min_qty": max(1, int(db.setting("business_min_qty") or 5)),
         "business_discount": max(0.0, min(100.0, safe_float(db.setting("business_discount") or 10.0))),
         "business_packs": packs or [5, 10, 25, 50, 100],
+        "business_packages": db.setting("business_packages") or [],
         "tools_2fa_enabled": db.setting("tools_2fa_enabled") is not False,
         "tools_proxy_enabled": db.setting("tools_proxy_enabled") is not False,
         "tools_number_enabled": db.setting("tools_number_enabled") is not False,
@@ -2008,7 +2009,7 @@ def _fetch_provider_quota_api(quota_api_url: str, provider: str = "") -> dict | 
         if not ok_q:
             return {"source": "provider_api", "error": err_q}
         import requests as _req
-        resp = _req.get(url, timeout=5.0, headers={"Accept": "application/json", "User-Agent": "AutoStoreProxyCheck/1.0"})
+        resp = _req.get(url, timeout=5.0, headers={"Accept": "application/json", "User-Agent": "AutoStoreProxyCheck/1.0"}, allow_redirects=False)
         if resp.status_code >= 400:
             return {"source": "provider_api", "error": f"HTTP {resp.status_code}"}
         data = resp.json()
@@ -2587,8 +2588,10 @@ def tool_totp_vault():
         out = []
         for k in keys:
             try:
+                from web import security_kit as _sk
+                raw_sec = _sk.decrypt_secret(k.get("secret", ""))
                 code, rem = _compute_totp(
-                    k.get("secret", ""),
+                    raw_sec,
                     digits=int(k.get("digits") or 6),
                     period=int(k.get("period") or 30),
                     algo=str(k.get("algo") or "SHA1"),
@@ -2623,10 +2626,11 @@ def tool_totp_vault():
     label = user_label if (user_label and user_label.lower() != "account") else (parsed["label"] or user_label or "Account")
     if len(keys) >= 25:
         return jsonify({"ok": False, "error": "Vault limit (25 accounts) reached"}), 400
+    from web import security_kit as _sk
     item = {
         "id": "k_" + secrets.token_hex(5),
         "label": label,
-        "secret": parsed["secret"],
+        "secret": _sk.encrypt_secret(parsed["secret"]),
         "digits": parsed["digits"],
         "period": parsed["period"],
         "algo": parsed["algo"],
@@ -2669,9 +2673,18 @@ def tool_totp_vault_delete(key_id):
     return jsonify({"ok": True})
 
 
+_PROXY_CHECK_LIMITS = {}
+
 @store_api.route("/tools/proxy-check", methods=["POST"])
 def tool_proxy_check():
     db.reload()
+    _now = time.time()
+    _ip = (request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote_addr or "?")[:64]
+    _recent = [t for t in _PROXY_CHECK_LIMITS.get(_ip, []) if _now - t < 60]
+    if len(_recent) >= 12:
+        return jsonify({"ok": False, "error": "Rate limit reached. Please wait a minute."}), 429
+    _recent.append(_now)
+    _PROXY_CHECK_LIMITS[_ip] = _recent
     if not _store_features()["tools_proxy_enabled"]:
         return jsonify({"ok": False, "error": "Proxy check tool is disabled by store admin."}), 403
     tg = _get_tg_user()
@@ -2813,6 +2826,7 @@ def business_catalog():
         "min_qty": min_qty,
         "discount": disc,
         "packs": features["business_packs"],
+        "packages": features.get("business_packages") or [],
         "categories": cats,
         "currency": db.currency,
         "products": items,
@@ -3358,3 +3372,21 @@ def cart_checkout():
         "orders": out_orders,
     })
 
+@store_api.route("/cart/coupon", methods=["POST"])
+def cart_check_coupon():
+    body = request.get_json(force=True, silent=True) or {}
+    code = str(body.get("code") or "").strip().upper()
+    if not code:
+        return jsonify({"ok": False, "error": "Enter a coupon code"}), 400
+    db.reload()
+    promo = db.promo_code(code)
+    if not promo:
+        return jsonify({"ok": False, "error": "Invalid or expired coupon code"}), 404
+    disc_pct = max(0.0, min(100.0, safe_float(promo.get("discount_pct") or promo.get("discount") or promo.get("percent") or 0.0)))
+    return jsonify({
+        "ok": True,
+        "code": code,
+        "discount_pct": disc_pct,
+        "discount_percent": disc_pct,
+        "message": f"Coupon applied: {disc_pct}% discount",
+    })

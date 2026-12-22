@@ -332,3 +332,61 @@ def check_custom_domain_dns(raw_domain: str) -> dict:
         return {"ok": False, "domain": host, "resolved": False, "ips": [], "error": "DNS lookup failed — check A/CNAME record"}
     except Exception as exc:
         return {"ok": False, "domain": host, "resolved": False, "ips": [], "error": str(exc)[:120]}
+
+
+# ---------------------------------------------------------------
+#  Authenticated Secret Encryption (Pure Stdlib)
+# ---------------------------------------------------------------
+def _derive_enc_key(salt: bytes) -> bytes:
+    import os as _os
+    master = _os.environ.get("FLASK_SECRET_KEY") or _os.environ.get("SUPER_ADMIN_TOKEN") or "autostore-secure-vault-key"
+    return hashlib.pbkdf2_hmac("sha256", master.encode("utf-8"), salt, 10000, dklen=32)
+
+
+def encrypt_secret(plain_text: str) -> str:
+    if not plain_text:
+        return ""
+    if str(plain_text).startswith("enc:"):
+        return plain_text
+    salt = secrets.token_bytes(16)
+    key = _derive_enc_key(salt)
+    raw = str(plain_text).encode("utf-8")
+    keystream = bytearray()
+    counter = 0
+    while len(keystream) < len(raw):
+        block = hmac.new(key, salt + struct.pack(">I", counter), hashlib.sha256).digest()
+        keystream.extend(block)
+        counter += 1
+    ciphertext = bytes(a ^ b for a, b in zip(raw, keystream[:len(raw)]))
+    tag = hmac.new(key, salt + ciphertext, hashlib.sha256).digest()[:16]
+    blob = salt + tag + ciphertext
+    return "enc:" + base64.urlsafe_b64encode(blob).decode("ascii")
+
+
+def decrypt_secret(cipher_text: str) -> str:
+    if not cipher_text:
+        return ""
+    if not str(cipher_text).startswith("enc:"):
+        return str(cipher_text)
+    try:
+        blob = base64.urlsafe_b64decode(str(cipher_text)[4:].encode("ascii"))
+        if len(blob) < 32:
+            return ""
+        salt = blob[:16]
+        tag = blob[16:32]
+        ciphertext = blob[32:]
+        key = _derive_enc_key(salt)
+        expected_tag = hmac.new(key, salt + ciphertext, hashlib.sha256).digest()[:16]
+        if not hmac.compare_digest(tag, expected_tag):
+            return ""
+        keystream = bytearray()
+        counter = 0
+        while len(keystream) < len(ciphertext):
+            block = hmac.new(key, salt + struct.pack(">I", counter), hashlib.sha256).digest()
+            keystream.extend(block)
+            counter += 1
+        raw = bytes(a ^ b for a, b in zip(ciphertext, keystream[:len(ciphertext)]))
+        return raw.decode("utf-8")
+    except Exception:
+        return ""
+

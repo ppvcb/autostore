@@ -320,74 +320,121 @@
           After deploying to production, use the <code>https://yourdomain.com/store</code> format.
         </div>
       </div>
-      <div class="form-check mb-3">
-        <input type="checkbox" class="form-check-input" id="g-maintenance">
-        <label class="form-check-label" for="g-maintenance">Maintenance Mode</label>
-      </div>
-
-      <!-- Business (reseller) — merged in from its own tab: it was only
-           four fields, never worth a page of its own. -->
-      <div class="card mb-3" style="border-left:4px solid #10b981 !important;background:#f8f9fb;">
+      <!-- 3. Bot Controller & Controls (Directly below Mini App URL) -->
+      <div class="card mb-3 border-0 shadow-sm" style="border-left:4px solid #4361ee !important;background:#f8faff;">
         <div class="card-body py-3">
-          <div class="fw-semibold mb-2" style="color:#10b981;">💼 Business (Reseller)</div>
-          <div class="form-text mt-0 mb-2">Wholesale pricing + quick packs for resellers</div>
-          <div class="mb-3">
-            <div class="form-check form-switch">
-              <input class="form-check-input" type="checkbox" id="biz-enabled">
-              <label class="form-check-label" for="biz-enabled">Business section ON</label>
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <div class="fw-semibold" style="color:#4361ee;"><i class="fa-solid fa-robot me-1"></i>Bot Controller &amp; Controls</div>
+            <span class="badge bg-light text-primary border" id="g-bot-token-status">Checking…</span>
+          </div>
+          <div class="form-text mt-0 mb-3">Live bot credentials, server connection, and operational mode controls</div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Bot Token</label>
+              <input type="text" class="form-control" id="g-bot-token"
+                     placeholder="1234567890:AAF…"
+                     autocomplete="off" style="font-family:monospace;font-size:0.85rem;">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Admin Telegram ID</label>
+              <input type="text" class="form-control" id="g-admin-id"
+                     placeholder="1234567890"
+                     autocomplete="off" style="font-family:monospace;font-size:0.85rem;">
+              <div class="form-text">
+                Current: <span id="g-admin-id-current" class="text-muted">—</span>
+                <span id="g-admin-id-hint" class="text-warning ms-1" style="display:none;">
+                  <i class="fa-solid fa-circle-info"></i> Not set — first /start user becomes admin
+                </span>
+              </div>
             </div>
           </div>
-          <div class="row g-3">
-            <div class="col-md-4">
-              <label class="form-label fw-semibold">Min Qty</label>
-              <input type="number" class="form-control" id="biz-min" min="1" placeholder="1000">
+
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 p-2 rounded-2 mb-3 bg-white border">
+            <div>
+              <label class="form-check-label fw-semibold" for="g-maintenance">
+                <i class="fa-solid fa-wrench text-warning me-1"></i>Maintenance Mode
+              </label>
+              <div class="text-muted small" style="font-size:11px;">When active, only admins can use the bot. Customers see a maintenance alert.</div>
             </div>
-            <div class="col-md-4">
-              <label class="form-label fw-semibold">Discount (%)</label>
-              <input type="number" class="form-control" id="biz-disc" min="0" max="100" step="0.5" placeholder="10">
+            <div class="form-check form-switch m-0">
+              <input type="checkbox" class="form-check-input" id="g-maintenance" style="cursor:pointer;width:2.4em;height:1.2em;">
             </div>
-            <div class="col-md-4">
-              <label class="form-label fw-semibold">Packs</label>
-              <input type="text" class="form-control" id="biz-packs" placeholder="1000, 2000, 5000">
-            </div>
+          </div>
+
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm btn-success" onclick="saveBotCredentials()">
+              <i class="fa-solid fa-rotate me-1"></i>Save &amp; Restart Bot
+            </button>
+            <span id="g-cred-status" class="small text-muted"></span>
           </div>
         </div>
       </div>
 
-      <button class="btn btn-primary mb-4" onclick="saveGeneral()"><i class="fa-solid fa-save me-1"></i>Save General</button>
-
-      <hr>
-      <!-- Bot Credentials — editable -->
-      <h6 class="mb-3 mt-2" style="color:#3a0ca3;">
-        <i class="fa-solid fa-robot me-1"></i>Bot Credentials
-      </h6>
-      <div class="row g-3 mb-3">
-        <div class="col-md-6">
-          <label class="form-label small fw-semibold">Bot Token</label>
-          <input type="text" class="form-control" id="g-bot-token"
-                 placeholder="1234567890:AAF…"
-                 autocomplete="off" style="font-family:monospace;font-size:0.85rem;">
-          <div class="form-text">Current: <span id="g-bot-token-status" class="text-muted">—</span></div>
-        </div>
-        <div class="col-md-6">
-          <label class="form-label small fw-semibold">Admin Telegram ID</label>
-          <input type="text" class="form-control" id="g-admin-id"
-                 placeholder="1234567890"
-                 autocomplete="off" style="font-family:monospace;font-size:0.85rem;">
-          <div class="form-text">
-            Current: <span id="g-admin-id-current" class="text-muted">—</span>
-            <span id="g-admin-id-hint" class="text-warning ms-1" style="display:none;">
-              <i class="fa-solid fa-circle-info"></i> Not set — first /start user becomes admin
-            </span>
+      <!-- 4. Business & Reseller Packages (Directly below Bot Controller) -->
+      <div class="card mb-3 border-0 shadow-sm" style="border-left:4px solid #10b981 !important;background:#f8f9fb;">
+        <div class="card-body py-3">
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <div>
+              <div class="fw-semibold" style="color:#10b981;"><i class="fa-solid fa-briefcase me-1"></i>Business &amp; Reseller Packages</div>
+              <div class="form-text mt-0">Wholesale pricing, custom reseller package discount % &amp; bulk quick packs</div>
+            </div>
+            <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="fa-solid fa-circle-check me-1"></i>Always Active</span>
           </div>
+
+          <!-- Wholesale Defaults -->
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Default Min Qty</label>
+              <input type="number" class="form-control form-control-sm" id="biz-min" min="1" placeholder="1000">
+              <div class="form-text" style="font-size:10px;">Minimum items for bulk order</div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Base Wholesale Discount (%)</label>
+              <input type="number" class="form-control form-control-sm" id="biz-disc" min="0" max="100" step="0.5" placeholder="10">
+              <div class="form-text" style="font-size:10px;">Flat wholesale discount %</div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Quick Bulk Packs</label>
+              <input type="text" class="form-control form-control-sm" id="biz-packs" placeholder="1000, 2000, 5000">
+              <div class="form-text" style="font-size:10px;">Preset order amounts</div>
+            </div>
+          </div>
+
+          <!-- Reseller Packages & Tiers Builder -->
+          <div class="border rounded-3 p-3 bg-white mb-2">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+              <div class="fw-semibold small"><i class="fa-solid fa-tags text-success me-1"></i>Reseller Tier Packages &amp; Discount Configuration</div>
+              <button type="button" class="btn btn-sm btn-outline-success py-1 px-2" style="font-size:11px;" onclick="addResellerPackageRow()">
+                <i class="fa-solid fa-plus me-1"></i>Add Package Tier
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0" style="font-size:12px;">
+                <thead class="table-light">
+                  <tr>
+                    <th style="width:36px;">Icon</th>
+                    <th>Package / Tier Name</th>
+                    <th style="width:130px;">Min Deposit (TK)</th>
+                    <th style="width:120px;">Discount (%)</th>
+                    <th>Perks / Note</th>
+                    <th style="width:50px;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="reseller-packages-tbody">
+                  <!-- Dynamically populated -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
         </div>
       </div>
-      <div class="d-flex align-items-center gap-3 flex-wrap">
-        <button class="btn btn-success" onclick="saveBotCredentials()">
-          <i class="fa-solid fa-key me-1"></i>Save &amp; Restart Bot
-        </button>
-        <span id="g-cred-status" class="small text-muted"></span>
-      </div>
+
+      <!-- Save General Settings Button -->
+      <button class="btn btn-primary" onclick="saveGeneral()">
+        <i class="fa-solid fa-save me-1"></i>Save General Settings
+      </button>
 
 
     </div>
@@ -919,6 +966,54 @@
         </div>
       </div>
 
+      <!-- Modal: Match SMS to Deposit -->
+      <div class="modal fade" id="smsMatchModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h6 class="modal-title fw-bold"><i class="fa-solid fa-link text-primary me-2"></i>Match SMS to Deposit</h6>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              <p class="small text-muted mb-2">Enter the Deposit ID or reference code from the customer deposit request to link and credit this transaction automatically.</p>
+              <label class="form-label small fw-semibold">Deposit ID *</label>
+              <input type="text" class="form-control" id="smsMatchDepInput" placeholder="e.g. 1042 or dep_abc123">
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+              <button type="button" class="btn btn-sm btn-primary" onclick="submitSmsMatch()">
+                <i class="fa-solid fa-check me-1"></i>Match & Credit
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Export/Import Bot Buttons JSON -->
+      <div class="modal fade" id="kbJsonModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h6 class="modal-title fw-bold" id="kbJsonModalTitle"><i class="fa-solid fa-code text-primary me-2"></i>Buttons JSON</h6>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              <p class="small text-muted mb-2" id="kbJsonModalDesc">Export or import full button names, emojis, and layouts as JSON.</p>
+              <textarea class="form-control font-monospace" id="kbJsonTextarea" rows="10" style="font-size:12px;"></textarea>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+              <button type="button" class="btn btn-sm btn-outline-primary" id="kbJsonCopyBtn" onclick="kbCopyJson()">
+                <i class="fa-solid fa-copy me-1"></i>Copy JSON
+              </button>
+              <button type="button" class="btn btn-sm btn-primary" id="kbJsonSaveBtn" style="display:none;" onclick="kbSubmitImportJson()">
+                <i class="fa-solid fa-cloud-arrow-up me-1"></i>Apply & Save
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
         <div>
           <h6 class="mb-1"><i class="fa-solid fa-sliders me-2"></i>Button Editor</h6>
@@ -928,6 +1023,22 @@
           </p>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Presets
+            </button>
+            <ul class="dropdown-menu shadow">
+              <li><a class="dropdown-item" href="javascript:void(0)" onclick="kbApplyPreset('store')">🛒 Store / Retail Preset</a></li>
+              <li><a class="dropdown-item" href="javascript:void(0)" onclick="kbApplyPreset('wholesale')">📦 Wholesale / Reseller Preset</a></li>
+              <li><a class="dropdown-item" href="javascript:void(0)" onclick="kbApplyPreset('support')">📞 Support / Helpdesk Preset</a></li>
+            </ul>
+          </div>
+          <button class="btn btn-sm btn-outline-secondary" onclick="kbOpenExportModal()" title="Export buttons as JSON">
+            <i class="fa-solid fa-file-export me-1"></i>Export JSON
+          </button>
+          <button class="btn btn-sm btn-outline-secondary" onclick="kbOpenImportModal()" title="Import buttons from JSON">
+            <i class="fa-solid fa-file-import me-1"></i>Import JSON
+          </button>
           <button class="btn btn-outline-success" onclick="nextEmojiAll(this)"
                   title="Give every button — and every emoji in the bot's messages — a fresh Premium picture. The four brand logos stay as they are.">
             <i class="fa-solid fa-shuffle me-1"></i>Next Emoji
@@ -1797,8 +1908,6 @@ async function loadSettings() {
   }
 
   // ---- Business (reseller) ----
-  const bizEnabled = document.getElementById('biz-enabled');
-  if (bizEnabled) bizEnabled.checked = settingsData.business_enabled !== false;
   const bizMin = document.getElementById('biz-min');
   if (bizMin) bizMin.value = settingsData.business_min_qty || 1000;
   const bizDisc = document.getElementById('biz-disc');
@@ -1807,6 +1916,17 @@ async function loadSettings() {
   const bizPacks = document.getElementById('biz-packs');
   if (bizPacks) bizPacks.value =
     (settingsData.business_packs || [1000, 2000, 3000, 10000]).join(', ');
+
+  // ---- Reseller Packages & Tier Builder ----
+  _resellerPackages = Array.isArray(settingsData.business_packages) && settingsData.business_packages.length
+    ? JSON.parse(JSON.stringify(settingsData.business_packages))
+    : [
+        { id: 'bronze', name: 'Bronze Reseller', min_deposit: 500, discount_pct: 5, badge: '🥉', desc: 'Starter wholesale tier' },
+        { id: 'silver', name: 'Silver VIP', min_deposit: 2000, discount_pct: 10, badge: '🥈', desc: 'Popular reseller tier' },
+        { id: 'gold', name: 'Gold Wholesaler', min_deposit: 5000, discount_pct: 15, badge: '🥇', desc: 'High volume wholesale orders' },
+        { id: 'platinum', name: 'Platinum Enterprise', min_deposit: 10000, discount_pct: 25, badge: '💎', desc: 'Maximum wholesale tier' },
+      ];
+  renderResellerPackages();
 
   // ---- bKash SMS webhook secret (show the value actually in force) ----
   renderSmsSecretState(
@@ -2259,6 +2379,82 @@ function validateStoreUrl(val) {
   }
 }
 
+let _resellerPackages = [];
+
+function renderResellerPackages() {
+  const tbody = document.getElementById('reseller-packages-tbody');
+  if (!tbody) return;
+  if (!_resellerPackages.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">No reseller tiers configured. Click "+ Add Package Tier" to add one.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = _resellerPackages.map((pkg, idx) => `
+    <tr>
+      <td>
+        <input type="text" class="form-control form-control-sm text-center p-0" style="width:34px;"
+               value="${escHtml(pkg.badge || '⭐')}" maxlength="4"
+               onchange="updateResellerPkg(${idx}, 'badge', this.value)">
+      </td>
+      <td>
+        <input type="text" class="form-control form-control-sm fw-semibold"
+               value="${escHtml(pkg.name || '')}" placeholder="Tier Name"
+               onchange="updateResellerPkg(${idx}, 'name', this.value)">
+      </td>
+      <td>
+        <div class="input-group input-group-sm">
+          <input type="number" class="form-control form-control-sm"
+                 value="${pkg.min_deposit != null ? pkg.min_deposit : 0}" min="0" step="100"
+                 onchange="updateResellerPkg(${idx}, 'min_deposit', parseFloat(this.value)||0)">
+          <span class="input-group-text py-0 px-1" style="font-size:11px;">TK</span>
+        </div>
+      </td>
+      <td>
+        <div class="input-group input-group-sm">
+          <input type="number" class="form-control form-control-sm text-success fw-bold"
+                 value="${pkg.discount_pct != null ? pkg.discount_pct : 10}" min="0" max="100" step="0.5"
+                 onchange="updateResellerPkg(${idx}, 'discount_pct', parseFloat(this.value)||0)">
+          <span class="input-group-text py-0 px-1 text-success fw-bold" style="font-size:11px;">%</span>
+        </div>
+      </td>
+      <td>
+        <input type="text" class="form-control form-control-sm text-muted"
+               value="${escHtml(pkg.desc || '')}" placeholder="Perks description"
+               onchange="updateResellerPkg(${idx}, 'desc', this.value)">
+      </td>
+      <td class="text-center">
+        <button type="button" class="btn btn-sm btn-outline-danger p-0" style="width:26px;height:26px;"
+                onclick="removeResellerPackageRow(${idx})" title="Remove tier">
+          <i class="fa-solid fa-trash" style="font-size:11px;"></i>
+        </button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function updateResellerPkg(idx, field, val) {
+  if (!_resellerPackages[idx]) return;
+  _resellerPackages[idx][field] = val;
+}
+
+function addResellerPackageRow() {
+  const nextNum = _resellerPackages.length + 1;
+  _resellerPackages.push({
+    id: 'tier_' + Date.now(),
+    name: 'VIP Tier ' + nextNum,
+    min_deposit: 1000 * nextNum,
+    discount_pct: Math.min(40, 5 * nextNum),
+    badge: '💎',
+    desc: 'Wholesale tier with ' + Math.min(40, 5 * nextNum) + '% discount',
+  });
+  renderResellerPackages();
+}
+
+function removeResellerPackageRow(idx) {
+  if (!confirm('Remove this reseller package tier?')) return;
+  _resellerPackages.splice(idx, 1);
+  renderResellerPackages();
+}
+
 async function saveGeneral() {
   const storeUrlInput = document.getElementById('g-store-url');
   const bizPacksEl = document.getElementById('biz-packs');
@@ -2269,13 +2465,13 @@ async function saveGeneral() {
     welcome: document.getElementById('g-welcome').value,
     maintenance: document.getElementById('g-maintenance').checked,
     store_url: (storeUrlInput ? storeUrlInput.value : '').trim(),
-    // Business (reseller) lives here now — one Save for the whole tab.
-    business_enabled: document.getElementById('biz-enabled').checked,
+    business_enabled: true,
     business_min_qty: parseInt(document.getElementById('biz-min').value, 10) || 1000,
     business_discount: parseFloat(document.getElementById('biz-disc').value) || 0,
     business_packs: packs.length ? packs : [1000, 2000, 3000, 10000],
+    business_packages: _resellerPackages,
   };
-  await doSave(body, 'General settings saved!');
+  await doSave(body, 'General settings and Reseller packages saved!');
 }
 
 async function saveBotCredentials() {
@@ -3793,6 +3989,113 @@ async function loadButtons() {
   paintFaceMode();
   renderKbBuilder();
   renderButtons();
+  loadButtonAnalytics();
+}
+
+let _btnAnalytics = {};
+async function loadButtonAnalytics() {
+  try {
+    const r = await apiFetch('/admin/api/buttons/analytics');
+    const j = await r.json();
+    if (j.ok && j.analytics) {
+      _btnAnalytics = j.analytics;
+      renderButtons();
+    }
+  } catch(e) {}
+}
+
+async function kbApplyPreset(preset) {
+  if (!confirm('Apply the ' + preset + ' keyboard preset? This will update your bot button emojis and names.')) return;
+  try {
+    const r = await apiFetch('/admin/api/buttons/preset', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({preset: preset}),
+    });
+    const j = await r.json();
+    if (!j.ok) { showToast(j.error || 'Failed to apply preset', 'danger'); return; }
+    showToast(j.message || 'Preset applied!', 'success');
+    loadButtons();
+  } catch(e) { showToast('Network error: ' + e, 'danger'); }
+}
+
+function kbOpenExportModal() {
+  const payload = {
+    button_emojis: (settingsData && settingsData.button_emojis) || {},
+    button_labels: (settingsData && settingsData.button_labels) || {},
+    button_icons: (settingsData && settingsData.button_icons) || {},
+    keyboard_layouts: (settingsData && settingsData.keyboard_layouts) || {},
+  };
+  const ta = document.getElementById('kbJsonTextarea');
+  if (ta) {
+    ta.value = JSON.stringify(payload, null, 2);
+    ta.readOnly = true;
+  }
+  const title = document.getElementById('kbJsonModalTitle');
+  if (title) title.innerHTML = '<i class="fa-solid fa-file-export text-primary me-2"></i>Export Buttons JSON';
+  const desc = document.getElementById('kbJsonModalDesc');
+  if (desc) desc.textContent = 'Copy this JSON to backup or transfer your keyboard configuration:';
+  const copyBtn = document.getElementById('kbJsonCopyBtn');
+  if (copyBtn) copyBtn.style.display = '';
+  const saveBtn = document.getElementById('kbJsonSaveBtn');
+  if (saveBtn) saveBtn.style.display = 'none';
+  const m = window.bootstrap?.Modal?.getOrCreateInstance(document.getElementById('kbJsonModal'));
+  if (m) m.show();
+}
+
+function kbCopyJson() {
+  const ta = document.getElementById('kbJsonTextarea');
+  if (!ta) return;
+  navigator.clipboard.writeText(ta.value).then(() => {
+    showToast('JSON copied to clipboard!', 'success');
+  });
+}
+
+function kbOpenImportModal() {
+  const ta = document.getElementById('kbJsonTextarea');
+  if (ta) {
+    ta.value = '';
+    ta.readOnly = false;
+    ta.placeholder = 'Paste your exported buttons JSON here...';
+  }
+  const title = document.getElementById('kbJsonModalTitle');
+  if (title) title.innerHTML = '<i class="fa-solid fa-file-import text-primary me-2"></i>Import Buttons JSON';
+  const desc = document.getElementById('kbJsonModalDesc');
+  if (desc) desc.textContent = 'Paste a valid button configuration JSON to update bot emojis and layouts:';
+  const copyBtn = document.getElementById('kbJsonCopyBtn');
+  if (copyBtn) copyBtn.style.display = 'none';
+  const saveBtn = document.getElementById('kbJsonSaveBtn');
+  if (saveBtn) saveBtn.style.display = '';
+  const m = window.bootstrap?.Modal?.getOrCreateInstance(document.getElementById('kbJsonModal'));
+  if (m) m.show();
+}
+
+async function kbSubmitImportJson() {
+  const ta = document.getElementById('kbJsonTextarea');
+  const val = (ta && ta.value || '').trim();
+  if (!val) { showToast('Please paste a JSON configuration', 'warning'); return; }
+  let parsed;
+  try {
+    parsed = JSON.parse(val);
+  } catch(e) {
+    showToast('Invalid JSON syntax: ' + e.message, 'danger');
+    return;
+  }
+  try {
+    const r = await apiFetch('/admin/api/buttons/import', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(parsed),
+    });
+    const j = await r.json();
+    if (!j.ok) { showToast(j.error || 'Import failed', 'danger'); return; }
+    showToast(j.message || 'Buttons imported!', 'success');
+    const m = window.bootstrap?.Modal?.getInstance(document.getElementById('kbJsonModal'));
+    if (m) m.hide();
+    loadButtons();
+  } catch(e) {
+    showToast('Network error: ' + e, 'danger');
+  }
 }
 
 function paintPremiumAlarm(err) {
@@ -3854,13 +4157,16 @@ function renderButtons() {
      hint: 'Shared controls (Back, Approve, Next…) used all over the bot',
      match: k => k.startsWith('s_')},
   ];
-  const rowHtml = b => `
+  const rowHtml = b => {
+    const clicks = (_btnAnalytics && _btnAnalytics[b.key]) || 0;
+    return `
     <div class="border rounded-3 p-2 mb-2${b.locked ? ' border-warning-subtle bg-warning-subtle' : ''}">
       <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
         <span class="text-muted small" style="min-width:64px">On screen</span>
         <div class="btn-preview" id="bt-prev-${escHtml(b.key)}"></div>
         <span class="text-muted small">${escHtml(b.title)}</span>
         ${b.locked ? '<span class="badge bg-warning text-dark" title="This is a brand logo — it never changes">🔒 Brand logo — fixed</span>' : ''}
+        ${clicks > 0 ? `<span class="badge bg-light text-primary border" title="Customer taps"><i class="fa-solid fa-arrow-pointer me-1"></i>${clicks} taps</span>` : ''}
       </div>
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <span class="badge bg-secondary text-truncate" style="min-width:130px;max-width:180px" title="${escHtml(b.title)}">${escHtml(b.title)}</span>
@@ -3892,6 +4198,7 @@ function renderButtons() {
         </button>
       </div>
     </div>`;
+  };
   box.innerHTML = GROUPS.map(g => {
     const items = rows.filter(b => g.match(b.key));
     if (!items.length) return '';
@@ -4464,17 +4771,51 @@ async function loadSmsLogs(){
   }catch(_){}
 }
 
-async function matchSmsLog(logId){
-  const depId = window.prompt('Enter the Deposit ID to match & credit:');
-  if(!depId || !depId.trim()) return;
-  const r = await apiFetch('/admin/api/sms/logs/' + encodeURIComponent(logId) + '/match', {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({deposit_id: depId.trim()}),
-  });
-  const j = await r.json();
-  if(!j.ok){ showToast(j.error || 'Match failed', 'danger'); return; }
-  showToast(j.message || 'Matched!', 'success');
-  loadSmsLogs();
+let _currentSmsLogIdToMatch = null;
+
+function matchSmsLog(logId){
+  _currentSmsLogIdToMatch = logId;
+  const inp = document.getElementById('smsMatchDepInput');
+  if(inp) inp.value = '';
+  const modalEl = document.getElementById('smsMatchModal');
+  if(modalEl && window.bootstrap && window.bootstrap.Modal){
+    const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+  } else {
+    const depId = window.prompt('Enter Deposit ID to match:');
+    if(depId && depId.trim()) submitSmsMatchId(logId, depId.trim());
+  }
+}
+
+async function submitSmsMatch(){
+  if(!_currentSmsLogIdToMatch) return;
+  const inp = document.getElementById('smsMatchDepInput');
+  const depId = (inp && inp.value || '').trim();
+  if(!depId){
+    showToast('Please enter a Deposit ID', 'warning');
+    return;
+  }
+  await submitSmsMatchId(_currentSmsLogIdToMatch, depId);
+  const modalEl = document.getElementById('smsMatchModal');
+  if(modalEl && window.bootstrap && window.bootstrap.Modal){
+    const modal = window.bootstrap.Modal.getInstance(modalEl);
+    if(modal) modal.hide();
+  }
+}
+
+async function submitSmsMatchId(logId, depId){
+  try {
+    const r = await apiFetch('/admin/api/sms/logs/' + encodeURIComponent(logId) + '/match', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({deposit_id: depId}),
+    });
+    const j = await r.json();
+    if(!j.ok){ showToast(j.error || 'Match failed', 'danger'); return; }
+    showToast(j.message || 'Matched successfully!', 'success');
+    loadSmsLogs();
+  } catch(e) {
+    showToast('Network error: ' + e, 'danger');
+  }
 }
 
 async function copySmsUrl() {

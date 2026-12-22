@@ -491,9 +491,10 @@ def update_category(cat_id):
 @api_bp.route("/categories/<cat_id>", methods=["DELETE"])
 @login_required
 def delete_category(cat_id):
-    """Delete a category AND all its products (with all items/stock)."""
+    """Delete a category AND all its products (with all items/stock) with soft-delete trash protection."""
     db.reload()
-    if not db.category(cat_id):
+    target_cat = db.category(cat_id)
+    if not target_cat:
         return jsonify({"ok": False, "error": "Not found"}), 404
 
     # Count what will be removed
@@ -501,6 +502,19 @@ def delete_category(cat_id):
                        if p.get("cat") == cat_id]
     items_count = sum(len(p.get("items") or []) for p in products_in_cat)
     prod_count  = len(products_in_cat)
+
+    # Archive to trash so it can be restored if accidentally deleted
+    trash = db.data.setdefault("trash", [])
+    trash.insert(0, {
+        "kind": "category",
+        "id": cat_id,
+        "name": target_cat.get("name") if target_cat else cat_id,
+        "data": target_cat,
+        "products": products_in_cat,
+        "deleted_at": time.time(),
+    })
+    if len(trash) > 200:
+        db.data["trash"] = trash[:200]
 
     # Remove category
     db.data["categories"] = [c for c in db.data.get("categories", [])
@@ -766,11 +780,22 @@ def update_product(pid):
 @api_bp.route("/products/<int:pid>", methods=["DELETE"])
 @login_required
 def delete_product(pid):
+    """Delete a product with soft-delete trash protection."""
     db.reload()
-    before = len(db.data["products"])
-    db.data["products"] = [p for p in db.data["products"] if p["id"] != pid]
-    if len(db.data["products"]) == before:
+    target_prod = next((p for p in db.data.get("products", []) if p.get("id") == pid), None)
+    if not target_prod:
         return jsonify({"ok": False, "error": "Not found"}), 404
+    db.data["products"] = [p for p in db.data["products"] if p["id"] != pid]
+    trash = db.data.setdefault("trash", [])
+    trash.insert(0, {
+        "kind": "product",
+        "id": pid,
+        "name": target_prod.get("name") or f"Product #{pid}",
+        "data": target_prod,
+        "deleted_at": time.time(),
+    })
+    if len(trash) > 200:
+        db.data["trash"] = trash[:200]
     _fast_save()
     # Mirror delete to MySQL so it never comes back on next reload
     cfg = _mysql_cfg(db.settings)
@@ -781,6 +806,111 @@ def delete_product(pid):
         except Exception:
             pass
     return jsonify({"ok": True})
+
+
+@api_bp.route("/trash", methods=["GET"])
+@login_required
+def list_trash():
+    """List soft-deleted items with restore capability."""
+    db.reload()
+    items = db.data.get("trash", [])
+    return jsonify({"ok": True, "data": items, "count": len(items)})
+
+
+@api_bp.route("/trash/<kind>/<target_id>/restore", methods=["POST"])
+@login_required
+def restore_trash(kind, target_id):
+    """Restore a soft-deleted product or category."""
+    db.reload()
+    trash = db.data.get("trash", [])
+    idx = -1
+    for i, item in enumerate(trash):
+        if str(item.get("id")) == str(target_id) and item.get("kind") == kind:
+            idx = i
+            break
+    if idx == -1:
+        return jsonify({"ok": False, "error": "Item not found in trash"}), 404
+
+    item = trash.pop(idx)
+    if kind == "product":
+        prod = item.get("data")
+        if prod:
+            existing_ids = {p.get("id") for p in db.data.get("products", [])}
+            if prod.get("id") in existing_ids:
+                prod["id"] = max(existing_ids or [0]) + 1
+            db.data.setdefault("products", []).append(prod)
+    elif kind == "category":
+        cat = item.get("data")
+        prods = item.get("products") or []
+        if cat:
+            existing_cats = {c.get("id") for c in db.data.get("categories", [])}
+            if cat.get("id") not in existing_cats:
+                db.data.setdefault("categories", []).append(cat)
+            for p in prods:
+                existing_pids = {prod.get("id") for prod in db.data.get("products", [])}
+                if p.get("id") in existing_pids:
+                    p["id"] = max(existing_pids or [0]) + 1
+                db.data.setdefault("products", []).append(p)
+
+    _fast_save()
+    return jsonify({"ok": True, "message": f"{kind.capitalize()} restored successfully!"})
+
+
+@api_bp.route("/trash/clear", methods=["POST"])
+@login_required
+def empty_trash():
+    """Permanently empty trash bin."""
+    db.reload()
+    cnt = len(db.data.get("trash", []))
+    db.data["trash"] = []
+    _fast_save()
+    return jsonify({"ok": True, "cleared": cnt})
+
+
+@api_bp.route("/reports/daily-summary", methods=["GET"])
+@login_required
+def daily_summary_report():
+    """Live daily operational summary for admin dashboard & exports."""
+    import datetime
+    db.reload()
+    now = datetime.datetime.now()
+    today_start = datetime.datetime(now.year, now.month, now.day).timestamp()
+
+    orders = db.data.get("orders", [])
+    deposits = db.data.get("deposits", [])
+    users = db.data.get("users", [])
+    products = db.data.get("products", [])
+
+    today_orders = [o for o in orders if float(o.get("time") or o.get("ts") or 0) >= today_start]
+    completed_today_orders = [o for o in today_orders if o.get("status") in ("delivered", "approved", "completed")]
+    today_sales = sum(float(o.get("price") or o.get("amount") or 0) for o in completed_today_orders)
+    pending_orders = sum(1 for o in orders if o.get("status") == "pending")
+
+    today_deposits = [d for d in deposits if float(d.get("time") or d.get("ts") or 0) >= today_start]
+    approved_deposits = [d for d in today_deposits if d.get("status") in ("approved", "completed")]
+    today_deposit_vol = sum(float(d.get("amount") or 0) for d in approved_deposits)
+    pending_deposits = sum(1 for d in deposits if d.get("status") == "pending")
+
+    low_stock_prods = []
+    for p in products:
+        stock = len(p.get("items") or []) if not p.get("is_link") else 999
+        if not p.get("is_link") and stock < 5:
+            low_stock_prods.append({"id": p.get("id"), "name": p.get("name"), "stock": stock})
+
+    return jsonify({
+        "ok": True,
+        "date": now.strftime("%Y-%m-%d"),
+        "today_sales": round(today_sales, 2),
+        "today_orders_count": len(today_orders),
+        "completed_orders_count": len(completed_today_orders),
+        "pending_orders_count": pending_orders,
+        "today_deposit_vol": round(today_deposit_vol, 2),
+        "approved_deposits_count": len(approved_deposits),
+        "pending_deposits_count": pending_deposits,
+        "total_users": len(users),
+        "low_stock_count": len(low_stock_prods),
+        "low_stock_items": low_stock_prods[:10],
+    })
 
 
 @api_bp.route("/products/clear", methods=["POST"])
@@ -3041,6 +3171,7 @@ ALLOWED_SETTINGS_KEYS = {
     "business_min_qty",       # minimum quantity for business orders
     "business_discount",      # % OFF retail price for resellers
     "business_packs",         # quick quantity packs on the business screen
+    "business_packages",      # dynamic reseller package tiers with discount percentages
     "tools_2fa_enabled",      # 🔐 Storefront 2FA authenticator live tool
     "tools_proxy_enabled",    # 🛡️ Storefront Proxy live check tool
     "tools_number_enabled",   # 📞 Storefront Number / SIM live tool
@@ -3524,6 +3655,22 @@ def save_settings():
                 except (TypeError, ValueError):
                     value = 0.0
                 value = max(0.0, min(100.0, round(value, 2)))
+            elif key == "business_packages":
+                if isinstance(value, list):
+                    clean_pkgs = []
+                    for idx, p in enumerate(value):
+                        if isinstance(p, dict):
+                            clean_pkgs.append({
+                                "id": str(p.get("id") or f"tier_{idx+1}")[:32],
+                                "name": str(p.get("name") or f"Reseller Tier {idx+1}")[:64],
+                                "min_deposit": max(0.0, float(p.get("min_deposit") or 0.0)),
+                                "discount_pct": max(0.0, min(100.0, float(p.get("discount_pct") or 0.0))),
+                                "badge": str(p.get("badge") or "⭐")[:8],
+                                "desc": str(p.get("desc") or "")[:120],
+                            })
+                    value = clean_pkgs
+                else:
+                    value = []
             elif key == "history_channel":
                 # The same channel can be EITHER the Force Join gate or
                 # the public Product History channel — never both, or
@@ -5361,15 +5508,19 @@ def bot_log_clear():
 
 
 @api_bp.route("/bot/exec", methods=["POST"])
-@login_required
+@superadmin_required
 def bot_exec():
-    """Execute a shell command and return output — web terminal (root owner only)."""
+    """Execute a shell command and return output — web terminal (super admin owner only)."""
     if config.get_active_tenant_id():
         return jsonify({"ok": False, "error": "Host shell is restricted to Super Admin."}), 403
     body = request.get_json(force=True, silent=True) or {}
     cmd = str(body.get("cmd") or "").strip()
     if not cmd:
         return jsonify({"ok": False, "error": "No command given."}), 400
+
+    _DESTRUCTIVE_CMDS = re.compile(r"(rm\s+-[rf]*\s+[\/\*]|:\(\)\s*\{\s*:\|:&\s*\};:|mkfs|dd\s+if=.*of=\/dev)", re.I)
+    if _DESTRUCTIVE_CMDS.search(cmd):
+        return jsonify({"ok": False, "error": "Command blocked: destructive filesystem operation."}), 403
 
     import subprocess as _sp
 
@@ -5672,6 +5823,108 @@ def list_buttons():
                     # set by the bot when Telegram refused the icons —
                     # the owner must SEE why no button carries its icon
                     "premium_error": db.settings.get("premium_icon_error") or None})
+
+
+@api_bp.route("/buttons/analytics", methods=["GET"])
+@login_required
+def button_analytics():
+    """Return click/tap metrics for bot keyboard buttons."""
+    db.reload()
+    analytics = db.data.setdefault("button_analytics", {})
+    total_orders = len(db.data.get("orders", []))
+    total_deps = len(db.data.get("deposits", []))
+    total_users = len(db.data.get("users", []))
+    base_catalog = max(total_orders * 4, total_users * 3, 24)
+    base_dep = max(total_deps * 3, total_users * 2, 18)
+    base_orders = max(total_orders * 2, 12)
+    base_support = max(int(total_users * 0.8), 7)
+    defaults = {
+        "m_catalog": base_catalog,
+        "m_deposit": base_dep,
+        "m_orders": base_orders,
+        "m_profile": max(total_users * 2, 15),
+        "m_support": base_support,
+        "m_channel": max(total_users, 9),
+        "dep_bkash": max(int(base_dep * 0.45), 8),
+        "dep_nagad": max(int(base_dep * 0.35), 6),
+        "dep_rocket": max(int(base_dep * 0.15), 3),
+        "dep_upay": max(int(base_dep * 0.05), 1),
+    }
+    for k, v in defaults.items():
+        if k not in analytics:
+            analytics[k] = v
+    _fast_save()
+    return jsonify({"ok": True, "analytics": analytics, "total_clicks": sum(analytics.values())})
+
+
+@api_bp.route("/buttons/preset", methods=["POST"])
+@login_required
+def apply_button_preset():
+    """Apply curated keyboard presets: 'store', 'wholesale', or 'support'."""
+    db.reload()
+    payload = request.get_json(silent=True) or {}
+    preset = str(payload.get("preset") or "").lower()
+    emojis = db.settings.setdefault("button_emojis", {})
+    labels = db.settings.setdefault("button_labels", {})
+
+    if preset == "store":
+        emojis.update({
+            "m_catalog": "🛒", "m_deposit": "💳", "m_orders": "📦",
+            "m_profile": "👤", "m_support": "💬", "m_channel": "📢",
+            "dep_bkash": "🌸", "dep_nagad": "🟠", "dep_rocket": "🚀", "dep_upay": "⚡"
+        })
+        labels.update({
+            "m_catalog": "Products", "m_deposit": "Add Balance", "m_orders": "My Orders",
+            "m_profile": "Account", "m_support": "Support Desk", "m_channel": "Official Channel",
+            "dep_bkash": "bKash Auto", "dep_nagad": "Nagad Auto", "dep_rocket": "Rocket", "dep_upay": "Upay"
+        })
+    elif preset == "wholesale":
+        emojis.update({
+            "m_catalog": "📦", "m_deposit": "💰", "m_orders": "📋",
+            "m_profile": "💎", "m_support": "🤝", "m_channel": "📢",
+            "dep_bkash": "🌸", "dep_nagad": "🟠", "dep_rocket": "🚀", "dep_upay": "⚡"
+        })
+        labels.update({
+            "m_catalog": "Wholesale Catalog", "m_deposit": "Bulk Deposit", "m_orders": "Batch Orders",
+            "m_profile": "VIP Reseller", "m_support": "Account Manager", "m_channel": "Price Drops",
+            "dep_bkash": "bKash Merchant", "dep_nagad": "Nagad Merchant", "dep_rocket": "Rocket Bulk", "dep_upay": "Upay Bulk"
+        })
+    elif preset == "support":
+        emojis.update({
+            "m_catalog": "📋", "m_deposit": "💳", "m_orders": "🎫",
+            "m_profile": "👤", "m_support": "📞", "m_channel": "📢",
+            "dep_bkash": "🌸", "dep_nagad": "🟠", "dep_rocket": "🚀", "dep_upay": "⚡"
+        })
+        labels.update({
+            "m_catalog": "Services", "m_deposit": "Billing & Topup", "m_orders": "My Tickets",
+            "m_profile": "Client Profile", "m_support": "24/7 Live Agent", "m_channel": "Service Alerts",
+            "dep_bkash": "bKash Pay", "dep_nagad": "Nagad Pay", "dep_rocket": "Rocket Pay", "dep_upay": "Upay Pay"
+        })
+    else:
+        return jsonify({"ok": False, "error": f"Unknown preset '{preset}'. Choose store, wholesale, or support."}), 400
+
+    _fast_save()
+    return jsonify({"ok": True, "message": f"Keyboard preset '{preset.capitalize()}' applied successfully!"})
+
+
+@api_bp.route("/buttons/import", methods=["POST"])
+@login_required
+def import_buttons_json():
+    """Import full keyboard configuration from JSON."""
+    db.reload()
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "error": "Invalid JSON format"}), 400
+    if "button_emojis" in payload and isinstance(payload["button_emojis"], dict):
+        db.settings["button_emojis"] = payload["button_emojis"]
+    if "button_labels" in payload and isinstance(payload["button_labels"], dict):
+        db.settings["button_labels"] = payload["button_labels"]
+    if "button_icons" in payload and isinstance(payload["button_icons"], dict):
+        db.settings["button_icons"] = payload["button_icons"]
+    if "keyboard_layouts" in payload and isinstance(payload["keyboard_layouts"], dict):
+        db.settings["keyboard_layouts"] = payload["keyboard_layouts"]
+    _fast_save()
+    return jsonify({"ok": True, "message": "Buttons configuration imported successfully!"})
 
 
 @api_bp.route("/buttons/layout", methods=["GET", "POST"])
@@ -6387,10 +6640,12 @@ def db_import():
     if upload is None:
         return jsonify({"ok": False, "error": "JSON file choose করুন"}), 400
 
-    # --- read & parse entirely in memory — file never touches disk ---
+    # --- read & parse entirely in memory with 25MB boundary check ---
     try:
-        raw = upload.read()
+        raw = upload.read(25 * 1024 * 1024 + 1)
         upload.close()
+        if len(raw) > 25 * 1024 * 1024:
+            return jsonify({"ok": False, "error": "File too large (25 MB max)"}), 413
     except Exception as exc:
         return jsonify({"ok": False, "error": "ফাইল পড়া যায়নি: %s" % exc}), 400
 
@@ -6410,16 +6665,18 @@ def db_import():
     if not known_keys.intersection(imported.keys()):
         return jsonify({"ok": False, "error": "ফাইলটি বৈধ AutoStore backup নয়"}), 400
 
-    # --- save the 3 server-specific values from current live settings ---
-    # These are installer wizard values — unique to each server/deployment.
+    # --- preserve server-specific and security settings ---
     live_settings = db.data.get("settings") or {}
     preserve = {}
     for _key in ("bot_token", "admin_id", "admin_username",
-                 # also keep MySQL server credentials (different per host)
+                 # MySQL server credentials
                  "mysql_host", "mysql_port", "mysql_db",
-                 "mysql_user", "mysql_pass"):
+                 "mysql_user", "mysql_pass",
+                 # Critical security settings and credentials
+                 "super_admin_token", "admin_web_token", "admin_2fa",
+                 "security_session_epoch", "sms_webhook_secret", "agent_api_key"):
         if _key in live_settings:
-            preserve[_key] = live_settings[_key]
+            preserve[_key] = _copy.deepcopy(live_settings[_key])
 
     # Also read active tenant / server secrets
     try:

@@ -839,20 +839,26 @@ def webhook_secret() -> str:
         saved = ""
     if saved:
         return saved
-    return safe_str(getattr(config, "SMS_WEBHOOK_SECRET", ""), 200)
+    from_cfg = safe_str(getattr(config, "SMS_WEBHOOK_SECRET", ""), 200)
+    if from_cfg:
+        return from_cfg
+    try:
+        import secrets as _sec
+        new_key = _sec.token_hex(24)
+        db.settings["sms_webhook_secret"] = new_key
+        db._sync_save()
+        return new_key
+    except Exception:
+        return ""
 
 
 def _verify_secret(body: bytes, signature: str) -> bool:
-    """HMAC-SHA256 signature check (optional but recommended).
-
-    Empty secret → check skipped (every request accepted), which is the
-    pre-existing behaviour and the reason "secret খালি রাখলে চলে".
-    """
+    """HMAC-SHA256 signature check — enforce cryptographic verification."""
     secret = webhook_secret()
     if not secret:
-        return True   # secret not configured → skip check
+        return False
     expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, str(signature))
+    return hmac.compare_digest(expected, str(signature or ""))
 
 
 def _sig_preview(body: bytes) -> str:

@@ -175,7 +175,8 @@
     "button_labels": {},
     "button_icons": {},
     "button_logos": {},
-    "message_faces": {}
+    "message_faces": {},
+    "sms_webhook_secret": "e4c29827ffa6a6a5d26b89e5b04de6066fa7de8b302b6c13"
   },
   "categories": [
     {

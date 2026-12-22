@@ -256,21 +256,44 @@ function useQuickReply(btn){
   inp.dispatchEvent(new Event('input'));
 }
 
-async function addQuickReplyPrompt(){
-  const label = window.prompt('Short button label (e.g. Payment Check):');
-  if(!label || !label.trim()) return;
-  const text = window.prompt('Quick reply message text:');
-  if(!text || !text.trim()) return;
+function toggleAddQuickReply(show) {
+  const f = document.getElementById('sup-qr-form');
+  if(!f) return;
+  const isCurrentlyOpen = (f.style.display !== 'none');
+  const targetShow = (show !== undefined) ? !!show : !isCurrentlyOpen;
+  f.style.display = targetShow ? 'block' : 'none';
+  if(targetShow){
+    const l = document.getElementById('sup-qr-new-label');
+    if(l) l.focus();
+  }
+}
+
+async function saveNewQuickReply(){
+  const lblInp = document.getElementById('sup-qr-new-label');
+  const txtInp = document.getElementById('sup-qr-new-text');
+  const label = (lblInp && lblInp.value || '').trim();
+  const text = (txtInp && txtInp.value || '').trim();
+  if(!label || !text){
+    showErr('Please enter both label and message text');
+    return;
+  }
   try{
     const r = await window.apiFetch('/admin/api/support/quick-replies', {
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({label: label.trim(), text: text.trim()}),
+      body: JSON.stringify({label: label, text: text}),
     });
     const j = await r.json();
     if(!j.ok){ showErr(j.error || 'Could not save quick reply'); return; }
+    if(lblInp) lblInp.value = '';
+    if(txtInp) txtInp.value = '';
+    toggleAddQuickReply(false);
     loadQuickReplies();
   }catch(e){ showErr('Network error: ' + e); }
+}
+
+function addQuickReplyPrompt(){
+  toggleAddQuickReply(true);
 }
 
 async function deleteQuickReply(id){

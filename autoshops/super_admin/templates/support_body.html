@@ -54,7 +54,21 @@
           <div id="sup-qr-bar" class="d-flex align-items-center gap-1 flex-wrap mb-2" style="min-height:24px;">
             <span class="text-muted" style="font-size:0.72rem;"><i class="fa-solid fa-bolt me-1"></i>Quick:</span>
             <span id="sup-qr-list" class="d-inline-flex gap-1 flex-wrap"></span>
-            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.7rem;" onclick="addQuickReplyPrompt()" title="Add quick reply">+ Add</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.7rem;" onclick="toggleAddQuickReply()" title="Add quick reply">+ Add</button>
+          </div>
+          <div id="sup-qr-form" class="card card-body p-2 mb-2 bg-light border-0 shadow-sm" style="display:none;">
+            <div class="row g-2 align-items-center">
+              <div class="col-sm-4">
+                <input type="text" id="sup-qr-new-label" class="form-control form-control-sm" placeholder="Label (e.g. Payment Check)" maxlength="30">
+              </div>
+              <div class="col-sm-6">
+                <input type="text" id="sup-qr-new-text" class="form-control form-control-sm" placeholder="Full message text to insert...">
+              </div>
+              <div class="col-sm-2 d-flex gap-1">
+                <button type="button" class="btn btn-sm btn-success flex-fill py-1" onclick="saveNewQuickReply()" title="Save"><i class="fa-solid fa-check"></i></button>
+                <button type="button" class="btn btn-sm btn-outline-secondary flex-fill py-1" onclick="toggleAddQuickReply(false)" title="Cancel"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+            </div>
           </div>
           <div class="d-flex gap-2 align-items-end flex-wrap">
             <button class="btn btn-sm btn-outline-secondary flex-shrink-0"

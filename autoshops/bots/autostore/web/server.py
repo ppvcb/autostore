@@ -478,8 +478,8 @@ def _inject_csrf_token():
 
 @app.before_request
 def _csrf_protection():
-    """Validate CSRF token on state-changing /admin/api/* requests."""
-    if request.method not in ("POST", "PUT", "DELETE"):
+    """Validate CSRF token and Origin on state-changing /admin/api/* requests."""
+    if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
         return
     if not request.path.startswith("/admin/api/"):
         return
@@ -487,6 +487,17 @@ def _csrf_protection():
     from web.auth import agent_key_ok
     if not config.get_active_tenant_id() and agent_key_ok():
         return
+
+    origin = request.headers.get("Origin")
+    if origin:
+        try:
+            from urllib.parse import urlparse
+            o_host = urlparse(origin).netloc.split(":")[0].lower()
+            req_host = (request.headers.get("X-Forwarded-Host") or request.host or "").split(":")[0].lower()
+            if o_host and req_host and o_host != req_host:
+                return jsonify({"ok": False, "error": "Cross-origin request forbidden"}), 403
+        except Exception:
+            pass
 
     expected = session.get("_csrf_token")
     if not expected:
@@ -613,6 +624,11 @@ def _cache_control(response):
     response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Cross-Origin-Resource-Policy", "same-site")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=*")
+    proto = str(request.headers.get("X-Forwarded-Proto") or request.scheme or "http").lower()
+    if proto == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    response.headers.setdefault("Content-Security-Policy", "default-src 'self' 'unsafe-inline' 'unsafe-eval' https: data: blob:; object-src 'none'; base-uri 'self';")
     return response
 
 
@@ -1122,6 +1138,7 @@ def buttons():
 
 
 @app.route("/super/ai")
+@app.route("/super/ai-agent")
 @superadmin_required
 def super_ai():
     return render_template("ai_agent.html")

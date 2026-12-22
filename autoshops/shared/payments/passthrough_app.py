@@ -200,10 +200,7 @@ def sms():
     sig = (request.headers.get("X-Signature", "")
            or request.headers.get("X-Hub-Signature-256", ""))
     if not _verify_secret(raw, sig):
-        parsed_sig = _sig_preview(raw)
-        print(f"[warn] SMS webhook: invalid signature - rejected "
-              f"(recv={str(sig)[:12]}..., expected={parsed_sig[:12]}..., "
-              f"{len(raw)} bytes)")
+        print(f"[warn] SMS webhook: invalid signature - rejected ({len(raw)} bytes)")
         return _j({"ok": False, "error": "invalid signature"}, 403)
 
     try:

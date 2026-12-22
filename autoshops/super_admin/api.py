@@ -683,6 +683,11 @@ def support_upload():
     if ext not in allowed:
         return jsonify({"ok": False,
                         "error": f".{ext} not allowed"}), 400
+
+    # Guard file size before writing full payload to disk
+    if request.content_length and request.content_length > 20 * 1024 * 1024:
+        return jsonify({"ok": False, "error": "File too large (20 MB max)"}), 413
+
     os.makedirs(_SUPPORT_DIR, exist_ok=True)
     name = f"{allowed[ext]}_{_secrets.token_hex(10)}.{ext}"
     path = os.path.join(_SUPPORT_DIR, name)
@@ -701,14 +706,33 @@ def support_upload():
 @super_bp.route("/support/file/<name>", methods=["GET"])
 @login_required
 def support_file(name):
-    """Serve a support attachment to a logged-in admin only."""
-    if os.path.sep in name or "/" in name or ".." in name:
+    """Serve a support attachment to super admin or the owning tenant admin only."""
+    clean_name = os.path.basename(str(name or "")).strip()
+    if not clean_name or clean_name != name or ".." in name or "/" in name or "\\" in name:
         return jsonify({"ok": False, "error": "Bad file name"}), 400
-    path = os.path.join(_SUPPORT_DIR, name)
+    path = os.path.join(_SUPPORT_DIR, clean_name)
     if not os.path.isfile(path):
         return jsonify({"ok": False, "error": "Not found"}), 404
+
+    # Tenant isolation: non-super admins can only view attachments from their own thread
+    from web.auth import is_super as _is_super
+    if not _is_super():
+        tid = config.get_active_tenant_id()
+        if not tid:
+            return jsonify({"ok": False, "error": "Access denied"}), 403
+        sstore.invalidate()
+        msgs = sstore.support_messages()
+        owns_file = any(
+            isinstance(m, dict)
+            and (str(m.get("file") or "") == clean_name or clean_name in str(m.get("url") or ""))
+            and str(m.get("ticket") or "") in (tid, f"t_{tid}")
+            for m in msgs
+        )
+        if not owns_file:
+            return jsonify({"ok": False, "error": "Access denied"}), 403
+
     from flask import send_file
-    return send_file(path, as_attachment=False, download_name=name)
+    return send_file(path, as_attachment=False, download_name=clean_name)
 
 
 @super_bp.route("/support/read", methods=["POST"])
