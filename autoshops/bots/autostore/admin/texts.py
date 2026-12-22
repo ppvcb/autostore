@@ -59,6 +59,29 @@ def profile(record: dict, currency: str, orders_live: int,
     )
 
 
+def referral_panel(record: dict, ref_link: str, comm_pct: float,
+                   currency: str, invited_count: int = 0) -> str:
+    code_val = esc_html(record.get("ref_code") or "—")
+    link_val = esc_html(ref_link or "—")
+    earnings = money(record.get("ref_earnings", 0) or 0)
+    try:
+        comm_txt = f"{float(comm_pct):g}%"
+    except Exception:
+        comm_txt = "5%"
+    return (
+        f"{pe('🎁')} <b>Refer &amp; Earn</b>\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        f"{pe('🤝')} Invite friends using your link below and earn <b>{comm_txt}</b> "
+        "commission on every deposit they make for <b>30 days</b> after joining!\n\n"
+        f"{pe('👥')} Total Invited: <b>{int(invited_count or 0)}</b>\n"
+        f"{pe('💰')} Referral Earnings: <b>{earnings} {esc_html(currency)}</b>\n"
+        f"{pe('🏷')} Your Code: <code>{code_val}</code>\n\n"
+        f"{pe('🔗')} <b>Your Referral Link:</b>\n<code>{link_val}</code>\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        "👇 Tap Copy or Share below to invite friends."
+    )
+
+
 def order_history_empty() -> str:
     return f"{pe('❌')} <b>You have no orders yet!</b>"
 

@@ -137,8 +137,8 @@
 {% block extra_js %}
 {{ super() }}
 <script>
-let _alertsPayload = null;
-let _alertFilter = 'active';
+var _alertsPayload = null;
+var _alertFilter = 'active';
 
 function showAlToast(msg, kind) {
   const el = document.getElementById('al-toast');

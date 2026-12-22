@@ -316,15 +316,34 @@ def is_host_allowed(raw_host: str, policy: dict = None) -> bool:
     return any(host == d or host.endswith("." + d) for d in eff)
 
 
+_PRESERVED_HTML_COMMENTS = (
+    "<!-- PJAX_CSS_START -->",
+    "<!-- PJAX_CSS_END -->",
+    "<!-- PJAX_JS_START -->",
+    "<!-- PJAX_JS_END -->",
+)
+
+
 def scrub_html_comments(html_text: str) -> str:
-    """Strip HTML dev comments outside <script>/<style> blocks to avoid leaking hints."""
+    """Strip HTML dev comments outside <script>/<style> blocks while keeping PJAX markers."""
     if not html_text or "<!--" not in html_text:
         return html_text
+    # Temporarily shield internal soft-nav boundary markers so client routing stays intact
+    placeholders = {}
+    out = html_text
+    for idx, marker in enumerate(_PRESERVED_HTML_COMMENTS):
+        if marker in out:
+            token = f"__PJAX_MARK_{idx}__"
+            placeholders[token] = marker
+            out = out.replace(marker, token)
     # Split cleanly around <script>...</script> so JS strings are untouched
-    parts = re.split(r"(<script\b[^>]*>[\s\S]*?</script>)", html_text, flags=re.IGNORECASE)
+    parts = re.split(r"(<script\b[^>]*>[\s\S]*?</script>)", out, flags=re.IGNORECASE)
     for i in range(0, len(parts), 2):
         parts[i] = _HTML_COMMENT_RE.sub("", parts[i])
-    return "".join(parts)
+    out = "".join(parts)
+    for token, marker in placeholders.items():
+        out = out.replace(token, marker)
+    return out
 
 
 def build_client_guard_html(policy: dict = None, is_super_session: bool = False) -> str:

@@ -23,6 +23,8 @@
 
 from __future__ import annotations
 import asyncio
+import contextvars
+import html as _html_mod
 import json
 import os
 import sys
@@ -50,7 +52,9 @@ from payments.sms_webhook import (  # noqa: E402
     connection_test,      # phone-app live connection test
     maybe_reject_fake_claims,   # fake-TrxID auto-reject sweep
     _approve_pgw_deposit,
-    _device_last_seen,   # shared device last-seen tracker
+    record_device_ping,
+    get_tenant_devices,
+    record_sms_log,
 )
 from storage import db, money  # noqa: E402
 
@@ -83,9 +87,12 @@ def _sweep_async():
     almost nothing.
     """
     try:
-        threading.Thread(target=_run_async,
-                         args=(maybe_reject_fake_claims(),),
-                         daemon=True).start()
+        ctx = contextvars.copy_context()
+
+        def _run_sweep():
+            return _run_async(maybe_reject_fake_claims())
+
+        threading.Thread(target=ctx.run, args=(_run_sweep,), daemon=True).start()
     except Exception as exc:
         print(f"[warn] fake-claim sweep schedule failed: {exc}")
 
@@ -145,10 +152,7 @@ def reader_ping(key):
         payload = json.loads(request.get_data().decode("utf-8") or "{}")
     except Exception:
         payload = {}
-    _device_last_seen[key] = {
-        "last_seen": time.time(),
-        "name": str(payload.get("name", "")).strip() or key[:12],
-    }
+    record_device_ping(key, str(payload.get("name", "")).strip())
     # A live heartbeat proves the forwarder is up — the exact moment a
     # fake-TrxID claim can safely be judged (throttled inside).
     _sweep_async()
@@ -157,18 +161,10 @@ def reader_ping(key):
 
 @app.route("/sms/devices", methods=["GET"])
 def sms_devices():
-    """Return all known APK devices and their online status.
+    """Return known APK devices for the active tenant and their online status.
     Called by web/api.py /sms/status endpoint."""
     now = time.time()
-    devices = []
-    for k, info in list(_device_last_seen.items()):
-        last = info.get("last_seen", 0)
-        devices.append({
-            "key":       k[:8] + "…" if len(k) > 8 else k,
-            "name":      info.get("name", ""),
-            "last_seen": last,
-            "online":    (now - last) < 180,
-        })
+    devices = get_tenant_devices(window_s=180.0)
     return _j({
         "ok": True,
         "online": any(d["online"] for d in devices),
@@ -223,6 +219,19 @@ def sms():
                    "reason": "payload received but not valid JSON",
                    "body": raw[:200].decode("utf-8", "replace")})
 
+    # ---- optional replay protection (backward compatible) ----
+    try:
+        import config as _cfg
+        from web import security_kit as _sk
+        _scope = _cfg.get_active_tenant_id() or "root"
+        _ts_hdr = request.headers.get("X-Timestamp") or (payload.get("timestamp") if isinstance(payload, dict) else None)
+        _nc_hdr = request.headers.get("X-Nonce") or (payload.get("nonce") if isinstance(payload, dict) else None)
+        _rep_ok, _rep_err = _sk.check_replay_guard(_scope, _ts_hdr, _nc_hdr)
+        if not _rep_ok:
+            return _j({"ok": False, "error": _rep_err}, 409)
+    except Exception:
+        pass
+
     # ---- phone-app live connection test ({"test": true, "key": ...}) ----
     _test = connection_test(payload, raw, sig)
     if _test is not None:
@@ -242,10 +251,7 @@ def sms():
     # Track device last-seen so dashboard shows Online status
     _reader_key = str(payload.get("key", "") or "").strip()
     if _reader_key:
-        _device_last_seen[_reader_key] = {
-            "last_seen": time.time(),
-            "name": str(payload.get("name", "")).strip() or _reader_key[:12],
-        }
+        record_device_ping(_reader_key, str(payload.get("name", "")).strip())
 
     if not body:
         # A ping to /sms/test (or any connection check without a body) is a
@@ -257,11 +263,13 @@ def sms():
                    "reason": "payload received but SMS body was empty"})
 
     if not _is_bkash(sender, body):
+        record_sms_log(sender, body, "skipped", note="not a bKash SMS")
         return _j({"ok": True, "skipped": True, "reason": "not a bKash SMS"})
 
     parsed = parse_bkash_sms(body)
     if not parsed:
         print(f"[warn] Could not parse bKash SMS: {body[:120]}")
+        record_sms_log(sender, body, "unparsed", note="unrecognized SMS receipt format")
         # HTTP 200 with parsed=false — the SMS itself was received safely; only
         # its body does not match a known bKash receipt format. A 400 here made
         # the phone app's TEST button (and real retry loops) show "error" even
@@ -274,6 +282,16 @@ def sms():
 
     print(f"[SMS] Parsed -> TxID={parsed['txid']} amount={parsed['amount']}")
     result = _run_async(process_sms(parsed))
+    _st = str((result or {}).get("status") or "processed") if isinstance(result, dict) else "processed"
+    _dep_id = str((result or {}).get("deposit_id") or "") if isinstance(result, dict) else ""
+    record_sms_log(
+        sender, body, _st,
+        txid=str(parsed.get("txid") or ""),
+        amount=float(parsed.get("amount") or 0.0),
+        payer=str(parsed.get("payer") or ""),
+        deposit_id=_dep_id,
+        note=str((result or {}).get("reason") or "") if isinstance(result, dict) else "",
+    )
     print(f"[SMS] Result -> {result}")
     # This SMS proves the phone is alive — opportunistically sweep for
     # claims whose TrxID never matched anything (throttled inside, and
@@ -305,8 +323,11 @@ def bkash_create():
     if not bkash_pgw.is_pgw_enabled():
         return _j({"ok": False, "error": "PGW not configured"}, 400)
 
-    # bKash redirects back to this same HTTPS host
-    callback = f"https://{request.host}/bkash/callback"
+    # bKash redirects back to this same host (preserving tenant prefix when present)
+    proto = (request.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+    scheme = "http" if proto == "http" else "https"
+    prefix = (request.environ.get("autostore.panel_prefix") or "").rstrip("/")
+    callback = f"{scheme}://{request.host}{prefix}/bkash/callback"
 
     result = bkash_pgw.create_payment(amount, deposit_id, callback)
     if result.get("status") == "ok":
@@ -368,7 +389,7 @@ min-height:100vh;margin:0;font-family:'Segoe UI',sans-serif">
 box-shadow:0 4px 20px rgba(0,0,0,0.1);max-width:420px">
 <div style="font-size:3rem;margin-bottom:12px">{icon}</div>
 <h2 style="color:{color};margin:0 0 12px">{'সফল!' if kind == 'success' else 'ব্যর্থ!'}</h2>
-<p style="color:#555;font-size:1rem;line-height:1.6">{message}</p>
+<p style="color:#555;font-size:1rem;line-height:1.6">{_html_mod.escape(str(message or ""))}</p>
 <p style="color:#999;font-size:0.85rem;margin-top:20px">
 এই পেজ বন্ধ করে Telegram এ ফিরে যান।</p>
 </div></body></html>"""

@@ -1,4 +1,4 @@
-﻿package com.autostore.sms
+package com.autostore.sms
 
 import android.content.Context
 import org.json.JSONArray
@@ -57,7 +57,13 @@ object Store {
     private fun save(c: Context) {
         val a = JSONArray()
         list?.forEach { a.put(it.toJson()) }
-        File(c.filesDir, FILE).writeText(a.toString())
+        val target = File(c.filesDir, FILE)
+        val tmp = File(c.filesDir, "$FILE.tmp")
+        tmp.writeText(a.toString(), Charsets.UTF_8)
+        if (!tmp.renameTo(target)) {
+            target.writeText(a.toString(), Charsets.UTF_8)
+            tmp.delete()
+        }
     }
 
     @Synchronized fun all(c: Context): List<Sms> = load(c).toList()
@@ -66,7 +72,7 @@ object Store {
     @Synchronized
     fun add(c: Context, s: Sms): Boolean {
         val l = load(c)
-        if (s.trx.isNotEmpty() && l.any { it.trx == s.trx }) return false
+        if (s.trx.isNotEmpty() && l.any { it.trx.equals(s.trx, ignoreCase = true) }) return false
         l.add(0, s)
         while (l.size > MAX) l.removeAt(l.size - 1)
         save(c)

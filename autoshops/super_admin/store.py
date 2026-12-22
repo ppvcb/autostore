@@ -335,10 +335,22 @@ def append_ai_activity(entry: dict) -> None:
         pass
 
 
-def clear_ai_activity() -> None:
+def clear_ai_activity(tenant_id: str = None, admin_only: bool = False) -> None:
     try:
         d = load()
-        d["ai_activity"] = []
+        if tenant_id:
+            tid_s = str(tenant_id)
+            d["ai_activity"] = [
+                e for e in (d.get("ai_activity") or [])
+                if str(e.get("tenant_id") or "") != tid_s
+            ]
+        elif admin_only:
+            d["ai_activity"] = [
+                e for e in (d.get("ai_activity") or [])
+                if bool(e.get("tenant_id")) or e.get("actor") == "super"
+            ]
+        else:
+            d["ai_activity"] = []
         save(d)
     except Exception:
         pass

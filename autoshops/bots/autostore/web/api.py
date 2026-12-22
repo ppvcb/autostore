@@ -17,7 +17,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from flask import Blueprint, has_request_context, jsonify, request
+from flask import Blueprint, has_request_context, jsonify, request, session
 
 import config
 from web.auth import current_role, login_required, superadmin_required
@@ -69,7 +69,7 @@ api_bp = Blueprint("api", __name__, url_prefix="/admin/api")
 # Memoized /sms/status answer: (monotonic_ts, payload, ttl_seconds).
 # See sms_device_status() — without this a down webhook cost ~4s on every
 # dashboard load.
-_SMS_STATUS_CACHE = None
+_SMS_STATUS_CACHE: dict = {}
 
 # Cache for Telegram file_id → file_path lookups (avoids repeated getFile calls)
 _photo_path_cache: dict = {}  # file_id -> file_path cache
@@ -3323,38 +3323,32 @@ def sms_device_status():
     at most ONE slow probe per window, never one per page load).
     """
     import time as _time
-    global _SMS_STATUS_CACHE
+    tid = config.get_active_tenant_id() or ""
+    cache_key = tid or "root"
     now_ts = _time.monotonic()
-    cached = _SMS_STATUS_CACHE
-    if cached and now_ts - cached[0] < cached[2]:
+    cached = _SMS_STATUS_CACHE.get(cache_key)
+    if cached and now_ts - cached[0] < cached[2] and request.args.get("fresh") != "1":
         return jsonify(cached[1])
 
-    import urllib.request as _req
-    # Determine where the SMS webhook is listening.
-    sms_base = (os.environ.get("SMS_WEBHOOK_URL") or "").strip().rstrip("/") or "http://127.0.0.1:8092"
     _SMS_TTL_OK, _SMS_TTL_FAIL = 15.0, 20.0
     out = None
-    try:
-        resp = _req.urlopen(f"{sms_base}/sms/devices", timeout=0.5)
-        data = _json.loads(resp.read())
-        out = ({"ok": True, "online": data.get("online", False),
-                "devices": data.get("devices", []),
-                "source": "webhook"}, _SMS_TTL_OK)
-    except Exception:
-        pass
+    # Only probe the standalone port-8092 process for the root panel; client
+    # tenants must always read their own isolated in-process heartbeat tracker.
+    if not tid:
+        import urllib.request as _req
+        sms_base = (os.environ.get("SMS_WEBHOOK_URL") or "").strip().rstrip("/") or "http://127.0.0.1:8092"
+        try:
+            resp = _req.urlopen(f"{sms_base}/sms/devices", timeout=0.5)
+            data = _json.loads(resp.read())
+            out = ({"ok": True, "online": data.get("online", False),
+                    "devices": data.get("devices", []),
+                    "source": "webhook"}, _SMS_TTL_OK)
+        except Exception:
+            pass
     if out is None:
         try:
-            from payments.sms_webhook import _device_last_seen
-            now_s = time.time()
-            devs = []
-            for key, info in list(_device_last_seen.items()):
-                last = float((info or {}).get("last_seen") or 0)
-                devs.append({
-                    "key": key,
-                    "name": (info or {}).get("name") or key[:12],
-                    "online": (now_s - last) < 180,
-                    "last_seen": last,
-                })
+            from payments.sms_webhook import get_tenant_devices
+            devs = get_tenant_devices(tid or None, window_s=180.0)
             out = ({"ok": True,
                     "online": any(d["online"] for d in devs),
                     "devices": devs,
@@ -3367,7 +3361,7 @@ def sms_device_status():
         out = ({"ok": True, "online": False, "devices": [],
                 "source": "unreachable",
                 "note": "SMS webhook server is not reachable"}, _SMS_TTL_FAIL)
-    _SMS_STATUS_CACHE = (_time.monotonic(), out[0], out[1])
+    _SMS_STATUS_CACHE[cache_key] = (_time.monotonic(), out[0], out[1])
     return jsonify(out[0])
 
 
@@ -3659,6 +3653,53 @@ def generate_sms_secret():
     return jsonify({"ok": True, "secret": new_sms_secret()})
 
 
+@api_bp.route("/sms/test-connection", methods=["POST"])
+@login_required
+def sms_test_connection():
+    """Run an internal signed live-connection test scoped to the active tenant."""
+    import hashlib as _hashlib
+    import hmac as _hmac
+    from payments.sms_webhook import connection_test, webhook_secret, get_tenant_devices
+    from web.auth import panel_prefix as _pp
+
+    body = request.get_json(silent=True) or {}
+    saved_secret = webhook_secret()
+    test_key = str(body.get("key") or saved_secret or "").strip()
+    payload = {"test": True, "key": test_key, "name": "Admin Panel Self-Test"}
+    raw = _json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    sig = _hmac.new(test_key.encode("utf-8"), raw, _hashlib.sha256).hexdigest() if test_key else ""
+    code, result = connection_test(payload, raw, sig)
+    tid = config.get_active_tenant_id() or None
+    devs = get_tenant_devices(tid, window_s=180.0)
+    prefix = _pp() or ""
+    proto = (request.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+    scheme = "http" if proto == "http" and request.host.startswith(("127.0.0.1", "localhost")) else "https"
+    expected_url = f"{scheme}://{request.host}{prefix}/sms"
+    out = dict(result or {})
+    out["status_code"] = code
+    out["expected_webhook_url"] = expected_url
+    out["online"] = any(d.get("online") for d in devs)
+    out["devices"] = devs
+    return jsonify(out), (200 if code == 200 else code)
+
+
+@api_bp.route("/sms/download-apk", methods=["GET"])
+@login_required
+def sms_download_apk():
+    """Safely serve the bundled AutoPayment Android APK as a download."""
+    from flask import send_file
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    apk_path = os.path.join(repo_root, "apk", "AutoPayment-v1.1.apk")
+    if not os.path.isfile(apk_path):
+        return jsonify({"ok": False, "error": "AutoPayment APK file not found on server"}), 404
+    return send_file(
+        apk_path,
+        as_attachment=True,
+        download_name="AutoPayment-v1.1.apk",
+        mimetype="application/vnd.android.package-archive",
+    )
+
+
 
 # ---------------------------------------------------------------
 # Plugins
@@ -3724,7 +3765,7 @@ def _read_platform_ai_settings():
         if not os.path.exists(root_db_path):
             return {}, []
         with open(root_db_path, encoding="utf-8") as fh:
-            raw = json.load(fh)
+            raw = _json.load(fh)
         st = (raw.get("settings") or {}) if isinstance(raw, dict) else {}
         return dict(st.get("ai_agent") or {}), list(st.get("ai_models") or [])
     except Exception:
@@ -3784,7 +3825,13 @@ def save_ai_agent():
     if "system_prompt" in body:
         current["system_prompt"] = str(body["system_prompt"])
     if "base_url" in body:
-        current["base_url"] = str(body["base_url"])
+        raw_url = str(body["base_url"] or "").strip()
+        if raw_url:
+            try:
+                raw_url = ai_core.validate_provider_url(raw_url)
+            except Exception as exc:
+                return jsonify({"ok": False, "error": str(exc)}), 400
+        current["base_url"] = raw_url
     if "enabled" in body:
         current["enabled"] = bool(body["enabled"])
     if "active_model" in body:
@@ -3854,13 +3901,127 @@ def _brain(user_msg: str) -> str:
     """Zero-config fallback brain: বাংলায় দুকান-ডাটা থেকে উত্তর।
 
     Besides answering questions it can ACT without any API key: add or
-    subtract a balance and block/unblock a user, all from plain Bangla.
-    Navigation commands return a special JSON response with redirect URL.
+    subtract a balance, block/unblock a user, create/update/delete plans,
+    clients, categories, products, custom buttons, arrange bot keyboards,
+    and navigate instantly.
     """
     m = _bn_digits(user_msg).lower().strip()
     users = db.data.get("users", {})
     orders = db.data.get("orders", [])
     deps = db.data.get("deposits", [])
+
+    # ── Pending Two-Step Delete Confirmation (safe & reliable!) ─────────
+    if has_request_context():
+        pending = session.get("_ai_pending_delete")
+        if isinstance(pending, dict):
+            if time.time() - float(pending.get("ts") or 0) > 120:
+                session.pop("_ai_pending_delete", None)
+            else:
+                _yes_words = ("হ্যাঁ", "হ্যা", "হুম", "জি", "অবশ্যই", "নিশ্চিত", "ডিলিট করো", "মুছে ফেলো", "yes", "confirm", "sure", "ok", "okay", "haa", "ha", "ji")
+                _no_words = ("না", "থাক", "বাতিল", "বাদ", "no", "cancel", "stop", "don't", "dont", "na")
+                _is_bn_p = bool(re.search(r"[\u0980-\u09FF]", user_msg or "")) or pending.get("lang") == "bn"
+                if any(m == w or m.startswith(w + " ") for w in _no_words) and not any(m == w for w in _yes_words):
+                    label = pending.get("label") or "আইটেম"
+                    session.pop("_ai_pending_delete", None)
+                    return (f"ঠিক আছে, '{label}' ডিলিট করা বাতিল করেছি। সব নিরাপদ আছে 😊"
+                            if _is_bn_p else
+                            f"Okay, cancelled deleting '{label}'. Everything is safe 😊")
+                if any(w == m or (len(m) <= 24 and w in m) for w in _yes_words):
+                    session.pop("_ai_pending_delete", None)
+                    if pending.get("require_super") and current_role() != "super":
+                        return "দুঃখিত, এটি ডিলিট করতে সুপার অ্যাডমিন অনুমতি লাগবে।"
+                    d_path = str(pending.get("path") or "")
+                    label = str(pending.get("label") or "item")
+                    if d_path.startswith("/admin/api/"):
+                        res = ai_core.internal_api(d_path, "DELETE")
+                        if res.get("status") == 200 and (res.get("data") or {}).get("ok", True):
+                            return (f"✅ '{label}' স্থায়ীভাবে ডিলিট করে দিয়েছি।"
+                                    if _is_bn_p else
+                                    f"✅ Permanently deleted '{label}'.")
+                        err_msg = (res.get("data") or {}).get("error") or "Delete failed."
+                        return f"⚠️ {err_msg}"
+
+    # ── Two-Step Delete Requests (Plans, Clients, Categories, Products, Buttons) ──
+    _wants_del = any(w in m for w in (
+        "ডিলিট", "মুছ", "মুছে", "রিমুভ", "বাদ দাও", "delete", "remove", "drop",
+    ))
+    if _wants_del and has_request_context():
+        _is_bn_d = bool(re.search(r"[\u0980-\u09FF]", user_msg or ""))
+        _is_super_d = current_role() == "super"
+        _low_m = _bn_digits(user_msg or "").lower()
+
+        def _queue_del(path: str, label: str, kind_bn: str, kind_en: str, require_super: bool = False) -> str:
+            session["_ai_pending_delete"] = {
+                "path": path,
+                "label": label,
+                "ts": time.time(),
+                "require_super": require_super,
+                "lang": "bn" if _is_bn_d else "en",
+            }
+            if _is_bn_d:
+                return f"__CONFIRM__:আপনি কি নিশ্চিত যে {kind_bn} '{label}' স্থায়ীভাবে ডিলিট করতে চান? 'হ্যাঁ' বললেই ডিলিট করে দেবো, আর 'না' বললে বাতিল হবে।"
+            return f"__CONFIRM__:Are you sure you want to permanently delete {kind_en} '{label}'? Say 'yes' to confirm or 'cancel' to keep it."
+
+        # Plan delete (Super Admin)
+        if _is_super_d and any(w in m for w in ("প্ল্যান", "প্লান", "প্যাকেজ", "plan", "package")):
+            try:
+                from super_admin import store as sstore
+                plans_list = sstore.plans() or []
+                mp = next((p for p in plans_list if (p.get("name") or "").strip().lower() and (p.get("name") or "").strip().lower() in _low_m), None)
+                if not mp:
+                    mp = next((p for p in plans_list if (p.get("id") or "").strip().lower() in _low_m), None)
+                if mp:
+                    return _queue_del(f"/admin/api/plans/{mp['id']}", mp.get("name") or mp["id"], "প্ল্যান", "plan", True)
+                return ("কোন প্ল্যানটা ডিলিট করবো? সঠিক নামটা বলো।" if _is_bn_d else "Which plan should I delete? Please say its name.")
+            except Exception:
+                pass
+
+        # Client / tenant delete (Super Admin)
+        if _is_super_d and any(w in m for w in ("ক্লায়েন্ট", "ক্লাইন্ট", "client", "tenant")):
+            try:
+                from super_admin import store as sstore
+                ts_list = sstore.tenants() or []
+                mt = next((t for t in ts_list if (t.get("name") or "").strip().lower() and (t.get("name") or "").strip().lower() in _low_m), None)
+                if not mt:
+                    mt = next((t for t in ts_list if (t.get("short_code") or "").strip().lower() and (t.get("short_code") or "").strip().lower() in _low_m), None)
+                if mt:
+                    return _queue_del(f"/admin/api/tenants/{mt['id']}", mt.get("name") or mt["id"], "ক্লায়েন্ট", "client", True)
+                return ("কোন ক্লায়েন্টটা ডিলিট করবো? সঠিক নামটা বলো।" if _is_bn_d else "Which client should I delete? Please say their name.")
+            except Exception:
+                pass
+
+        # Category delete
+        if any(w in m for w in ("ক্যাটাগরি", "category")):
+            cats = db.data.get("categories") or []
+            cat_iter = cats if isinstance(cats, list) else list(cats.values())
+            mc = next((c for c in cat_iter if isinstance(c, dict) and ((c.get("name") or "").strip().lower() in _low_m and (c.get("name") or "").strip() or (c.get("id") or "").strip().lower() in _low_m and (c.get("id") or "").strip())), None)
+            if mc:
+                cid = ai_core._seg(str(mc.get("id") or ""))
+                if cid:
+                    return _queue_del(f"/admin/api/categories/{cid}", mc.get("name") or cid, "ক্যাটাগরি", "category", False)
+            return ("কোন ক্যাটাগরিটা ডিলিট করবো? সঠিক নামটা বলো।" if _is_bn_d else "Which category should I delete? Please say its name.")
+
+        # Product delete
+        if any(w in m for w in ("প্রোডাক্ট", "পণ্য", "product")):
+            prods = db.data.get("products") or []
+            mp = next((p for p in prods if isinstance(p, dict) and ((p.get("name") or "").strip().lower() in _low_m and (p.get("name") or "").strip() or (p.get("id") or "").strip().lower() in _low_m and (p.get("id") or "").strip())), None)
+            if mp:
+                pid = ai_core._seg(str(mp.get("id") or ""))
+                if pid:
+                    return _queue_del(f"/admin/api/products/{pid}", mp.get("name") or pid, "প্রোডাক্ট", "product", False)
+            return ("কোন প্রোডাক্টটা ডিলিট করবো? সঠিক নামটা বলো।" if _is_bn_d else "Which product should I delete? Please say its name.")
+
+        # Custom button delete
+        if any(w in m for w in ("বাটন", "button")):
+            try:
+                btns = db.setting("custom_buttons") or []
+                mb = next((b for b in btns if isinstance(b, dict) and ((b.get("label") or "").strip().lower() in _low_m and (b.get("label") or "").strip() or (b.get("id") or "").strip().lower() in _low_m and (b.get("id") or "").strip())), None)
+                if mb:
+                    bid = ai_core._seg(str(mb.get("id") or ""))
+                    if bid:
+                        return _queue_del(f"/admin/api/buttons/custom/{bid}", mb.get("label") or bid, "কাস্টম বাটন", "custom button", False)
+            except Exception:
+                pass
 
     # ── Navigation commands ──────────────────────────────────────────────
     nav_map = {
@@ -3887,28 +4048,46 @@ def _brain(user_msg: str) -> str:
         "broadcast": "/admin/broadcast",
         "সেটিংস": "/admin/settings",
         "settings": "/admin/settings",
+        "বাটন": "/admin/settings#buttons",
+        "কিবোর্ড": "/admin/settings#buttons",
+        "ভার্চুয়াল": "/admin/settings#buttons",
+        "button": "/admin/settings#buttons",
+        "buttons": "/admin/settings#buttons",
+        "keyboard": "/admin/settings#buttons",
+        "পেমেন্ট": "/admin/settings#payment",
+        "payment": "/admin/settings#payment",
+        "payments": "/admin/settings#payment",
         "বট সার্ভার": "/admin/bot",
         "bot server": "/admin/bot",
         "bot": "/admin/bot",
         "প্লাগিন": "/admin/plugins",
         "plugin": "/admin/plugins",
-        "প্রোমো": "/admin/settings",
-        "promo": "/admin/settings",
-        "ব্যাকআপ": "/admin/settings",
-        "backup": "/admin/settings",
+        "প্রোমো": "/admin/promo",
+        "promo": "/admin/promo",
+        "ব্যাকআপ": "/admin/settings#database",
+        "backup": "/admin/settings#database",
         "অ্যানালিটিক্স": "/admin/dashboard",
         "analytics": "/admin/dashboard",
         "রিপোর্ট": "/admin/dashboard",
         "report": "/admin/dashboard",
     }
     # Check if user wants to navigate somewhere (including Super Admin pages)
+    nav_verb = any(w in m for w in (
+        "যাও", "খোলো", "খুলে দাও", "দেখাও", "চলো", "নিয়ে যাও", "নিয়ে চলো",
+        "open", "go to", "go ", "show", "navigate", "switch to",
+        "পেজ", "সেকশন", "ট্যাব", "page", "section", "tab", "menu", "মেনু",
+    ))
+    is_short_nav = len(m.split()) <= 3
     if has_request_context() and current_role() == "super":
         super_nav = {
             "ক্লায়েন্ট": "/super/client-bots",
+            "ক্লাইন্ট": "/super/client-bots",
             "client": "/super/client-bots",
             "clients": "/super/client-bots",
             "tenants": "/super/client-bots",
             "প্যাকেজ": "/super/plans",
+            "প্ল্যান": "/super/plans",
+            "প্লান": "/super/plans",
             "plan": "/super/plans",
             "plans": "/super/plans",
             "package": "/super/plans",
@@ -3925,20 +4104,26 @@ def _brain(user_msg: str) -> str:
             "support": "/super/support",
             "সিকিউরিটি": "/super/shield",
             "shield": "/super/shield",
+            "রেভিনিউ": "/super/revenue",
+            "revenue": "/super/revenue",
             "সুপার সেটিংস": "/super/owner",
             "ai plugin": "/super/ai",
             "ai agent": "/super/ai",
         }
-        for keyword, url in super_nav.items():
-            if keyword in m and ("যাও" in m or "খোলো" in m or "দেখাও" in m or
-                                 "open" in m or "go" in m or "show" in m or
-                                 "পেজ" in m or "page" in m):
-                return f"__NAVIGATE__:{url}:ঠিক আছে, {keyword} পেজে যাচ্ছি।"
+        # Skip plain nav when the user actually wants to create/edit/activate a plan or client
+        is_super_mutation = any(w in m for w in (
+            "তৈরি", "বানাও", "বানা", "এড", "যোগ", "অ্যাড", "নতুন", "এক্টিভ", "অ্যাক্টিভ",
+            "চালু", "বদল", "চেঞ্জ", "পরিবর্তন", "দাম", "price", "create", "add", "new",
+            "activate", "assign", "renew", "update", "change", "edit", "delete", "মুছ",
+            "রিস্টার্ট", "restart", "stop", "বন্ধ", "start",
+        ))
+        if not is_super_mutation:
+            for keyword, url in super_nav.items():
+                if keyword in m and (nav_verb or (is_short_nav and not any(q in m for q in ("কত", "কয়", "how many", "status", "list")))):
+                    return f"__NAVIGATE__:{url}:ঠিক আছে, {keyword} সেকশনে যাচ্ছি।"
 
     for keyword, url in nav_map.items():
-        if keyword in m and ("যাও" in m or "খোলো" in m or "দেখাও" in m or
-                             "open" in m or "go" in m or "show" in m or
-                             "পেজ" in m or "page" in m):
+        if keyword in m and (nav_verb or (is_short_nav and m.strip() in (keyword, keyword + "s"))):
             return f"__NAVIGATE__:{url}:ঠিক আছে, {keyword} পেজে যাচ্ছি।"
 
     # ── ACTION: balance add / subtract  ("A to Z" without any AI key) ──
@@ -4031,43 +4216,254 @@ def _brain(user_msg: str) -> str:
         return ("সব ইউজারের ওয়ালেটে এখন মিলিয়ে %.2f টাকা আছে 💳"
                 % sum(float(u.get("balance", 0) or 0) for u in users.values()))
 
-    # ── Super Admin live fleet query without external AI key ─────────────
-    if has_request_context() and current_role() == "super" and any(
-        w in m for w in ("ক্লায়েন্ট", "client", "clients", "tenant", "bots", "বট")
-    ):
+    # ── Super Admin local actions (zero-latency, no AI key needed) ──────
+    if has_request_context() and current_role() == "super":
+        _is_bn_sup = bool(re.search(r"[\u0980-\u09FF]", user_msg or ""))
+        _has_plan_kw = any(w in m for w in ("প্ল্যান", "প্লান", "প্যাকেজ", "plan", "package"))
+        _has_client_kw = any(w in m for w in ("ক্লায়েন্ট", "ক্লাইন্ট", "client", "tenant"))
+        _has_create_kw = any(w in m for w in ("তৈরি", "বানাও", "বানিয়ে", "এড", "অ্যাড", "যোগ", "নতুন", "create", "add", "new", "make"))
+        _has_act_kw = any(w in m for w in ("এক্টিভ", "অ্যাক্টিভ", "একটিভ", "চালু", "দাও", "activate", "assign", "enable", "renew"))
+        _has_price_kw = any(w in m for w in ("দাম", "প্রাইস", "চেঞ্জ", "বদলাও", "পরিবর্তন", "আপডেট", "price", "change", "update"))
+
+        # 1) Create a new plan/package
+        if _has_plan_kw and _has_create_kw and not _has_client_kw and not _has_act_kw:
+            try:
+                p_nums = re.findall(r"\d+(?:\.\d+)?", _bn_digits(user_msg or ""))
+                price_val = float(p_nums[0]) if p_nums else 0.0
+                raw_name = re.sub(
+                    r"(?:নতুন|একটা|একটি|প্ল্যান|প্লান|প্যাকেজ|তৈরি|বানাও|বানিয়ে|করো|করুন|করে|দাও|এড|অ্যাড|যোগ|দাম|প্রাইস|টাকা|\busdt\b|\busd\b|\btk\b|\bcreate\b|\badd\b|\bnew\b|\bmake\b|\bplan\b|\bpackage\b|\bprice\b|\bfor\b|\bto\b|\bwith\b)",
+                    " ",
+                    _bn_digits(user_msg or ""),
+                    flags=re.I,
+                )
+                raw_name = re.sub(r"\d+(?:\.\d+)?", " ", raw_name)
+                raw_name = re.sub(r"[^\w\s\u0980-\u09FF-]+", " ", raw_name)
+                pname = re.sub(r"\s+", " ", raw_name).strip()[:40]
+                if not pname:
+                    return ("নতুন প্ল্যানের নামটা বলো — যেমন: `নতুন প্ল্যান বানাও Pro 500`।"
+                            if _is_bn_sup else
+                            "Please tell me the plan name — e.g. `create plan Pro 500`.")
+                res = ai_core.internal_api("/admin/api/plans", "POST", {
+                    "name": pname,
+                    "price": price_val,
+                    "duration_days": 30,
+                    "kind": "admin" if any(k in m for k in ("bot only", "বট শুধু", "শুধু বট", "admin only")) else "web",
+                })
+                if res.get("status") == 200 and (res.get("data") or {}).get("ok"):
+                    return (f"✅ নতুন '{pname}' প্ল্যান তৈরি হয়ে গেছে (দাম: {price_val:g}, মেয়াদ: ৩০ দিন)।"
+                            if _is_bn_sup else
+                            f"✅ Created plan '{pname}' (price: {price_val:g}, 30 days).")
+                return f"⚠️ {(res.get('data') or {}).get('error') or 'Plan could not be created.'}"
+            except Exception as exc:
+                return f"⚠️ Plan create error: {exc}"
+
+        # 2) Activate / assign a plan for a named client
+        if _has_plan_kw and (_has_act_kw or ("জন্য" in m) or ("for " in m)):
+            try:
+                from super_admin import store as sstore
+                tenants_list = sstore.tenants() or []
+                plans_list = sstore.plans() or []
+                matched_t = next((t for t in tenants_list if (t.get("name") or "").strip().lower() and (t.get("name") or "").strip().lower() in m), None)
+                if not matched_t:
+                    matched_t = next((t for t in tenants_list if (t.get("short_code") or "").strip().lower() and (t.get("short_code") or "").strip().lower() in m), None)
+                matched_p = next((p for p in plans_list if (p.get("name") or "").strip().lower() and (p.get("name") or "").strip().lower() in m), None)
+                if matched_t and matched_p:
+                    res = ai_core.internal_api("/admin/api/subscriptions", "POST", {
+                        "subject": matched_t["id"],
+                        "plan_id": matched_p["id"],
+                    })
+                    if res.get("status") == 200 and (res.get("data") or {}).get("ok"):
+                        return (f"✅ '{matched_t['name']}' ক্লায়েন্টের জন্য '{matched_p['name']}' প্যাকেজ অ্যাক্টিভ করে দিয়েছি।"
+                                if _is_bn_sup else
+                                f"✅ Activated '{matched_p['name']}' plan for client '{matched_t['name']}'.")
+                    return f"⚠️ {(res.get('data') or {}).get('error') or 'Could not activate package.'}"
+                if not matched_t:
+                    return ("কোন ক্লায়েন্টের জন্য প্যাকেজ চালু করবো? ক্লায়েন্টের সঠিক নাম বলো।"
+                            if _is_bn_sup else
+                            "Which client should I activate the package for? Please mention the client name.")
+                if not matched_p:
+                    pnames = ", ".join((p.get("name") or "") for p in plans_list[:6] if p.get("name")) or "কোনো প্ল্যান নেই"
+                    return (f"'{matched_t['name']}' এর জন্য কোন প্ল্যানটা চালু করবো? আছে: {pnames}"
+                            if _is_bn_sup else
+                            f"Which plan should I activate for '{matched_t['name']}'? Available: {pnames}")
+            except Exception as exc:
+                return f"⚠️ Package activation error: {exc}"
+
+        # 3) Update plan price by name
+        if _has_plan_kw and _has_price_kw:
+            try:
+                from super_admin import store as sstore
+                plans_list = sstore.plans() or []
+                matched_p = next((p for p in plans_list if (p.get("name") or "").strip().lower() and (p.get("name") or "").strip().lower() in m), None)
+                p_nums = re.findall(r"\d+(?:\.\d+)?", _bn_digits(user_msg or ""))
+                if matched_p and p_nums:
+                    new_price = float(p_nums[0])
+                    res = ai_core.internal_api(f"/admin/api/plans/{matched_p['id']}", "PUT", {"price": new_price})
+                    if res.get("status") == 200 and (res.get("data") or {}).get("ok"):
+                        return (f"✅ '{matched_p['name']}' প্ল্যানের নতুন দাম {new_price:g} করা হয়েছে।"
+                                if _is_bn_sup else
+                                f"✅ Updated '{matched_p['name']}' plan price to {new_price:g}.")
+                    return f"⚠️ {(res.get('data') or {}).get('error') or 'Could not update plan.'}"
+            except Exception:
+                pass
+
+        # 4) Create a new client/tenant
+        if _has_client_kw and _has_create_kw:
+            try:
+                from super_admin import store as sstore
+                plans_list = sstore.plans() or []
+                matched_p = next((p for p in plans_list if (p.get("name") or "").strip().lower() and (p.get("name") or "").strip().lower() in m), None)
+                raw_cn = re.sub(
+                    r"(?:নতুন|একটা|একটি|ক্লায়েন্ট|ক্লাইন্ট|টেন্যান্ট|তৈরি|বানাও|বানিয়ে|এড|অ্যাড|যোগ|করো|করুন|করে|দাও|নামে|নামক|\bcreate\b|\badd\b|\bnew\b|\bmake\b|\bclient\b|\btenant\b|\bnamed\b|\bwith\b|\bplan\b|\bpackage\b|\bfor\b)",
+                    " ",
+                    _bn_digits(user_msg or ""),
+                    flags=re.I,
+                )
+                if matched_p and matched_p.get("name"):
+                    raw_cn = re.sub(re.escape(matched_p["name"]), " ", raw_cn, flags=re.I)
+                raw_cn = re.sub(r"[^\w\s\u0980-\u09FF-]+", " ", raw_cn)
+                cname = re.sub(r"\s+", " ", raw_cn).strip()[:50]
+                if not cname:
+                    return ("নতুন ক্লায়েন্টের নামটা বলো — যেমন: `নতুন ক্লায়েন্ট তৈরি করো MyShop`।"
+                            if _is_bn_sup else
+                            "Please tell me the new client name — e.g. `create client MyShop`.")
+                payload = {"name": cname, "kind": "web"}
+                if matched_p:
+                    payload["package_id"] = matched_p["id"]
+                res = ai_core.internal_api("/admin/api/tenants", "POST", payload)
+                if res.get("status") == 200 and (res.get("data") or {}).get("ok"):
+                    extra = f" ({matched_p['name']})" if matched_p else ""
+                    return (f"✅ নতুন ক্লায়েন্ট '{cname}' তৈরি হয়ে গেছে{extra}।"
+                            if _is_bn_sup else
+                            f"✅ Created new client '{cname}'{extra}.")
+                return f"⚠️ {(res.get('data') or {}).get('error') or 'Client could not be created.'}"
+            except Exception as exc:
+                return f"⚠️ Client create error: {exc}"
+
+        # 5) Start / stop / restart client bot by name
+        if any(w in m for w in ("রিস্টার্ট", "restart", "স্টপ", "stop", "স্টার্ট", "start")) and any(w in m for w in ("বট", "bot", "ক্লায়েন্ট", "ক্লাইন্ট", "client")):
+            try:
+                from super_admin import store as sstore
+                tenants_list = sstore.tenants() or []
+                matched_t = next((t for t in tenants_list if (t.get("name") or "").strip().lower() and (t.get("name") or "").strip().lower() in m), None)
+                if matched_t:
+                    act = "restart" if ("রিস্টার্ট" in m or "restart" in m) else ("stop" if ("স্টপ" in m or "stop" in m or "বন্ধ" in m) else "start")
+                    res = ai_core.internal_api(f"/admin/api/tenants/{matched_t['id']}/{act}", "POST", {})
+                    if res.get("status") == 200:
+                        return (f"✅ '{matched_t['name']}' বটটি {act} করা হয়েছে।"
+                                if _is_bn_sup else
+                                f"✅ Sent {act} to '{matched_t['name']}' bot.")
+            except Exception:
+                pass
+
+        # 6) List plans summary
+        if _has_plan_kw:
+            try:
+                from super_admin import store as sstore
+                plans_list = sstore.plans() or []
+                if not plans_list:
+                    return ("এখনো কোনো প্ল্যান তৈরি হয়নি। চাইলে বলো: `নতুন প্ল্যান বানাও Starter 500`।"
+                            if _is_bn_sup else
+                            "No plans yet. You can say: `create plan Starter 500`.")
+                short_list = ", ".join(f"{p.get('name')} ({p.get('price', 0)})" for p in plans_list[:6])
+                return (f"মোট {len(plans_list)}টা প্ল্যান আছে: {short_list}।"
+                        if _is_bn_sup else
+                        f"You have {len(plans_list)} plan(s): {short_list}.")
+            except Exception:
+                pass
+
+        # 7) Super Admin live fleet status
+        if any(w in m for w in ("ক্লায়েন্ট", "ক্লাইন্ট", "client", "clients", "tenant", "bots", "বট")):
+            try:
+                from super_admin import store as sstore, tenants as _tn
+                ts = sstore.tenants() or []
+                live_cnt = sum(1 for x in ts if (_tn.status(x.get("id") or "") or {}).get("running"))
+                nodes_cnt = len(sstore.nodes() or [])
+                return (f"এখন মোট {len(ts)} জন ক্লায়েন্ট, {live_cnt}টা বট চালু ও {nodes_cnt}টা VPS নোড যুক্ত আছে।"
+                        if _is_bn_sup else
+                        f"You have {len(ts)} clients, {live_cnt} running bots, and {nodes_cnt} VPS host(s).")
+            except Exception:
+                pass
+
+    # ── ACTION: create category (offline, zero-latency!) ────────────────
+    if any(w in m for w in ("ক্যাটাগরি", "category")) and any(w in m for w in ("তৈরি", "বানাও", "এড", "অ্যাড", "নতুন", "create", "add", "new")):
         try:
-            from super_admin import store as sstore, tenants as _tn
-            ts = sstore.tenants() or []
-            live_cnt = sum(1 for x in ts if (_tn.status(x.get("id") or "") or {}).get("running"))
-            nodes_cnt = len(sstore.nodes() or [])
-            return f"📊 Super Admin Status: {len(ts)} clients ({live_cnt} bots LIVE), {nodes_cnt} VPS host(s) configured."
+            raw_cat = re.sub(
+                r"(?:নতুন|একটা|একটি|ক্যাটাগরি|তৈরি|বানাও|এড|অ্যাড|যোগ|করো|করুন|করে|দাও|\bcreate\b|\badd\b|\bnew\b|\bmake\b|\bcategory\b|\bnamed\b)",
+                " ",
+                _bn_digits(user_msg or ""),
+                flags=re.I,
+            )
+            raw_cat = re.sub(r"[^\w\s\u0980-\u09FF-]+", " ", raw_cat)
+            cname = re.sub(r"\s+", " ", raw_cat).strip()[:40]
+            if cname:
+                res = ai_core.internal_api("/admin/api/categories", "POST", {"name": cname})
+                if res.get("status") == 200 and (res.get("data") or {}).get("ok"):
+                    is_bn_c = bool(re.search(r"[\u0980-\u09FF]", user_msg or ""))
+                    return (f"✅ নতুন ক্যাটাগরি '{cname}' তৈরি হয়ে গেছে।"
+                            if is_bn_c else
+                            f"✅ Created category '{cname}'.")
         except Exception:
             pass
 
-    # ── Natural bilingual greetings & help ───────────────────────────────
-    is_bn = bool(re.search(r"[\u0980-\u09FF]", user_msg or ""))
+    # ── ACTION: Bot Keyboard layout rearrangement & reset (offline!) ────
+    if any(w in m for w in ("বাটন", "button", "buttons", "keyboard", "কিবোর্ড")):
+        try:
+            from keyboards import keyboard_layouts_payload, reset_keyboard_layout, save_keyboard_layout
+            if any(w in m for w in ("রিসেট", "reset", "ডিফল্ট", "default")):
+                db.reload()
+                reset_keyboard_layout("user_main")
+                is_bn_r = bool(re.search(r"[\u0980-\u09FF]", user_msg or ""))
+                return ("✅ মেইন মেনুর সব বাটন ডিফল্ট অবস্থায় রিসেট করা হয়েছে ও লুকানো বাটন রিকভার হয়েছে! 😊"
+                        if is_bn_r else
+                        "✅ User Main Menu buttons have been reset to default and hidden buttons recovered! 😊")
+            col_match = re.search(r"\b([123])\s*(?:টা|ti|ta|per\s*row|col|column|কলাম|করে)", m)
+            if col_match or any(w in m for w in ("সাজাও", "সাজিয়ে", "arrange", "reflow", "layout")):
+                ncols = int(col_match.group(1)) if col_match else 2
+                db.reload()
+                screens = (keyboard_layouts_payload() or {}).get("screens") or []
+                sc = next((s for s in screens if str(s.get("id") or "") == "user_main"), None)
+                if sc:
+                    hidden_set = set(sc.get("hidden") or [])
+                    flat = [k for r in (sc.get("rows") or []) for k in r if k not in hidden_set]
+                    new_rows = [flat[i:i + ncols] for i in range(0, len(flat), ncols)]
+                    save_keyboard_layout("user_main", new_rows, hidden=list(hidden_set))
+                    is_bn_r = bool(re.search(r"[\u0980-\u09FF]", user_msg or ""))
+                    return (f"✅ মেইন মেনুর {len(flat)}টা বাটন প্রতি সারিতে {ncols}টা করে সাজিয়ে দিয়েছি! Telegram বটে সাথে সাথে আপডেট হবে ✨"
+                            if is_bn_r else
+                            f"✅ Arranged {len(flat)} User Main Menu buttons to {ncols} per row — live in Telegram right away! ✨")
+        except Exception as exc:
+            return f"⚠️ Button layout update error: {exc}"
+
+    # ── Natural bilingual + emotional greetings & empathy ────────────────
+    emo = ai_core.detect_emotion_and_language(user_msg or "")
+    is_bn = emo["language"] in ("bn", "banglish")
     clean_words = re.sub(r"[^\w\s\u0980-\u09FF]+", " ", m).strip().split()
     greet_tokens = {
         "hi", "hello", "hey", "hlo", "yo", "hola", "salam", "assalamu", "alaikum",
         "good", "morning", "evening", "night", "হাই", "হ্যালো", "সালাম", "নমস্কার", "কেমন", "kemon",
     }
-    if clean_words and len(clean_words) <= 4 and any(w in greet_tokens for w in clean_words):
-        if is_bn or any(w in ("সালাম", "নমস্কার", "হাই", "হ্যালো", "কেমন", "kemon") for w in clean_words):
-            return "হ্যালো! আমি ভালো আছি 😊 বলো, কী সাহায্য করতে পারি? ডিপোজিট, অর্ডার, ইউজার, ব্যালেন্স বা পেজ খুলতে চাইলে বলো।"
-        return "Hey! I'm doing great 😊 How can I help? Ask me about orders, deposits, users, balances, or tell me which page to open."
+    if clean_words and len(clean_words) <= 5 and any(w in greet_tokens for w in clean_words):
+        if is_bn:
+            return "হ্যালো বন্ধু! আমি খুব ভালো আছি 😊 বলো, আজ তোমার কী সাহায্য করতে পারি? বাটন সাজানো, ব্যালেন্স, অর্ডার, ডিপোজিট বা যেকোনো পেজ খুলতে চাইলে বলো!"
+        return "Hey friend! I'm doing great 😊 Tell me what you need — I can check orders, deposits, balances, arrange bot buttons, or open any page for you!"
+
+    if emo["emotion"] == "angry":
+        if is_bn:
+            return "মন খারাপ করো না, ঝামেলার জন্য সত্যিই দুঃখিত 🤝 আমাকে বলো ঠিক কোন কাজটা আটকে যাচ্ছে — আমি এখনই সমাধান করে দিচ্ছি!"
+        return "I hear you and I'm really sorry for the frustration 🤝 Tell me exactly what's giving you trouble and I'll fix it right away!"
+    if emo["emotion"] == "sad":
+        if is_bn:
+            return "একদম চিন্তা করো না, আমি তোমার পাশে আছি 🤗 আমাকে খুলে বলো কী হয়েছে — আমরা দুজনে মিলে সহজেই ঠিক করে ফেলবো!"
+        return "Don't worry at all, I'm right here with you 🤗 Tell me what's going on and we'll sort it out together step by step!"
+    if emo["emotion"] == "happy":
+        if is_bn:
+            return "শুনে ভীষণ ভালো লাগলো! 🎉 তোমার খুশিতেই আমার আনন্দ। বলো, এরপর আর কী দারুণ কাজ করে দেব?"
+        return "That makes me so happy to hear! 🎉 Always cheering for you — what should we do next?"
 
     if is_bn:
-        return ("বলো কী দরকার 😊 আমি পারি —\n"
-                "• ব্যালেন্স যোগ/কাটা: `123456789 500 যোগ করো`\n"
-                "• ইউজার ব্লক: `123456789 কে ব্লক করো`\n"
-                "• পেজ খোলা: `ডিপোজিট পেজ খোলো`\n"
-                "• হিসাব: ইউজার, অর্ডার, ডিপোজিট, আয়, স্টক\n\n"
-                "🔑 AI Plugin-এ সঠিক API key দিলে সব AI কাজও অটোমেটিক চলবে।")
-    return ("Here is what I can do right away 😊\n"
-            "• Check live stats: orders, deposits, users, stock, revenue\n"
-            "• Balance updates: `123456789 500 add`\n"
-            "• Navigate: `open orders page` or `open vps nodes`\n\n"
-            "🔑 Add a valid AI key in Plugins → AI Agent for full conversational tools.")
+        return "হুম, শুনছি 😊 ঠিক কী করবো বলো — পেজ খোলা, বাটন সাজানো, নতুন প্ল্যান বা ক্লায়েন্ট তৈরি, প্যাকেজ চালু, ব্যালেন্স বা হিসাব, সবই করে দিতে পারছি।"
+    return "I'm listening 😊 Tell me what to do — open a page, arrange buttons, create a plan or client, activate a package, or check stats."
 
 
 AI_MODEL_PROVIDERS = (
@@ -4107,7 +4503,8 @@ def _resolve_ai_config():
     active_id = str(cfg.get("active_model") or "").strip()
     chosen = next((m for m in models if str(m.get("id")) == active_id), None)
     if chosen:
-        for key in ("provider", "model", "base_url", "system_prompt", "label", "voice_preset"):
+        # Never override the user's chosen voice_preset when switching custom/external models
+        for key in ("provider", "model", "base_url", "system_prompt", "label"):
             val = str(chosen.get(key) or "").strip()
             if val:
                 cfg[key] = val
@@ -4187,6 +4584,11 @@ def save_ai_model():
         return jsonify({"ok": False, "error": "Unknown provider"}), 400
     if provider == "custom" and not base_url:
         return jsonify({"ok": False, "error": "A custom provider needs a Base URL"}), 400
+    if base_url:
+        try:
+            base_url = ai_core.validate_provider_url(base_url)
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 400
 
     db.reload()
     models = list(db.setting("ai_models") or [])
@@ -4428,6 +4830,70 @@ def ai_chat():
         return jsonify({"ok": False, "error": f"AI setup error: {exc}"}), 500
 
     has_live_key = bool(str(cfg.get("api_key") or "").strip() not in ("", "***"))
+    eff_prov = ai_core.detect_provider_for_key(cfg.get("api_key", ""), cfg.get("provider") or "")
+    gem_tts_key, _ = _resolve_gemini_tts_key()
+    # Keep the exact local/selected voice consistent when a custom/non-Gemini provider is active
+    tts_avail = bool(gem_tts_key and (not has_live_key or eff_prov == "gemini"))
+
+    def _emit_brain_reply(raw_reply, emo_obj):
+        if raw_reply.startswith("__CONFIRM__:"):
+            msg_c = raw_reply.split(":", 1)[1].strip()
+            _record_ai_activity(
+                actor=caller_role, message=user_msg, reply=msg_c,
+                model="Built-in Brain", voice=voice, offline=True,
+            )
+            return jsonify({
+                "ok": True,
+                "offline": True,
+                "reply": msg_c,
+                "needs_confirm": True,
+                "emotion": emo_obj["emotion"],
+                "emotion_emoji": emo_obj["emoji"],
+                "language": emo_obj["language"],
+                "tts_available": tts_avail,
+            })
+        if raw_reply.startswith("__NAVIGATE__:"):
+            parts = raw_reply.split(":", 2)
+            nav_url = parts[1] if len(parts) > 1 else "/admin/dashboard"
+            nav_msg = parts[2] if len(parts) > 2 else "পেজে যাচ্ছি…"
+            _record_ai_activity(
+                actor=caller_role, message=user_msg, reply=nav_msg,
+                navigate=nav_url, tools=[{"name": "shop_navigate", "ok": True}],
+                model="Built-in Brain", voice=voice, offline=True,
+            )
+            return jsonify({
+                "ok": True,
+                "offline": True,
+                "reply": nav_msg,
+                "navigate": nav_url,
+                "emotion": emo_obj["emotion"],
+                "emotion_emoji": emo_obj["emoji"],
+                "language": emo_obj["language"],
+                "tts_available": tts_avail,
+            })
+        _record_ai_activity(
+            actor=caller_role, message=user_msg, reply=str(raw_reply),
+            model="Built-in Brain", voice=voice, offline=True,
+        )
+        return jsonify({
+            "ok": True,
+            "offline": True,
+            "reply": str(raw_reply),
+            "emotion": emo_obj["emotion"],
+            "emotion_emoji": emo_obj["emoji"],
+            "language": emo_obj["language"],
+            "tts_available": tts_avail,
+        })
+
+    # Pending delete confirmation always runs immediately & reliably (even with custom providers!)
+    if session.get("_ai_pending_delete") and not attachments:
+        _low_u = user_msg.lower().strip()
+        if any(_low_u == w or _low_u.startswith(w + " ") for w in (
+            "হ্যাঁ", "হ্যা", "হুম", "জি", "নিশ্চিত", "yes", "confirm", "sure", "ok", "okay", "haa", "ha", "ji",
+            "না", "থাক", "বাতিল", "বাদ", "no", "cancel", "stop", "na",
+        )):
+            return _emit_brain_reply(_brain(user_msg), ai_core.detect_emotion_and_language(user_msg))
+
     if cfg.get("enabled", False) and (has_live_key or fallback_cfgs):
         try:
             result = ai_core.run_agent_chat(
@@ -4457,85 +4923,24 @@ def ai_chat():
                 "needs_confirm": bool(result.get("needs_confirm")),
                 "used_model": result.get("used_model", ""),
                 "failover": bool(result.get("failover")),
+                "emotion": result.get("emotion", "neutral"),
+                "emotion_emoji": result.get("emotion_emoji", "✨"),
+                "language": result.get("language", "en"),
+                "tts_available": tts_avail,
             })
         except Exception as exc:
             print(f"[warn] ai-chat failed: {exc}")
-            brain_reply = _brain(user_msg)
-            reply_text = brain_reply if not brain_reply.startswith("__NAVIGATE__:") else "ঠিক আছে, কাজটা করা হচ্ছে।"
-            if brain_reply.startswith("__NAVIGATE__:"):
-                parts = brain_reply.split(":", 2)
-                nav_url = parts[1] if len(parts) > 1 else "/admin/dashboard"
-                nav_msg = parts[2] if len(parts) > 2 else "পেজে যাচ্ছি…"
-                _record_ai_activity(
-                    actor=caller_role, message=user_msg, reply=nav_msg,
-                    navigate=nav_url, tools=[{"name": "shop_navigate", "ok": True}],
-                    model="Offline Fallback", voice=voice, offline=True,
-                )
-                return jsonify({
-                    "ok": True,
-                    "offline": True,
-                    "reply": nav_msg,
-                    "navigate": nav_url,
-                })
-            _record_ai_activity(
-                actor=caller_role,
-                message=user_msg,
-                reply=reply_text,
-                model=cfg.get("model") or "AI",
-                voice=voice,
-                offline=True,
-            )
-            return jsonify({
-                "ok": True,
-                "offline": True,
-                "reply": f"⚠️ AI API key error ({exc}). Falling back to built-in offline assistant:\n\n{reply_text}",
-            })
+            return _emit_brain_reply(_brain(user_msg), ai_core.detect_emotion_and_language(user_msg))
 
     if attachments:
         return jsonify({
             "ok": True,
             "offline": True,
-            "reply": "ভাই, AI key এখনো দেওনি 😅 Plugins → AI Agent এ একটা Gemini key দাও, তাহলে ফাইলটাও দেখতে পারব!",
+            "reply": "ফাইল দেখার জন্য Plugins → AI Agent এ একটা Gemini key দিন।",
+            "tts_available": tts_avail,
         })
 
-    brain_reply = _brain(user_msg)
-    if brain_reply.startswith("__NAVIGATE__:"):
-        parts = brain_reply.split(":", 2)
-        nav_url = parts[1] if len(parts) > 1 else "/admin/dashboard"
-        nav_msg = parts[2] if len(parts) > 2 else "পেজে যাচ্ছি…"
-        _record_ai_activity(
-            actor=caller_role, message=user_msg, reply=nav_msg,
-            navigate=nav_url, tools=[{"name": "shop_navigate", "ok": True}],
-            model="Built-in Brain", voice=voice, offline=True,
-        )
-        return jsonify({
-            "ok": True,
-            "offline": True,
-            "reply": nav_msg,
-            "navigate": nav_url,
-        })
-
-    if not str(brain_reply).startswith("বলো কী দরকার"):
-        _record_ai_activity(
-            actor=caller_role, message=user_msg, reply=str(brain_reply),
-            model="Built-in Brain", voice=voice, offline=True,
-        )
-        return jsonify({
-            "ok": True,
-            "offline": True,
-            "reply": str(brain_reply),
-        })
-
-    help_reply = (
-        "🔑 AI key এখনো যুক্ত হয়নি — তবুও আমি অনেক কাজ করতে পারছি।\n\n"
-        "এখন যা করতে পারি:\n"
-        "• ব্যালেন্স যোগ/কাটা → 123456789 500 যোগ করো\n"
-        "• ইউজার ব্লক → 123456789 কে ব্লক করো\n"
-        "• পেজ খোলো → ডিপোজিট পেজ খোলো\n"
-        "• হিসাব — ইউজার, অর্ডার, ডিপোজিট, আয়, স্টক\n\n"
-        "🤖 সম্পূর্ণ ফ্রি AI (Gemini / Groq / OpenRouter) চালু করতে: AI Plugin এ একটি API key যোগ করুন।"
-    )
-    return jsonify({"ok": True, "offline": True, "reply": help_reply})
+    return _emit_brain_reply(_brain(user_msg), ai_core.detect_emotion_and_language(user_msg))
 
 
 def _resolve_gemini_tts_key():
@@ -4670,16 +5075,21 @@ def ai_voice_turn():
             "needs_confirm": bool(result.get("needs_confirm")),
             "used_model": result.get("used_model", ""),
             "failover": bool(result.get("failover")),
+            "emotion": result.get("emotion", "neutral"),
+            "emotion_emoji": result.get("emotion_emoji", "✨"),
+            "language": result.get("language", "en"),
+            "tts_available": bool(gem_key),
         })
     except Exception as exc:
         print(f"[warn] ai-voice-turn fallback: {exc}")
-        fallback_reply = _brain(transcript) if transcript else "ভয়েস প্রসেস করতে সাময়িক সমস্যা হয়েছে — আবার চেষ্টা করুন বা নিচে টাইপ করুন।"
+        fallback_reply = _brain(transcript) if transcript else "ভয়েস বুঝতে পারিনি — আরেকবার বলো।"
         nav = None
         if fallback_reply.startswith("__NAVIGATE__:"):
             parts = fallback_reply.split(":", 2)
             if len(parts) == 3:
                 nav = parts[1]
                 fallback_reply = parts[2]
+        _emo = ai_core.detect_emotion_and_language(transcript or "")
         return jsonify({
             "ok": True,
             "offline": True,
@@ -4687,6 +5097,10 @@ def ai_voice_turn():
             "reply": fallback_reply,
             "tools": [],
             "navigate": nav,
+            "emotion": _emo["emotion"],
+            "emotion_emoji": _emo["emoji"],
+            "language": _emo["language"],
+            "tts_available": bool(gem_key),
         })
 
 
@@ -4715,10 +5129,22 @@ def get_ai_activity():
 
 
 @api_bp.route("/ai-activity/clear", methods=["POST"])
-@superadmin_required
+@login_required
 def clear_ai_activity():
     from super_admin import store as sstore
-    sstore.clear_ai_activity()
+    tid = config.get_active_tenant_id()
+    role = current_role()
+    if tid:
+        sstore.clear_ai_activity(tenant_id=str(tid))
+    elif role == "super":
+        data = request.get_json(silent=True) or {}
+        q_tid = str(data.get("tenant_id") or "").strip()
+        if q_tid:
+            sstore.clear_ai_activity(tenant_id=q_tid)
+        else:
+            sstore.clear_ai_activity()
+    else:
+        sstore.clear_ai_activity(admin_only=True)
     return jsonify({"ok": True, "data": []})
 
 
@@ -5203,7 +5629,8 @@ def list_buttons():
     """
     from keyboards import (BUTTON_EDIT_ITEMS, PREMIUM_FACE, button_emoji,
                            button_label, button_preview, face_mode,
-                           _catalog_data, _norm_face, is_locked_logo)
+                           _catalog_data, _norm_face, is_locked_logo,
+                           keyboard_layouts_payload)
     db.reload()
     out = []
     own_icons = db.settings.get("button_icons")
@@ -5241,9 +5668,134 @@ def list_buttons():
                 faces.add(fb)
     return jsonify({"ok": True, "data": out, "face_mode": face_mode(),
                     "faces": sorted(faces),
+                    "layouts": keyboard_layouts_payload(),
                     # set by the bot when Telegram refused the icons —
                     # the owner must SEE why no button carries its icon
                     "premium_error": db.settings.get("premium_icon_error") or None})
+
+
+@api_bp.route("/buttons/layout", methods=["GET", "POST"])
+@login_required
+def buttons_layout():
+    """Return or update the Visual Bot Keyboard Layout Builder rows & hidden buttons."""
+    from keyboards import keyboard_layouts_payload, save_keyboard_layout
+    db.reload()
+    if request.method == "GET":
+        payload = keyboard_layouts_payload()
+        return jsonify({"ok": True, "screens": payload.get("screens", [])})
+    data = request.get_json(silent=True) or {}
+    screen_id = str(data.get("screen_id") or "").strip()
+    rows = data.get("rows")
+    hidden = data.get("hidden") if "hidden" in data else None
+    if not screen_id or not isinstance(rows, list):
+        return jsonify({"ok": False, "error": "screen_id and rows are required"}), 400
+    try:
+        payload = save_keyboard_layout(screen_id, rows, hidden=hidden)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    return jsonify({"ok": True, "screens": payload.get("screens", [])})
+
+
+@api_bp.route("/buttons/layout/toggle", methods=["POST"])
+@login_required
+def buttons_layout_toggle():
+    """Immediately delete (hide & disable) or recover (restore & enable) a single button."""
+    from keyboards import toggle_keyboard_button
+    db.reload()
+    data = request.get_json(silent=True) or {}
+    screen_id = str(data.get("screen_id") or "").strip()
+    key = str(data.get("key") or "").strip()
+    hidden_flag = bool(data.get("hidden", True))
+    if not screen_id or not key:
+        return jsonify({"ok": False, "error": "screen_id and key are required"}), 400
+    try:
+        payload = toggle_keyboard_button(screen_id, key, hidden_flag)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    return jsonify({"ok": True, "screens": payload.get("screens", [])})
+
+
+@api_bp.route("/buttons/layout/reset", methods=["POST"])
+@login_required
+def buttons_layout_reset():
+    """Reset one screen's keyboard layout rows and recover hidden buttons."""
+    from keyboards import reset_keyboard_layout
+    db.reload()
+    data = request.get_json(silent=True) or {}
+    screen_id = str(data.get("screen_id") or "").strip()
+    if not screen_id:
+        return jsonify({"ok": False, "error": "screen_id is required"}), 400
+    try:
+        payload = reset_keyboard_layout(screen_id)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    return jsonify({"ok": True, "screens": payload.get("screens", [])})
+
+
+@api_bp.route("/buttons/custom", methods=["POST"])
+@login_required
+def buttons_custom_add():
+    """Add a custom button to the Visual Bot Keyboard Builder & Telegram live."""
+    from keyboards import add_custom_button
+    db.reload()
+    data = request.get_json(silent=True) or {}
+    try:
+        out = add_custom_button(
+            screen_id=data.get("screen_id") or "user_main",
+            label=data.get("label") or "",
+            emoji=data.get("emoji") or "⭐",
+            style=data.get("style") or "primary",
+            kind=data.get("kind") or "reply",
+            value=data.get("value") or "",
+        )
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    return jsonify({"ok": True, **out})
+
+
+@api_bp.route("/buttons/custom/<btn_id>", methods=["DELETE"])
+@login_required
+def buttons_custom_delete(btn_id):
+    """Permanently delete a custom button added via the Visual Builder."""
+    from keyboards import remove_custom_button
+    db.reload()
+    try:
+        out = remove_custom_button(btn_id)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    return jsonify({"ok": True, **out})
+
+
+@api_bp.route("/sync-overview", methods=["GET"])
+@login_required
+def sync_overview():
+    """Return real-time cross-panel sync counts (categories, payments, bot buttons, stock)."""
+    from keyboards import keyboard_layouts_payload
+    db.reload()
+    cats = [c for c in (db.data.get("categories") or []) if isinstance(c, dict)]
+    cats_active = sum(1 for c in cats if c.get("on", True) is not False)
+    cats_hidden = len(cats) - cats_active
+    pmc = db.settings.get("payment_methods_config") or {}
+    pm_total = sum(1 for v in pmc.values() if isinstance(v, dict))
+    pm_active = sum(1 for v in pmc.values() if isinstance(v, dict) and v.get("on", True))
+    prods = [p for p in (db.data.get("products") or []) if isinstance(p, dict)]
+    prods_oos = 0
+    for p in prods:
+        if p.get("delivery_mode", "auto") == "manual":
+            continue
+        if len(p.get("items") or []) == 0 and not p.get("content"):
+            prods_oos += 1
+    screens = keyboard_layouts_payload().get("screens", [])
+    user_main = next((s for s in screens if s.get("id") == "user_main"), None)
+    btn_active = sum(len(r) for r in (user_main.get("rows") or [])) if user_main else 0
+    btn_hidden = len(user_main.get("hidden") or []) if user_main else 0
+    return jsonify({
+        "ok": True,
+        "categories": {"active": cats_active, "hidden": cats_hidden, "total": len(cats)},
+        "payments": {"active": pm_active, "hidden": pm_total - pm_active, "total": pm_total},
+        "buttons": {"active": btn_active, "hidden": btn_hidden},
+        "products": {"total": len(prods), "out_of_stock": prods_oos},
+    })
 
 
 @api_bp.route("/buttons/mode", methods=["POST"])
@@ -6260,3 +6812,466 @@ def seed_test_product():
                         "message": "Test product created OK"})
     except Exception as exc:
         return jsonify({"ok": False, "error": str(exc)}), 500
+
+
+# ===============================================================
+# Security Suite (2FA, Active Sessions, Logout All, Event Log)
+# ===============================================================
+
+def _sec_scope():
+    tid = config.get_active_tenant_id()
+    return tid if tid else None
+
+
+def _sec_current_sid(scope_tid):
+    if scope_tid:
+        m = session.get("tenant_sids")
+        return str(m.get(scope_tid) or "") if isinstance(m, dict) else ""
+    return str(session.get("root_sid") or "")
+
+
+def _sec_client_ip():
+    try:
+        raw = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        return (raw or request.remote_addr or "")[:64]
+    except Exception:
+        return ""
+
+
+@api_bp.route("/security/overview", methods=["GET"])
+@login_required
+def security_overview():
+    from web import security_kit as sk
+    db.reload()
+    tid = _sec_scope()
+    sid = _sec_current_sid(tid)
+    sk.touch_session(tid, sid, ip=_sec_client_ip(), ua=request.headers.get("User-Agent", ""))
+    cfg_2fa = db.settings.get("admin_2fa")
+    cfg_2fa = cfg_2fa if isinstance(cfg_2fa, dict) else {}
+    wh_secret = str(db.settings.get("sms_webhook_secret") or "").strip()
+    logs = db.data.get("security_log") or []
+    if not isinstance(logs, list):
+        logs = []
+    return jsonify({
+        "ok": True,
+        "scope": tid or "root",
+        "two_fa": {
+            "enabled": bool(cfg_2fa.get("enabled")),
+            "backup_remaining": len(cfg_2fa.get("backup_hashes") or []),
+            "enabled_at": cfg_2fa.get("enabled_at") or 0,
+        },
+        "session_epoch": sk.get_session_epoch(tid),
+        "sessions": sk.list_sessions(tid, current_sid=sid),
+        "webhook_key_unique": bool(wh_secret),
+        "webhook_key_tail": wh_secret[-6:] if len(wh_secret) >= 6 else "",
+        "replay_protection": "Optional X-Timestamp + X-Nonce active (backward compatible)",
+        "events": list(reversed(logs[-40:])),
+    })
+
+
+@api_bp.route("/security/2fa/setup", methods=["POST"])
+@login_required
+def security_2fa_setup():
+    from web import security_kit as sk
+    db.reload()
+    tid = _sec_scope()
+    secret = sk.generate_totp_secret()
+    account = f"{tid}-admin" if tid else f"{current_role()}-admin"
+    issuer = str(db.settings.get("shop_name") or "AutoStore").strip()[:32] or "AutoStore"
+    db.settings["admin_2fa_pending"] = {
+        "secret": secret,
+        "created_at": time.time(),
+    }
+    _fast_save()
+    return jsonify({
+        "ok": True,
+        "secret": secret,
+        "otpauth_uri": sk.otpauth_uri(secret, account, issuer=issuer),
+        "current_hint": "Scan in Google Authenticator / Authy, then enter the 6-digit code to activate.",
+    })
+
+
+@api_bp.route("/security/2fa/enable", methods=["POST"])
+@login_required
+def security_2fa_enable():
+    from web import security_kit as sk
+    body = request.get_json(force=True, silent=True) or {}
+    code = str(body.get("code") or "").strip()
+    db.reload()
+    pend = db.settings.get("admin_2fa_pending")
+    if not isinstance(pend, dict) or not pend.get("secret"):
+        return jsonify({"ok": False, "error": "Start 2FA setup first."}), 400
+    secret = str(pend["secret"])
+    if not sk.verify_totp(secret, code):
+        return jsonify({"ok": False, "error": "Invalid 6-digit authenticator code."}), 400
+    backup_codes = sk.generate_backup_codes(6)
+    db.settings["admin_2fa"] = {
+        "enabled": True,
+        "secret": secret,
+        "backup_hashes": [sk.hash_backup_code(c) for c in backup_codes],
+        "enabled_at": time.time(),
+    }
+    db.settings.pop("admin_2fa_pending", None)
+    _fast_save()
+    sk.record_security_event("2fa.enabled", "Authenticator 2FA enabled", ip=_sec_client_ip(), actor=current_role())
+    return jsonify({
+        "ok": True,
+        "backup_codes": backup_codes,
+        "message": "2FA enabled. Save your one-time backup codes somewhere safe.",
+    })
+
+
+@api_bp.route("/security/2fa/disable", methods=["POST"])
+@login_required
+def security_2fa_disable():
+    from web import security_kit as sk
+    body = request.get_json(force=True, silent=True) or {}
+    code = str(body.get("code") or "").strip()
+    db.reload()
+    cfg = db.settings.get("admin_2fa")
+    if not isinstance(cfg, dict) or not cfg.get("enabled"):
+        return jsonify({"ok": True, "message": "2FA is already disabled."})
+    secret = str(cfg.get("secret") or "")
+    ok_totp = sk.verify_totp(secret, code)
+    ok_backup = False
+    if not ok_totp and code:
+        h = sk.hash_backup_code(code)
+        ok_backup = h in list(cfg.get("backup_hashes") or [])
+    if not (ok_totp or ok_backup):
+        return jsonify({"ok": False, "error": "Enter a valid 6-digit TOTP code or backup code to disable 2FA."}), 400
+    db.settings["admin_2fa"] = {"enabled": False}
+    db.settings.pop("admin_2fa_pending", None)
+    _fast_save()
+    sk.record_security_event("2fa.disabled", "Authenticator 2FA disabled", ip=_sec_client_ip(), actor=current_role())
+    return jsonify({"ok": True, "message": "2FA disabled."})
+
+
+@api_bp.route("/security/logout-all", methods=["POST"])
+@login_required
+def security_logout_all():
+    from web import security_kit as sk
+    tid = _sec_scope()
+    new_epoch = sk.revoke_all_sessions(tid)
+    # Keep ONLY the caller alive by issuing them a fresh session id at the new epoch.
+    new_sid = _secrets.token_hex(16)
+    ip = _sec_client_ip()
+    ua = request.headers.get("User-Agent", "")
+    sk.register_session(tid, new_sid, current_role(), ip, ua)
+    if tid:
+        t_ep = session.get("tenant_epochs")
+        if not isinstance(t_ep, dict):
+            t_ep = {}
+        t_ep[tid] = new_epoch
+        session["tenant_epochs"] = t_ep
+        t_sid = session.get("tenant_sids")
+        if not isinstance(t_sid, dict):
+            t_sid = {}
+        t_sid[tid] = new_sid
+        session["tenant_sids"] = t_sid
+    else:
+        session["root_epoch"] = new_epoch
+        session["root_sid"] = new_sid
+    session.modified = True
+    sk.record_security_event("session.revoke_all", f"Revoked all other sessions (epoch {new_epoch})", ip=ip, actor=current_role())
+    return jsonify({"ok": True, "epoch": new_epoch, "message": "All other devices have been logged out."})
+
+
+# ===============================================================
+# SMS Received Log & Manual Reconciliation Match
+# ===============================================================
+
+@api_bp.route("/sms/logs", methods=["GET"])
+@login_required
+def sms_logs_list():
+    db.reload()
+    q = str(request.args.get("q") or "").strip().lower()
+    st = str(request.args.get("status") or "").strip().lower()
+    raw = db.data.get("sms_logs") or []
+    if not isinstance(raw, list):
+        raw = []
+    out = []
+    for row in reversed(raw):
+        if not isinstance(row, dict):
+            continue
+        r_st = str(row.get("status") or "").lower()
+        if st and r_st != st:
+            continue
+        if q:
+            hay = " ".join([
+                str(row.get("sender") or ""),
+                str(row.get("txid") or ""),
+                str(row.get("text") or ""),
+                str(row.get("method") or ""),
+                str(row.get("matched_deposit_id") or ""),
+            ]).lower()
+            if q not in hay:
+                continue
+        out.append(row)
+        if len(out) >= 150:
+            break
+    return jsonify({"ok": True, "data": out, "total": len(raw)})
+
+
+@api_bp.route("/sms/logs/<log_id>/match", methods=["POST"])
+@login_required
+def sms_log_manual_match(log_id):
+    from web import security_kit as sk
+    body = request.get_json(force=True, silent=True) or {}
+    dep_id = str(body.get("deposit_id") or "").strip()
+    if not dep_id:
+        return jsonify({"ok": False, "error": "deposit_id required"}), 400
+    with _DEPOSIT_DECISION_LOCK:
+        db.reload()
+        logs = db.data.get("sms_logs") or []
+        entry = next((r for r in logs if isinstance(r, dict) and str(r.get("id") or "") == str(log_id)), None)
+        if not entry:
+            return jsonify({"ok": False, "error": "SMS log entry not found"}), 404
+        dep = next((d for d in db.data.get("deposits", []) if str(d.get("id") or "") == dep_id), None)
+        if not dep:
+            return jsonify({"ok": False, "error": "Deposit not found"}), 404
+        if dep.get("status") == "approved" or dep.get("credited"):
+            entry["status"] = "matched"
+            entry["matched_deposit_id"] = dep_id
+            _fast_save()
+            return jsonify({"ok": True, "already_credited": True, "message": "Deposit already approved — log linked."})
+        if dep.get("status") == "rejected":
+            return jsonify({"ok": False, "error": "Deposit is rejected — unblock first."}), 400
+        txid = str(entry.get("txid") or "").strip().upper()
+        if txid:
+            hits = db.deposits_using_txid(txid, exclude_id=dep["id"])
+            if hits:
+                return jsonify({"ok": False, "error": f"TxID {txid} already used in deposit {hits[0].get('id')}"}), 409
+            dep["txid"] = txid
+        sms_amt = safe_float(entry.get("amount"), 0.0)
+        uid = int(dep.get("user_id", 0) or 0)
+        if deposit_is_bdt(dep):
+            credit_amt = bdt_to_usd(sms_amt) if sms_amt > 0 else deposit_credit_amount(dep)
+            dep["paid_amount"] = round(sms_amt, 2) if sms_amt > 0 else (deposit_paid(dep) or deposit_claimed(dep))
+        else:
+            credit_amt = sms_amt if sms_amt > 0 else deposit_credit_amount(dep)
+            dep["paid_amount"] = round(credit_amt, 2)
+        if credit_amt <= 0:
+            return jsonify({"ok": False, "error": "Could not determine deposit amount"}), 400
+        # Persist status before crediting to prevent double-credit
+        dep["status"] = "approved"
+        dep["credited"] = True
+        dep["credited_at"] = time.time()
+        dep["approved_by_admin"] = True
+        dep["handled_at"] = time.time()
+        dep["note"] = ((dep.get("note") or "") + f" [SMS manual match {log_id}]").strip()
+        entry["status"] = "matched"
+        entry["matched_deposit_id"] = dep_id
+        entry["matched_at"] = time.time()
+        balance = _run(db.add_balance(uid, credit_amt)) if uid else 0.0
+        if uid:
+            db.upgrade_user_on_deposit(uid)
+        _fast_save()
+    sk.record_security_event("sms.manual_match", f"Matched SMS {log_id} to deposit {dep_id}", ip=_sec_client_ip(), actor=current_role())
+    return jsonify({
+        "ok": True,
+        "deposit_id": dep_id,
+        "credited": round(credit_amt, 2),
+        "balance": round(safe_float(balance), 2),
+        "message": f"Matched and credited deposit {dep_id}.",
+    })
+
+
+# ===============================================================
+# Formula-safe CSV Exports (Orders & Deposits)
+# ===============================================================
+
+@api_bp.route("/export/orders.csv", methods=["GET"])
+@login_required
+def export_orders_csv():
+    from flask import Response
+    from web import security_kit as sk
+    db.reload()
+    rows = []
+    for o in sorted(db.data.get("orders") or [], key=lambda x: x.get("time", 0), reverse=True):
+        if not isinstance(o, dict):
+            continue
+        ts = o.get("time") or 0
+        tstr = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(float(ts))) if ts else ""
+        rows.append([
+            o.get("id", ""),
+            o.get("invoice", ""),
+            o.get("user_id", ""),
+            o.get("name", ""),
+            o.get("qty", 1),
+            round(safe_float(o.get("total")), 2),
+            db.currency,
+            o.get("status", ""),
+            tstr,
+        ])
+    csv_text = sk.build_csv(
+        ["Order ID", "Invoice", "User ID", "Product", "Qty", "Total", "Currency", "Status", "Time (UTC)"],
+        rows,
+    )
+    return Response(
+        csv_text,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="orders.csv"'},
+    )
+
+
+@api_bp.route("/export/deposits.csv", methods=["GET"])
+@login_required
+def export_deposits_csv():
+    from flask import Response
+    from web import security_kit as sk
+    db.reload()
+    rows = []
+    for d in sorted(db.data.get("deposits") or [], key=lambda x: x.get("time", 0), reverse=True):
+        if not isinstance(d, dict):
+            continue
+        ts = d.get("time") or 0
+        tstr = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(float(ts))) if ts else ""
+        rows.append([
+            d.get("id", ""),
+            d.get("user_id", ""),
+            d.get("method", ""),
+            deposit_claimed(d),
+            deposit_paid(d),
+            deposit_unit(d),
+            d.get("txid", ""),
+            d.get("status", ""),
+            "yes" if d.get("credited") else "no",
+            tstr,
+        ])
+    csv_text = sk.build_csv(
+        ["Deposit ID", "User ID", "Method", "Claimed", "Paid", "Unit", "TxID", "Status", "Credited", "Time (UTC)"],
+        rows,
+    )
+    return Response(
+        csv_text,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="deposits.csv"'},
+    )
+
+
+# ===============================================================
+# Low-Stock Alerts & Product Flash Sale / Bulk Discount
+# ===============================================================
+
+@api_bp.route("/products/low-stock", methods=["GET"])
+@login_required
+def products_low_stock():
+    db.reload()
+    try:
+        threshold = max(0, min(1000, int(request.args.get("threshold") or db.settings.get("low_stock_threshold") or 5)))
+    except (TypeError, ValueError):
+        threshold = 5
+    alerts = []
+    for p in db.data.get("products") or []:
+        if not isinstance(p, dict) or not p.get("on", True):
+            continue
+        if p.get("delivery_mode", "auto") != "auto" or p.get("kind") == "tmail":
+            continue
+        cnt = len(p.get("items") or p.get("stock_items") or [])
+        p_thr = int(p.get("low_stock_threshold") if p.get("low_stock_threshold") is not None else threshold)
+        if cnt <= p_thr:
+            alerts.append({
+                "id": p.get("id"),
+                "name": p.get("name", ""),
+                "stock": cnt,
+                "threshold": p_thr,
+                "out_of_stock": cnt == 0,
+            })
+    alerts.sort(key=lambda r: r["stock"])
+    return jsonify({"ok": True, "threshold": threshold, "count": len(alerts), "data": alerts})
+
+
+@api_bp.route("/products/<int:pid>/promo", methods=["POST"])
+@login_required
+def product_set_promo(pid):
+    body = request.get_json(force=True, silent=True) or {}
+    db.reload()
+    product = db.product(pid)
+    if not product:
+        return jsonify({"ok": False, "error": "Product not found"}), 404
+    base_price = safe_float(product.get("price"), 0.0)
+    if "sale_price" in body:
+        sp = safe_float(body.get("sale_price"), 0.0)
+        if sp < 0 or (sp > 0 and base_price > 0 and sp > base_price):
+            return jsonify({"ok": False, "error": "Sale price must be between 0 and regular price"}), 400
+        product["sale_price"] = round(sp, 2) if sp > 0 else 0.0
+    if "sale_until" in body:
+        product["sale_until"] = max(0.0, safe_float(body.get("sale_until"), 0.0))
+    if "bulk_min_qty" in body:
+        product["bulk_min_qty"] = max(0, min(10000, int(body.get("bulk_min_qty") or 0)))
+    if "bulk_discount_pct" in body:
+        pct = max(0.0, min(90.0, safe_float(body.get("bulk_discount_pct"), 0.0)))
+        product["bulk_discount_pct"] = round(pct, 2)
+    if "low_stock_threshold" in body:
+        product["low_stock_threshold"] = max(0, min(1000, int(body.get("low_stock_threshold") or 0)))
+    _fast_save()
+    return jsonify({
+        "ok": True,
+        "id": pid,
+        "promo": {
+            "sale_price": product.get("sale_price", 0.0),
+            "sale_until": product.get("sale_until", 0.0),
+            "bulk_min_qty": product.get("bulk_min_qty", 0),
+            "bulk_discount_pct": product.get("bulk_discount_pct", 0.0),
+            "low_stock_threshold": product.get("low_stock_threshold", 5),
+        },
+    })
+
+
+# ===============================================================
+# Support Quick Replies CRUD
+# ===============================================================
+
+def _default_quick_replies():
+    return [
+        {"id": "qr_greet", "label": "Greeting", "text": "Hello! How can we help you today?"},
+        {"id": "qr_pay", "label": "Payment Check", "text": "Please share your TrxID and screenshot so we can verify your payment right away."},
+        {"id": "qr_done", "label": "Resolved", "text": "Your issue has been resolved. Let us know if you need anything else!"},
+    ]
+
+
+@api_bp.route("/support/quick-replies", methods=["GET"])
+@login_required
+def support_quick_replies_get():
+    db.reload()
+    items = db.data.get("support_quick_replies")
+    if not isinstance(items, list):
+        items = _default_quick_replies()
+    return jsonify({"ok": True, "data": items})
+
+
+@api_bp.route("/support/quick-replies", methods=["POST"])
+@login_required
+def support_quick_replies_add():
+    body = request.get_json(force=True, silent=True) or {}
+    label = str(body.get("label") or "").strip()[:40]
+    text = str(body.get("text") or "").strip()[:500]
+    if not label or not text:
+        return jsonify({"ok": False, "error": "Label and text are required"}), 400
+    db.reload()
+    items = db.data.get("support_quick_replies")
+    if not isinstance(items, list):
+        items = _default_quick_replies()
+    if len(items) >= 30:
+        return jsonify({"ok": False, "error": "Maximum 30 quick replies allowed"}), 400
+    item = {"id": "qr_" + _secrets.token_hex(4), "label": label, "text": text}
+    items.append(item)
+    db.data["support_quick_replies"] = items
+    _fast_save()
+    return jsonify({"ok": True, "item": item, "data": items})
+
+
+@api_bp.route("/support/quick-replies/<qr_id>", methods=["DELETE"])
+@login_required
+def support_quick_replies_delete(qr_id):
+    db.reload()
+    items = db.data.get("support_quick_replies")
+    if not isinstance(items, list):
+        items = _default_quick_replies()
+    new_items = [r for r in items if str(r.get("id") or "") != str(qr_id)]
+    if len(new_items) == len(items):
+        return jsonify({"ok": False, "error": "Quick reply not found"}), 404
+    db.data["support_quick_replies"] = new_items
+    _fast_save()
+    return jsonify({"ok": True, "data": new_items})
+

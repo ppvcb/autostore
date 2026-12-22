@@ -940,6 +940,7 @@ MENU_ACTIONS = {
     "m_profile": "menu:profile",
     "m_deposit": "menu:deposit",
     "m_history": "menu:orders",
+    "m_refer": "menu:refer",
     "m_proxy": "proxy:open",  # Proxy Checker menu / inline panel
     "m_country": "country:change",  # Proxy Country Change menu
     "m_support": "menu:support",
@@ -958,6 +959,10 @@ LEGACY_MENU_ROUTES = {
     "Deposit": "menu:deposit",
     "History": "menu:orders",
     "Order History": "menu:orders",
+    "Refer & Earn": "menu:refer",
+    "Referral": "menu:refer",
+    "Invite": "menu:refer",
+    "Invite & Earn": "menu:refer",
     "Proxy Checker": "proxy:open",   # Proxy Checker button
     "Change Country": "country:change",  # Change Country button
     "Proxy Country": "country:change",
@@ -1001,9 +1006,10 @@ MAIN_MENU = [
     [("m_profile", "Profile", B, ICON["user"]),
      ("m_deposit", "Deposit", G, ICON["cash"])],
     [("m_history", "History", B, ICON["clock"]),
-     ("m_proxy", "Proxy Checker", G, ICON["key"])],
-    [("m_country", "Change Country", B, ICON["world"]),
-     ("m_support", "Support", R, ICON["sos"])],
+     ("m_refer", "Refer & Earn", G, ICON["gift"])],
+    [("m_proxy", "Proxy Checker", G, ICON["key"]),
+     ("m_country", "Change Country", B, ICON["world"])],
+    [("m_support", "Support", R, ICON["sos"])],
 ]
 ADMIN_MENU_BUTTON = ("m_admin", "Admin Panel", R, ICON["gear"])
 
@@ -1064,13 +1070,44 @@ def main_menu_markup(is_admin: bool = False, user_id: int = 0) -> ReplyKeyboardM
     else:
         proxy_launch_url += "?page=toolsproxy"
 
+    menu_map = {
+        key: (key, label, style, icon)
+        for row in MAIN_MENU
+        for key, label, style, icon in row
+    }
+    # Include custom buttons added via the Visual Bot Keyboard Builder
+    custom_btns = _custom_buttons_for("user_main")
+    custom_map = {f"cust:{cb_item['id']}": cb_item for cb_item in custom_btns}
+    allowed_main = set(menu_map) | set(custom_map)
+    default_rows = [[key for key, _l, _s, _i in row] for row in MAIN_MENU]
+    for cb_item in custom_btns:
+        default_rows.append([f"cust:{cb_item['id']}"])
+    layout_rows = _layout_rows_for("user_main", default_rows, allowed_main)
+
     rows = []
-    for row in MAIN_MENU:
-        if not db.setting("business_enabled", True) and \
-                any(label == "Business" for _k, label, _s, _i in row):
-            continue
+    for key_row in layout_rows:
         row_btns = []
-        for key, label, style, icon in row:
+        for key in key_row:
+            if key in custom_map:
+                cb_item = custom_map[key]
+                if not cb_item.get("on", True):
+                    continue
+                em = str(cb_item.get("emoji") or "").strip()
+                lb = str(cb_item.get("label") or "Button").strip()
+                st = cb_item.get("style") if cb_item.get("style") in (G, B, R) else B
+                txt = f"{em} {lb}".strip() if em else lb
+                row_btns.append(kb(txt, st, None, key=key))
+                continue
+            spec = menu_map.get(key)
+            if not spec:
+                continue
+            _k, label, style, icon = spec
+            if key == "m_business" and not db.setting("business_enabled", True):
+                continue
+            if key == "m_refer" and db.setting("referral_enabled") is False:
+                continue
+            if key == "m_proxy" and db.setting("tools_proxy_enabled") is False:
+                continue
             web_app = None
             if _use_webapp and key == "m_store":
                 web_app = WebAppInfo(url=store_launch_url)
@@ -1078,7 +1115,8 @@ def main_menu_markup(is_admin: bool = False, user_id: int = 0) -> ReplyKeyboardM
                 kb(f"{button_emoji(key)} {button_label(key, label)}",
                    style, icon, key=key, web_app=web_app)
             )
-        rows.append(row_btns)
+        if row_btns:
+            rows.append(row_btns)
     if is_admin:
         key, label, style, icon = ADMIN_MENU_BUTTON
         rows = rows + [[kb(f"{button_emoji(key)} {button_label(key, label)}",
@@ -1166,12 +1204,69 @@ def home_kb(label: str = "🏠 Back to Menu") -> InlineKeyboardMarkup:
 
 def profile_kb() -> InlineKeyboardMarkup:
     """Keyboard shown under the Profile screen.
-    Includes a Promo Code button so users can redeem gift codes directly.
+    Respects Visual Keyboard Layout Builder ordering & deleted/hidden buttons.
     """
-    return InlineKeyboardMarkup([
-        [ib("🎟️ Promo Code", G, ICON["gift"], callback_data="menu:promo")],
-        [ib("🏠 Back to Menu", B, ICON["back"], callback_data="menu:main")],
-    ])
+    btn_map = {}
+    if db.setting("redeem_enabled") is not False:
+        btn_map["u_promo"] = ib("🎟️ Promo Code", G, ICON["gift"], callback_data="menu:promo")
+    btn_map["u_home"] = ib("🏠 Back to Menu", B, ICON["back"], callback_data="menu:main")
+    layout_rows = _layout_rows_for(
+        "user_profile",
+        _USER_PROFILE_DEFAULT_ROWS,
+        {k for r in _USER_PROFILE_DEFAULT_ROWS for k in r},
+    )
+    rows = []
+    for key_row in layout_rows:
+        built = [btn_map[k] for k in key_row if k in btn_map]
+        if built:
+            rows.append(built)
+    if not rows:
+        rows = [[ib("🏠 Back to Menu", B, ICON["back"], callback_data="menu:main")]]
+    return InlineKeyboardMarkup(rows)
+
+
+def referral_kb(ref_link: str) -> InlineKeyboardMarkup:
+    """Keyboard shown under the Refer & Earn screen."""
+    from urllib.parse import quote
+    from telegram import CopyTextButton
+
+    raw = str(ref_link or "").strip()
+    rows = []
+    if raw:
+        share_url = "https://t.me/share/url?url=" + quote(raw, safe="") + "&text=" + quote("Join this shop using my referral link!", safe="")
+        rows.append([ib("📋 Copy Referral Link", G, None, copy_text=CopyTextButton(text=raw))])
+        rows.append([ib("📤 Share Referral Link", B, ICON["mega"], url=share_url)])
+    rows.append([ib("🏠 Back to Menu", B, ICON["back"], callback_data="menu:main")])
+    return InlineKeyboardMarkup(rows)
+
+
+def proxy_tools_kb(proxy_url: str = "", use_webapp: bool = False) -> InlineKeyboardMarkup:
+    """Keyboard shown under the Proxy Checker & Tools screen."""
+    btn_map = {}
+    if use_webapp and proxy_url:
+        btn_map["px_open_app"] = InlineKeyboardButton(
+            "⚡ Open Mini App Proxy Checker", web_app=WebAppInfo(url=proxy_url)
+        )
+    elif proxy_url:
+        btn_map["px_open_app"] = InlineKeyboardButton(
+            "🌐 Open Web Proxy Checker", url=proxy_url
+        )
+    if not is_button_disabled("m_country", "user_main"):
+        btn_map["px_change_country"] = ib("🔄 Change Country", B, ICON["world"], callback_data="country:change")
+    btn_map["u_back_main"] = ib("🏠 Main Menu", B, ICON["home"], callback_data="menu:main")
+    layout_rows = _layout_rows_for(
+        "user_proxy",
+        _USER_PROXY_DEFAULT_ROWS,
+        {k for r in _USER_PROXY_DEFAULT_ROWS for k in r},
+    )
+    rows = []
+    for key_row in layout_rows:
+        built = [btn_map[k] for k in key_row if k in btn_map]
+        if built:
+            rows.append(built)
+    if not rows:
+        rows = [[ib("🏠 Main Menu", B, ICON["home"], callback_data="menu:main")]]
+    return InlineKeyboardMarkup(rows)
 
 
 # ===============================================================
@@ -1246,7 +1341,14 @@ def deposit_methods(methods: list, partial: dict = None) -> InlineKeyboardMarkup
             ib(f"💰 Pay the remaining {money(remaining)}", G, ICON["ok"],
                callback_data=f"drest:{partial['id']}"),
         ])
-    for i, m in enumerate(methods):
+    # Order payment method buttons using user_deposit layout if saved
+    ordered_methods = list(methods)
+    _dep_layout = (db.settings.get("keyboard_layouts") or {}).get("user_deposit")
+    if isinstance(_dep_layout, list):
+        _pm_order = [k[4:] for r in _dep_layout if isinstance(r, list) for k in r if isinstance(k, str) and k.startswith("dep:")]
+        _pm_pos = {mk: idx for idx, mk in enumerate(_pm_order)}
+        ordered_methods.sort(key=lambda m: _pm_pos.get(str(m.get("key") or ""), 99999))
+    for i, m in enumerate(ordered_methods):
         mkey = str(m.get("key") or "")
         bkey = f"dep_{mkey}" if mkey else ""
         # WYSIWYG: the face on this button is the ONE Payment Methods
@@ -1296,17 +1398,27 @@ def deposit_methods(methods: list, partial: dict = None) -> InlineKeyboardMarkup
         rows.append([ib(label, DEPOSIT_COLORS[i % 4], icon,
                         premium=_is_emoji_id(face),
                         callback_data=f"dep:{mkey}")])
-    # The user's own claims (pending / held / credited / rejected) live
-    # behind this one button — the screen above only ever shows the
-    # single loudest problem as a banner. (Handler: user_panel
-    # show_deposit_history via the "dhist" callback.)
+    # Footer buttons respect the Visual Layout Builder (hide/recover & ordering)
     hist_face = button_emoji("dep_hist")
     hist_name = button_label("dep_hist", "My Deposits")
-    rows.append([ib(f"{hist_face} {hist_name}".strip() if not hist_face.isdigit()
-                    else hist_name, B,
-                    _face_icon_for("dep_hist", hist_face, ICON["clipboard"]),
-                    callback_data="dhist")])
-    rows.append([ib("↩ Back", B, ICON["back"], callback_data="menu:main")])
+    footer_map = {
+        "dep_hist": ib(f"{hist_face} {hist_name}".strip() if not hist_face.isdigit()
+                       else hist_name, B,
+                       _face_icon_for("dep_hist", hist_face, ICON["clipboard"]),
+                       callback_data="dhist"),
+        "u_back_main": ib("↩ Back", B, ICON["back"], callback_data="menu:main"),
+    }
+    footer_layout = _layout_rows_for(
+        "user_deposit",
+        _USER_DEPOSIT_DEFAULT_ROWS,
+        {k for r in _USER_DEPOSIT_DEFAULT_ROWS for k in r},
+    )
+    for key_row in footer_layout:
+        built = [footer_map[k] for k in key_row if k in footer_map]
+        if built:
+            rows.append(built)
+    if not rows:
+        rows.append([ib("↩ Back", B, ICON["back"], callback_data="menu:main")])
     return InlineKeyboardMarkup(rows)
 
 
@@ -1315,28 +1427,68 @@ CAT_COLORS = ["primary", "danger", "success"]
 
 
 def categories(cats: list) -> InlineKeyboardMarkup:
-    rows = []
+    by_id = {}
     for i, c in enumerate(cats):
+        cid = str(c.get("id") or "")
         text_emoji, icon_id = _category_face(c)
         label = f"{text_emoji} {c['name']}".strip() if text_emoji else c['name']
-        rows.append([
-            ib(label, CAT_COLORS[i % 3], icon_id or ICON["file"],
-               callback_data=cb("cat:", c['id']))
-        ])
+        by_id[f"cat:{cid}"] = ib(
+            label, CAT_COLORS[i % 3], icon_id or ICON["file"],
+            callback_data=cb("cat:", cid),
+        )
+    saved = (db.settings.get("keyboard_layouts") or {}).get("user_buy")
+    rows = []
+    if isinstance(saved, list) and saved:
+        seen = set()
+        for r in saved:
+            if not isinstance(r, list):
+                continue
+            cur = [by_id[k] for k in r if k in by_id and k not in seen]
+            for k in r:
+                if k in by_id:
+                    seen.add(k)
+            if cur:
+                rows.append(cur)
+        for k, btn in by_id.items():
+            if k not in seen:
+                rows.append([btn])
+    else:
+        for btn in by_id.values():
+            rows.append([btn])
     rows.append([ib("↩ Back", B, ICON["back"], callback_data="menu:main")])
     return InlineKeyboardMarkup(rows)
 
 
 def sub_categories(cat_id: str, subs: list) -> InlineKeyboardMarkup:
     """Keyboard for sub-category selection inside a parent category."""
-    rows = []
+    by_id = {}
     for i, s in enumerate(subs):
+        sid = str(s.get("id") or "")
         text_emoji, icon_id = _category_face(s)
         label = f"{text_emoji} {s['name']}".strip() if text_emoji else s['name']
-        rows.append([
-            ib(label, CAT_COLORS[i % 3], icon_id or ICON["file"],
-               callback_data=cb("subcat:", cat_id + ":" + s["id"]))
-        ])
+        by_id[f"sub:{cat_id}:{sid}"] = ib(
+            label, CAT_COLORS[i % 3], icon_id or ICON["file"],
+            callback_data=cb("subcat:", cat_id + ":" + sid),
+        )
+    saved = (db.settings.get("keyboard_layouts") or {}).get(f"user_subcat:{cat_id}")
+    rows = []
+    if isinstance(saved, list) and saved:
+        seen = set()
+        for r in saved:
+            if not isinstance(r, list):
+                continue
+            cur = [by_id[k] for k in r if k in by_id and k not in seen]
+            for k in r:
+                if k in by_id:
+                    seen.add(k)
+            if cur:
+                rows.append(cur)
+        for k, btn in by_id.items():
+            if k not in seen:
+                rows.append([btn])
+    else:
+        for btn in by_id.values():
+            rows.append([btn])
     rows.append([
         ib("↩ Back", R, ICON["back"], callback_data="menu:buy"),
         ib("🏠 Home", B, ICON["home"], callback_data="menu:main"),
@@ -1428,14 +1580,34 @@ def qty_keyboard(product_id: int, qty: int, stock: int, mode: str = "auto",
 #  BUSINESS BULK (wholesale) — same catalogue, bulk packs + discount
 # ===============================================================
 def business_categories(cats: list) -> InlineKeyboardMarkup:
-    rows = []
+    by_id = {}
     for i, c in enumerate(cats):
+        cid = str(c.get("id") or "")
         text_emoji, icon_id = _category_face(c)
         label = f"💼 {text_emoji} {c['name']}".strip() if text_emoji else f"💼 {c['name']}"
-        rows.append([
-            ib(label, CAT_COLORS[i % 3], icon_id or ICON["file"],
-               callback_data=cb("bcat:", c['id']))
-        ])
+        by_id[f"cat:{cid}"] = ib(
+            label, CAT_COLORS[i % 3], icon_id or ICON["file"],
+            callback_data=cb("bcat:", cid),
+        )
+    saved = (db.settings.get("keyboard_layouts") or {}).get("user_business")
+    rows = []
+    if isinstance(saved, list) and saved:
+        seen = set()
+        for r in saved:
+            if not isinstance(r, list):
+                continue
+            cur = [by_id[k] for k in r if k in by_id and k not in seen]
+            for k in r:
+                if k in by_id:
+                    seen.add(k)
+            if cur:
+                rows.append(cur)
+        for k, btn in by_id.items():
+            if k not in seen:
+                rows.append([btn])
+    else:
+        for btn in by_id.values():
+            rows.append([btn])
     rows.append([ib("↩ Back", B, ICON["back"], callback_data="menu:main")])
     return InlineKeyboardMarkup(rows)
 
@@ -2428,79 +2600,92 @@ def admin_panel(stats: dict, currency: str, role: str = "owner") -> InlineKeyboa
     depth: the callback router refuses those actions too).
     """
     sec = _panel_sections()
-    rows = [
-        [
-            ib(f"{button_emoji('orders')} {button_label('orders')} ({stats['pending_orders']})",
-               B, ICON["note"], key="orders", callback_data="ad:orders"),
-            ib(f"{button_emoji('deposits')} {button_label('deposits')} ({stats['pending_deposits']})",
-               G, ICON["card"], key="deposits", callback_data="ad:deposits"),
-        ],
-    ]
-    # One-tap rescue for whatever is frozen or half-finished. Hidden
-    # entirely when there is nothing to fix, so the panel stays clean.
-    if stats.get("stuck_deposits"):
-        rows.insert(1, [
-            ib(f"{button_emoji('fix')} {button_label('fix')} ({stats['stuck_deposits']})",
-               R, ICON["warn"], key="fix", callback_data="ad:fix"),
-        ])
-
-    # ── Section: Categories ──────────────────────────────────────
-    # No "━━━" dashes: the owner wants a header to read like every
-    # other row, so the section head is just "🗂 Categories".
+    btn_map = {
+        "orders": ib(
+            f"{button_emoji('orders')} {button_label('orders')} ({stats['pending_orders']})",
+            B, ICON["note"], key="orders", callback_data="ad:orders",
+        ),
+        "deposits": ib(
+            f"{button_emoji('deposits')} {button_label('deposits')} ({stats['pending_deposits']})",
+            G, ICON["card"], key="deposits", callback_data="ad:deposits",
+        ),
+    }
     if sec["categories"]:
-        rows.append([
-            ib(head_label("cats_head"), B, ICON["foldertab"],
-               key="cats_head", callback_data="ad:cats"),
-        ])
-
-    # ── Section: Products ───────────────────────────────────────
+        btn_map["cats_head"] = ib(
+            head_label("cats_head"), B, ICON["foldertab"],
+            key="cats_head", callback_data="ad:cats",
+        )
     if sec["products"]:
-        rows.append([
-            ib(head_label("prod_head"), B, ICON["box"],
-               key="prod_head", callback_data="ad:products"),
-        ])
-
-    # ── Section: Business ───────────────────────────────────────
-    # The Business section is NOT a home tile any more: it lives in the
-    # Settings menu (Business Management) - one Business desk, not two
-    # that can drift apart.
-
+        btn_map["prod_head"] = ib(
+            head_label("prod_head"), B, ICON["box"],
+            key="prod_head", callback_data="ad:products",
+        )
     if role != "helper":
-        rows += [
-            [
-                ib(f"{button_emoji('users')} {button_label('users')}", B, ICON["user"],
-                   key="users", callback_data="ad:users"),
-                ib(f"{button_emoji('top')} {button_label('top')}", G, ICON["star"],
-                   key="top", callback_data="ad:top"),
-            ],
-            [
-                ib(f"{button_emoji('broadcast')} {button_label('broadcast')}", B, ICON["mega"],
-                   key="broadcast", callback_data="ad:broadcast"),
-                ib(f"{button_emoji('settings')} {button_label('settings')}", B, ICON["gear"],
-                   key="settings", callback_data="ad:settings"),
-            ],
-            [
-                ib(f"{button_emoji('btnedit')} {button_label('btnedit')}", B, ICON["plus"],
-                   key="btnedit", callback_data="be"),
-            ],
-            [
-                ib("🎯 Emoji → Code", B, ICON["search"],
-                   callback_data="emoji2code"),
-            ],
-        ]
+        btn_map.update({
+            "users": ib(
+                f"{button_emoji('users')} {button_label('users')}",
+                B, ICON["user"], key="users", callback_data="ad:users",
+            ),
+            "top": ib(
+                f"{button_emoji('top')} {button_label('top')}",
+                G, ICON["star"], key="top", callback_data="ad:top",
+            ),
+            "broadcast": ib(
+                f"{button_emoji('broadcast')} {button_label('broadcast')}",
+                B, ICON["mega"], key="broadcast", callback_data="ad:broadcast",
+            ),
+            "settings": ib(
+                f"{button_emoji('settings')} {button_label('settings')}",
+                B, ICON["gear"], key="settings", callback_data="ad:settings",
+            ),
+            "btnedit": ib(
+                f"{button_emoji('btnedit')} {button_label('btnedit')}",
+                B, ICON["plus"], key="btnedit", callback_data="be",
+            ),
+            "emoji2code": ib("🎯 Emoji → Code", B, ICON["search"], callback_data="emoji2code"),
+        })
     if sec["stats"]:
-        rows += [
-            [
-                ib(f"{button_emoji('stats')} {button_label('stats')}", B, ICON["graph"],
-                   key="stats", callback_data="ad:stats"),
-                ib(f"{button_emoji('reload')} {button_label('reload')}", G, ICON["gear"],
-                   key="reload", callback_data="ad:reload"),
-            ],
-        ]
-    rows += [
-        [ib(f"{button_emoji('close')} {button_label('close')}", R, ICON["no"],
-            key="close", callback_data="ad:close")],
-    ]
+        btn_map["stats"] = ib(
+            f"{button_emoji('stats')} {button_label('stats')}",
+            B, ICON["graph"], key="stats", callback_data="ad:stats",
+        )
+        btn_map["reload"] = ib(
+            f"{button_emoji('reload')} {button_label('reload')}",
+            G, ICON["gear"], key="reload", callback_data="ad:reload",
+        )
+    btn_map["close"] = ib(
+        f"{button_emoji('close')} {button_label('close')}",
+        R, ICON["no"], key="close", callback_data="ad:close",
+    )
+
+    default_rows = _ADMIN_HOME_DEFAULT_ROWS
+    layout_rows = _layout_rows_for("admin_home", default_rows, {
+        k for row in default_rows for k in row
+    })
+
+    rows = []
+    fix_inserted = False
+    for key_row in layout_rows:
+        built = [btn_map[k] for k in key_row if k in btn_map]
+        if built:
+            rows.append(built)
+        if not fix_inserted and stats.get("stuck_deposits") and (
+            "orders" in key_row or "deposits" in key_row
+        ):
+            rows.append([
+                ib(
+                    f"{button_emoji('fix')} {button_label('fix')} ({stats['stuck_deposits']})",
+                    R, ICON["warn"], key="fix", callback_data="ad:fix",
+                )
+            ])
+            fix_inserted = True
+    if stats.get("stuck_deposits") and not fix_inserted:
+        rows.insert(min(1, len(rows)), [
+            ib(
+                f"{button_emoji('fix')} {button_label('fix')} ({stats['stuck_deposits']})",
+                R, ICON["warn"], key="fix", callback_data="ad:fix",
+            )
+        ])
     return InlineKeyboardMarkup(rows)
 
 
@@ -2926,21 +3111,32 @@ def settings_sections_kb(is_owner: bool = False) -> InlineKeyboardMarkup:
     # The owner works from BOTH admin panels (the PC web panel and the
     # phone), so every management section stays available in Telegram
     # too - one desk each, never a crippled one.
-    rows = []
+    btn_map = {}
     if is_owner:
-        rows.append([_edit_btn("a_bot", "Bot Control", B, "ad:set:bot", ICON["gear"])])
-        rows.append([_edit_btn("a_admins", "Admin Management", B, "ad:set:admins", ICON["user"])])
-        rows.append([_edit_btn("a_sections", "Section Manager", B, "ad:sections", ICON["file"])])
-    rows.append([_edit_btn("a_pay", "Payment Management", G, "ad:set:pay", ICON["card"])])
-    rows.append([ib(f"{button_emoji('biz_head')} {button_label('biz_head', 'Business Management')}", G, ICON["graph"], key="biz_head", callback_data="ad:set:business")])
-    rows.append([_edit_btn("a_db", "Database Management", B, "ad:set:db", ICON["file"])])
-    rows.append([_edit_btn("a_premium", "Premium Management", G, "ad:set:premium", ICON["star"])])
-    rows.append([_edit_btn("a_bc", "Broadcast Control", B, "ad:broadcast", ICON["mega"])])
-    rows.append([_edit_btn(
+        btn_map["a_bot"] = _edit_btn("a_bot", "Bot Control", B, "ad:set:bot", ICON["gear"])
+        btn_map["a_admins"] = _edit_btn("a_admins", "Admin Management", B, "ad:set:admins", ICON["user"])
+        btn_map["a_sections"] = _edit_btn("a_sections", "Section Manager", B, "ad:sections", ICON["file"])
+    btn_map["a_pay"] = _edit_btn("a_pay", "Payment Management", G, "ad:set:pay", ICON["card"])
+    btn_map["biz_head"] = ib(
+        f"{button_emoji('biz_head')} {button_label('biz_head', 'Business Management')}",
+        G, ICON["graph"], key="biz_head", callback_data="ad:set:business",
+    )
+    btn_map["a_db"] = _edit_btn("a_db", "Database Management", B, "ad:set:db", ICON["file"])
+    btn_map["a_premium"] = _edit_btn("a_premium", "Premium Management", G, "ad:set:premium", ICON["star"])
+    btn_map["a_bc"] = _edit_btn("a_bc", "Broadcast Control", B, "ad:broadcast", ICON["mega"])
+    btn_map["a_maint"] = _edit_btn(
         "a_maint", "Maintenance",
         R if db.settings.get("maintenance") else G,
         "ad:set:maint", ICON["wrench"],
-    )])
+    )
+    layout_rows = _layout_rows_for("admin_settings", _ADMIN_SETTINGS_DEFAULT_ROWS, {
+        k for row in _ADMIN_SETTINGS_DEFAULT_ROWS for k in row
+    })
+    rows = []
+    for key_row in layout_rows:
+        built = [btn_map[k] for k in key_row if k in btn_map]
+        if built:
+            rows.append(built)
     rows.append([ib("↩ Back", B, ICON["back"], callback_data="ad:home")])
     return InlineKeyboardMarkup(rows)
 
@@ -2978,26 +3174,25 @@ def bot_control_kb(settings: dict) -> InlineKeyboardMarkup:
     control the shop on their own.
     """
     fj_channels = settings.get("force_join_channels", [])
-    # ":bot" on every st: payload records where the prompt was opened from,
-    # so Cancel returns to THIS menu instead of dumping the admin at home.
-    rows = [
-        [
-            ib("🤖 Bot Token", B, ICON["key"], callback_data="st:bot_token:bot"),
-            ib("📛 Bot Name", B, ICON["note"], callback_data="st:bot_name:bot"),
-        ],
-        [ib("👋 Welcome Text", B, ICON["mega"], callback_data="st:welcome:bot")],
-        [_edit_btn("a_history", "History (Public)", B,
-                   "st:history_channel:bot", ICON["mega"])],
-        # 📞 Support Phone / 🔗 Support Link removed — owner asked for the
-        # Telegram admin username to be the only contact channel. The old
-        # prompts still work from legacy chat buttons (st: is generic),
-        # they are just no longer offered anywhere.
-        [ib("👤 Admin Username (Support)", B, ICON["user"],
-            callback_data="st:admin_username:bot")],
-        [_edit_btn("a_forcejoin", f"Force Join ({len(fj_channels)})", B,
-                   "fjm:list", ICON["mega"])],
-        [ib("↰ Back", B, ICON["back"], callback_data="ad:settings")],
-    ]
+    btn_map = {
+        "bc_token": ib("🤖 Bot Token", B, ICON["key"], callback_data="st:bot_token:bot"),
+        "bc_name": ib("📛 Bot Name", B, ICON["note"], callback_data="st:bot_name:bot"),
+        "bc_welcome": ib("👋 Welcome Text", B, ICON["mega"], callback_data="st:welcome:bot"),
+        "a_history": _edit_btn("a_history", "History (Public)", B, "st:history_channel:bot", ICON["mega"]),
+        "bc_admin_username": ib("👤 Admin Username (Support)", B, ICON["user"], callback_data="st:admin_username:bot"),
+        "a_forcejoin": _edit_btn("a_forcejoin", f"Force Join ({len(fj_channels)})", B, "fjm:list", ICON["mega"]),
+    }
+    layout_rows = _layout_rows_for(
+        "admin_bot_control",
+        _ADMIN_BOT_CONTROL_DEFAULT_ROWS,
+        {k for r in _ADMIN_BOT_CONTROL_DEFAULT_ROWS for k in r},
+    )
+    rows = []
+    for key_row in layout_rows:
+        built = [btn_map[k] for k in key_row if k in btn_map]
+        if built:
+            rows.append(built)
+    rows.append([ib("↰ Back", B, ICON["back"], callback_data="ad:settings")])
     return InlineKeyboardMarkup(rows)
 
 
@@ -3137,21 +3332,30 @@ def db_mgmt_kb(is_owner: bool = True) -> InlineKeyboardMarkup:
     the owner. A sub-admin gets a locked label instead of a button that
     would only say "owner only" when pressed.
     """
-    rows = [
-        [ib("📊 Statistics", B, ICON["graph"], callback_data="db:stats")],
-        [ib("📤 Export DB", G, ICON["upload"], callback_data="db:export")],
-        [ib("📥 Import DB", B, ICON["file"], callback_data="db:import")],
-        [ib("☁️ Auto Backup", G, ICON["link"], callback_data="bk")],
-        [ib("🗄️ MySQL Connect", G, ICON["gear"], callback_data="ad:set:db:mysql")],
-        [ib("🗑 Clear Orders", R, ICON["trash"], callback_data="db:clrorders")],
-        [ib("⚠️ Clear Users", R, ICON["warn"], callback_data="db:clrusers")],
-    ]
-    if is_owner:
-        rows.append([ib("🧨 Full Database Clear", R, ICON["warn"],
-                        callback_data="db:factory")])
-    else:
-        rows.append([ib("🔒 Full Clear (Owner only)", B, ICON["lock_closed"],
-                        callback_data="db:factory")])
+    btn_map = {
+        "db_stats": ib("📊 Statistics", B, ICON["graph"], callback_data="db:stats"),
+        "db_export": ib("📤 Export DB", G, ICON["upload"], callback_data="db:export"),
+        "db_import": ib("📥 Import DB", B, ICON["file"], callback_data="db:import"),
+        "db_backup": ib("☁️ Auto Backup", G, ICON["link"], callback_data="bk"),
+        "db_mysql": ib("🗄️ MySQL Connect", G, ICON["gear"], callback_data="ad:set:db:mysql"),
+        "db_clrorders": ib("🗑 Clear Orders", R, ICON["trash"], callback_data="db:clrorders"),
+        "db_clrusers": ib("⚠️ Clear Users", R, ICON["warn"], callback_data="db:clrusers"),
+        "db_factory": (
+            ib("🧨 Full Database Clear", R, ICON["warn"], callback_data="db:factory")
+            if is_owner else
+            ib("🔒 Full Clear (Owner only)", B, ICON["lock_closed"], callback_data="db:factory")
+        ),
+    }
+    layout_rows = _layout_rows_for(
+        "admin_db_mgmt",
+        _ADMIN_DB_MGMT_DEFAULT_ROWS,
+        {k for r in _ADMIN_DB_MGMT_DEFAULT_ROWS for k in r},
+    )
+    rows = []
+    for key_row in layout_rows:
+        built = [btn_map[k] for k in key_row if k in btn_map]
+        if built:
+            rows.append(built)
     rows.append([ib("↩ Settings", B, ICON["back"], callback_data="ad:settings")])
     return InlineKeyboardMarkup(rows)
 
@@ -3234,4 +3438,876 @@ def approval_kb(aid: str) -> InlineKeyboardMarkup:
         [ib("✅ Approve", G, ICON["ok"], callback_data=f"ap:yes:{aid}")],
         [ib("❌ Reject", R, ICON["no"], callback_data=f"ap:no:{aid}")],
     ])
+
+
+# ===============================================================
+#  VISUAL BOT KEYBOARD LAYOUT BUILDER (Web Settings -> Buttons)
+# ===============================================================
+_USER_PROFILE_DEFAULT_ROWS = [
+    ["u_promo"],
+    ["u_home"],
+]
+
+_USER_DEPOSIT_DEFAULT_ROWS = [
+    ["dep_hist"],
+    ["u_back_main"],
+]
+
+_USER_PROXY_DEFAULT_ROWS = [
+    ["px_open_app"],
+    ["px_change_country", "u_back_main"],
+]
+
+_ADMIN_HOME_DEFAULT_ROWS = [
+    ["orders", "deposits"],
+    ["cats_head"],
+    ["prod_head"],
+    ["users", "top"],
+    ["broadcast", "settings"],
+    ["btnedit"],
+    ["emoji2code"],
+    ["stats", "reload"],
+    ["close"],
+]
+
+_ADMIN_SETTINGS_DEFAULT_ROWS = [
+    ["a_bot"],
+    ["a_admins"],
+    ["a_sections"],
+    ["a_pay"],
+    ["biz_head"],
+    ["a_db"],
+    ["a_premium"],
+    ["a_bc"],
+    ["a_maint"],
+]
+
+_ADMIN_BOT_CONTROL_DEFAULT_ROWS = [
+    ["bc_token", "bc_name"],
+    ["bc_welcome"],
+    ["a_history"],
+    ["bc_admin_username"],
+    ["a_forcejoin"],
+]
+
+_ADMIN_DB_MGMT_DEFAULT_ROWS = [
+    ["db_stats"],
+    ["db_export"],
+    ["db_import"],
+    ["db_backup"],
+    ["db_mysql"],
+    ["db_clrorders"],
+    ["db_clrusers"],
+    ["db_factory"],
+]
+
+_LAYOUT_META = {
+    "u_promo": {"label": "Promo Code", "emoji": "🎟️"},
+    "u_home": {"label": "Back to Menu", "emoji": "🏠"},
+    "u_back_main": {"label": "Back / Main Menu", "emoji": "↩"},
+    "px_open_app": {"label": "Open Proxy Checker", "emoji": "⚡"},
+    "px_change_country": {"label": "Change Country", "emoji": "🔄"},
+    "emoji2code": {"label": "Emoji → Code", "emoji": "🎯"},
+    "bc_token": {"label": "Bot Token", "emoji": "🤖"},
+    "bc_name": {"label": "Bot Name", "emoji": "📛"},
+    "bc_welcome": {"label": "Welcome Text", "emoji": "👋"},
+    "bc_admin_username": {"label": "Admin Username (Support)", "emoji": "👤"},
+    "db_stats": {"label": "Statistics", "emoji": "📊"},
+    "db_export": {"label": "Export DB", "emoji": "📤"},
+    "db_import": {"label": "Import DB", "emoji": "📥"},
+    "db_backup": {"label": "Auto Backup", "emoji": "☁️"},
+    "db_mysql": {"label": "MySQL Connect", "emoji": "🗄️"},
+    "db_clrorders": {"label": "Clear Orders", "emoji": "🗑"},
+    "db_clrusers": {"label": "Clear Users", "emoji": "⚠️"},
+    "db_factory": {"label": "Full Database Clear", "emoji": "🧨"},
+}
+
+# Sync deleted/recovered visual buttons with legacy service toggles so Mini App
+# and older handlers stay consistent automatically.
+_SERVICE_SETTING_SYNC = {
+    "m_business": "business_enabled",
+    "m_refer": "referral_enabled",
+    "m_proxy": "tools_proxy_enabled",
+    "u_promo": "redeem_enabled",
+}
+
+
+def _custom_buttons_for(screen_id: str = "") -> list:
+    raw = db.settings.get("custom_buttons")
+    if not isinstance(raw, list):
+        return []
+    out = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        bid = str(item.get("id") or "").strip()
+        if not bid:
+            continue
+        sid = str(item.get("screen_id") or "user_main").strip()
+        if screen_id and sid != screen_id:
+            continue
+        out.append(item)
+    return out
+
+
+def match_custom_button(text: str):
+    """Return active custom user_main button matching a Telegram reply keyboard tap."""
+    t = str(text or "").strip()
+    if not t:
+        return None
+    hidden_main = disabled_buttons_set("user_main")
+    for item in _custom_buttons_for("user_main"):
+        bid = str(item.get("id") or "").strip()
+        if not item.get("on", True) or f"cust:{bid}" in hidden_main:
+            continue
+        em = str(item.get("emoji") or "").strip()
+        lb = str(item.get("label") or "").strip()
+        full = f"{em} {lb}".strip() if em else lb
+        if t == full or (lb and t == lb):
+            return item
+    return None
+
+
+def _layout_screen_specs() -> list:
+    """Definitions for every static & dynamic screen configurable in the Visual Layout Builder."""
+    user_styles = {
+        key: style
+        for row in MAIN_MENU
+        for key, _lbl, style, _ico in row
+    }
+    user_defaults = [[key for key, _lbl, _s, _i in row] for row in MAIN_MENU]
+    user_custom_items = {}
+    user_custom_hidden = []
+    for cb_item in _custom_buttons_for("user_main"):
+        bid = str(cb_item.get("id") or "").strip()
+        ckey = f"cust:{bid}"
+        st = cb_item.get("style") if cb_item.get("style") in (G, B, R) else B
+        em = str(cb_item.get("emoji") or "⭐").strip()
+        lb = str(cb_item.get("label") or bid).strip()
+        user_styles[ckey] = st
+        user_defaults.append([ckey])
+        user_custom_items[ckey] = {
+            "label": lb,
+            "emoji": em,
+            "style": st,
+            "custom": True,
+            "custom_id": bid,
+            "kind": str(cb_item.get("kind") or "reply"),
+            "value": str(cb_item.get("value") or ""),
+            "preview": {"text": lb, "icon": "", "icon_face": em, "mode": "plain"},
+            "service_synced": True,
+        }
+        if not cb_item.get("on", True):
+            user_custom_hidden.append(ckey)
+    admin_home_styles = {
+        "orders": B, "deposits": G, "cats_head": B, "prod_head": B,
+        "users": B, "top": G, "broadcast": B, "settings": B,
+        "btnedit": B, "emoji2code": B, "stats": B, "reload": G, "close": R,
+    }
+    admin_set_styles = {
+        "a_bot": B, "a_admins": B, "a_sections": B, "a_pay": G,
+        "biz_head": G, "a_db": B, "a_premium": G, "a_bc": B,
+        "a_maint": R if db.settings.get("maintenance") else G,
+    }
+
+    # Dynamic Payment Methods for User -> Deposit
+    pmc = db.settings.get("payment_methods_config") or {}
+    dep_default_rows = []
+    dep_styles = {"dep_hist": B, "u_back_main": B}
+    dep_dynamic_items = {}
+    dep_dynamic_hidden = []
+    for idx, (mkey, mv) in enumerate(pmc.items()):
+        if not isinstance(mv, dict):
+            continue
+        k = f"dep:{mkey}"
+        style = DEPOSIT_COLORS[idx % len(DEPOSIT_COLORS)]
+        dep_default_rows.append([k])
+        dep_styles[k] = style
+        raw_face = str(button_emoji(f"dep_{mkey}") or mv.get("emoji") or "💳").strip()
+        face = "" if _is_emoji_id(raw_face) else raw_face
+        lbl = str(button_label(f"dep_{mkey}", "") or mv.get("name") or mkey).strip()
+        dep_dynamic_items[k] = {
+            "label": lbl,
+            "emoji": face or "💳",
+            "style": style,
+            "preview": {"text": lbl, "icon": "", "icon_face": face or "💳", "mode": "plain"},
+            "service_synced": True,
+        }
+        if not mv.get("on", True):
+            dep_dynamic_hidden.append(k)
+    dep_default_rows.extend(_USER_DEPOSIT_DEFAULT_ROWS)
+
+    # Dynamic Categories for User -> Buy Product & User -> Business
+    cats = list(db.data.get("categories") or [])
+    cat_default_rows = []
+    cat_styles = {}
+    cat_items = {}
+    cat_hidden = []
+    cat_children = {}
+    sub_specs = []
+    for idx, c in enumerate(cats):
+        if not isinstance(c, dict):
+            continue
+        cid = str(c.get("id") or "").strip()
+        if not cid:
+            continue
+        ckey = f"cat:{cid}"
+        style = CAT_COLORS[idx % len(CAT_COLORS)]
+        cat_default_rows.append([ckey])
+        cat_styles[ckey] = style
+        raw_emoji = str(c.get("emoji") or "📁").strip()
+        face = "" if _is_emoji_id(raw_emoji) else raw_emoji
+        cname = str(c.get("name") or cid).strip()
+        cat_items[ckey] = {
+            "label": cname,
+            "emoji": face or "📁",
+            "style": style,
+            "preview": {"text": cname, "icon": "", "icon_face": face or "📁", "mode": "plain"},
+            "service_synced": True,
+        }
+        if c.get("on", True) is False:
+            cat_hidden.append(ckey)
+
+        subs = [s for s in (c.get("sub_categories") or []) if isinstance(s, dict) and str(s.get("id") or "").strip()]
+        if subs:
+            sub_screen_id = f"user_subcat:{cid}"
+            cat_children[ckey] = sub_screen_id
+            sub_rows = []
+            sub_styles = {}
+            sub_items = {}
+            sub_hidden = []
+            for sidx, s in enumerate(subs):
+                sid = str(s.get("id") or "").strip()
+                skey = f"sub:{cid}:{sid}"
+                sstyle = CAT_COLORS[sidx % len(CAT_COLORS)]
+                sub_rows.append([skey])
+                sub_styles[skey] = sstyle
+                s_raw = str(s.get("emoji") or "📁").strip()
+                s_face = "" if _is_emoji_id(s_raw) else s_raw
+                sname = str(s.get("name") or sid).strip()
+                sub_items[skey] = {
+                    "label": sname,
+                    "emoji": s_face or "📁",
+                    "style": sstyle,
+                    "preview": {"text": sname, "icon": "", "icon_face": s_face or "📁", "mode": "plain"},
+                    "service_synced": True,
+                }
+                if s.get("on", True) is False:
+                    sub_hidden.append(skey)
+            sub_specs.append({
+                "id": sub_screen_id,
+                "side": "user",
+                "parent": "user_buy",
+                "title": f"{cname} — Sub-Categories",
+                "hint": f"Sub-category buttons inside '{cname}'. Drag to reorder or click ✕ to hide/show.",
+                "default_rows": sub_rows,
+                "styles": sub_styles,
+                "dynamic_kind": "subcat",
+                "cat_id": cid,
+                "dynamic_items": sub_items,
+                "dynamic_hidden": sub_hidden,
+                "children": {},
+            })
+
+    specs = [
+        {
+            "id": "user_main",
+            "side": "user",
+            "parent": None,
+            "title": "User Main Menu",
+            "hint": "Persistent reply keyboard shown at the bottom of the user chat. Select a button & click Next to view its sub-buttons.",
+            "default_rows": user_defaults,
+            "styles": user_styles,
+            "custom_items": user_custom_items,
+            "custom_hidden": user_custom_hidden,
+            "children": {
+                "m_buy": "user_buy",
+                "m_business": "user_business",
+                "m_profile": "user_profile",
+                "m_deposit": "user_deposit",
+                "m_proxy": "user_proxy",
+            },
+        },
+        {
+            "id": "user_buy",
+            "side": "user",
+            "parent": "user_main",
+            "title": "Buy Product — Categories",
+            "hint": "Live categories from your store. Drag to reorder, click ✕ to hide/recover, or select a category & click Next for sub-categories.",
+            "default_rows": cat_default_rows,
+            "styles": cat_styles,
+            "dynamic_kind": "category",
+            "dynamic_items": cat_items,
+            "dynamic_hidden": cat_hidden,
+            "children": cat_children,
+        },
+        {
+            "id": "user_business",
+            "side": "user",
+            "parent": "user_main",
+            "title": "Business — Bulk Categories",
+            "hint": "Categories shown under Business bulk shopping. Visibility syncs live with your store categories.",
+            "default_rows": cat_default_rows,
+            "styles": cat_styles,
+            "dynamic_kind": "category",
+            "dynamic_items": cat_items,
+            "dynamic_hidden": cat_hidden,
+            "children": cat_children,
+        },
+        {
+            "id": "user_profile",
+            "side": "user",
+            "parent": "user_main",
+            "title": "Profile Sub-Menu",
+            "hint": "Inline buttons shown under the user Profile screen (including Promo Code redeem).",
+            "default_rows": _USER_PROFILE_DEFAULT_ROWS,
+            "styles": {"u_promo": G, "u_home": B},
+            "children": {},
+        },
+        {
+            "id": "user_deposit",
+            "side": "user",
+            "parent": "user_main",
+            "title": "Deposit Screen",
+            "hint": "Payment methods and footer actions on the Deposit screen. Visibility syncs live with Payment Methods.",
+            "default_rows": dep_default_rows,
+            "styles": dep_styles,
+            "dynamic_kind": "deposit",
+            "dynamic_items": dep_dynamic_items,
+            "dynamic_hidden": dep_dynamic_hidden,
+            "children": {},
+        },
+        {
+            "id": "user_proxy",
+            "side": "user",
+            "parent": "user_main",
+            "title": "Proxy Checker Sub-Menu",
+            "hint": "Inline buttons inside the Proxy Checker & Tools screen.",
+            "default_rows": _USER_PROXY_DEFAULT_ROWS,
+            "styles": {"px_open_app": G, "px_change_country": B, "u_back_main": B},
+            "children": {},
+        },
+        {
+            "id": "admin_home",
+            "side": "admin",
+            "parent": None,
+            "title": "Admin Home Panel",
+            "hint": "Main inline keyboard grid inside the Telegram Admin Panel. Select Settings & click Next to open its sub-buttons.",
+            "default_rows": _ADMIN_HOME_DEFAULT_ROWS,
+            "styles": admin_home_styles,
+            "children": {
+                "settings": "admin_settings",
+            },
+        },
+        {
+            "id": "admin_settings",
+            "side": "admin",
+            "parent": "admin_home",
+            "title": "Settings Sub-Menu",
+            "hint": "Inline grid inside Settings of the Telegram Admin Panel. Select Bot Control or Database & click Next.",
+            "default_rows": _ADMIN_SETTINGS_DEFAULT_ROWS,
+            "styles": admin_set_styles,
+            "children": {
+                "a_bot": "admin_bot_control",
+                "a_db": "admin_db_mgmt",
+            },
+        },
+        {
+            "id": "admin_bot_control",
+            "side": "admin",
+            "parent": "admin_settings",
+            "title": "Bot Control Sub-Menu",
+            "hint": "Buttons inside Settings → Bot Control in Telegram Admin Panel.",
+            "default_rows": _ADMIN_BOT_CONTROL_DEFAULT_ROWS,
+            "styles": {
+                "bc_token": B, "bc_name": B, "bc_welcome": B,
+                "a_history": B, "bc_admin_username": B, "a_forcejoin": B,
+            },
+            "children": {},
+        },
+        {
+            "id": "admin_db_mgmt",
+            "side": "admin",
+            "parent": "admin_settings",
+            "title": "Database Management Sub-Menu",
+            "hint": "Buttons inside Settings → Database Management in Telegram Admin Panel.",
+            "default_rows": _ADMIN_DB_MGMT_DEFAULT_ROWS,
+            "styles": {
+                "db_stats": B, "db_export": G, "db_import": B, "db_backup": G,
+                "db_mysql": G, "db_clrorders": R, "db_clrusers": R, "db_factory": R,
+            },
+            "children": {},
+        },
+    ]
+    specs.extend(sub_specs)
+    return specs
+
+
+def _hidden_keys_for(screen_id: str, allowed_keys: set) -> list:
+    """Return list of intentionally deleted/hidden button keys for one screen."""
+    raw = db.settings.get("keyboard_hidden")
+    if not isinstance(raw, dict):
+        return []
+    vals = raw.get(screen_id)
+    if not isinstance(vals, list):
+        return []
+    out = []
+    seen = set()
+    for k in vals:
+        ks = str(k or "").strip()
+        if ks in allowed_keys and ks not in seen:
+            seen.add(ks)
+            out.append(ks)
+    return out
+
+
+def disabled_buttons_set(screen_id: str = "") -> set:
+    """All button keys currently deleted/disabled in the Visual Layout Builder."""
+    raw = db.settings.get("keyboard_hidden")
+    if not isinstance(raw, dict):
+        return set()
+    if screen_id:
+        vals = raw.get(screen_id)
+        return {str(k).strip() for k in vals if str(k).strip()} if isinstance(vals, list) else set()
+    out = set()
+    for vals in raw.values():
+        if isinstance(vals, list):
+            for k in vals:
+                ks = str(k or "").strip()
+                if ks:
+                    out.add(ks)
+    return out
+
+
+def is_button_disabled(key: str, screen_id: str = "") -> bool:
+    """True when a button (and its underlying service) is deleted/hidden."""
+    ks = str(key or "").strip()
+    if not ks:
+        return False
+    return ks in disabled_buttons_set(screen_id)
+
+
+def _normalize_layout_rows(rows, allowed_keys: set, default_rows: list,
+                           hidden_set: set = None) -> list:
+    """Validate and deduplicate button rows, excluding hidden/deleted keys."""
+    hidden_set = set(hidden_set or ())
+    if not isinstance(rows, list):
+        base = []
+        for r in default_rows:
+            cur = [k for k in r if k in allowed_keys and k not in hidden_set]
+            if cur:
+                base.append(cur)
+        return base
+    seen = set()
+    clean = []
+    for row in rows:
+        if not isinstance(row, list):
+            continue
+        cur = []
+        for k in row:
+            ks = str(k or "").strip()
+            if ks in allowed_keys and ks not in hidden_set and ks not in seen:
+                seen.add(ks)
+                cur.append(ks)
+        if cur:
+            clean.append(cur)
+    # Append any newly introduced defaults that are NOT intentionally hidden
+    for row in default_rows:
+        missing = [k for k in row if k in allowed_keys and k not in hidden_set and k not in seen]
+        for k in missing:
+            seen.add(k)
+        if missing:
+            clean.append(missing)
+    return clean
+
+
+def _layout_rows_for(screen_id: str, default_rows: list, allowed_keys: set,
+                     hidden_override: list = None) -> list:
+    """Return active rows from db.settings['keyboard_layouts'] minus hidden keys."""
+    hidden_set = set(hidden_override if hidden_override is not None else _hidden_keys_for(screen_id, allowed_keys))
+    saved = db.settings.get("keyboard_layouts")
+    if isinstance(saved, dict) and screen_id in saved:
+        return _normalize_layout_rows(saved.get(screen_id), allowed_keys, default_rows, hidden_set)
+    return _normalize_layout_rows(None, allowed_keys, default_rows, hidden_set)
+
+
+def _layout_item_info(key: str, style: str, dynamic_items: dict = None) -> dict:
+    if dynamic_items and key in dynamic_items:
+        return dynamic_items[key]
+    if key in BUTTON_EDIT_ITEMS:
+        item = BUTTON_EDIT_ITEMS.get(key) or {}
+        return {
+            "label": button_label(key, item.get("label", key)),
+            "emoji": button_emoji(key),
+            "style": style,
+            "preview": button_preview(key),
+            "service_synced": key in _SERVICE_SETTING_SYNC,
+        }
+    meta = _LAYOUT_META.get(key) or {}
+    emoji = meta.get("emoji", "")
+    label = meta.get("label", key)
+    return {
+        "label": label,
+        "emoji": emoji,
+        "style": style,
+        "preview": {"text": label, "icon": "", "icon_face": emoji, "mode": "plain"},
+        "service_synced": key in _SERVICE_SETTING_SYNC,
+    }
+
+
+def _spec_hidden_keys(spec: dict, allowed: set) -> list:
+    kind = spec.get("dynamic_kind")
+    if kind in ("category", "subcat"):
+        return [k for k in (spec.get("dynamic_hidden") or []) if k in allowed]
+    if kind == "deposit":
+        static_h = _hidden_keys_for(spec["id"], {k for k in allowed if not k.startswith("dep:")})
+        dyn_h = [k for k in (spec.get("dynamic_hidden") or []) if k in allowed]
+        out, seen = [], set()
+        for k in dyn_h + static_h:
+            if k not in seen:
+                seen.add(k)
+                out.append(k)
+        return out
+    base_h = _hidden_keys_for(spec["id"], allowed)
+    cust_h = [k for k in (spec.get("custom_hidden") or []) if k in allowed]
+    if not cust_h:
+        return base_h
+    out, seen = [], set()
+    for k in base_h + cust_h:
+        if k not in seen:
+            seen.add(k)
+            out.append(k)
+    return out
+
+
+def keyboard_layouts_payload() -> dict:
+    """Payload for GET /admin/api/buttons and /admin/api/buttons/layout."""
+    screens = []
+    for spec in _layout_screen_specs():
+        default_rows = spec["default_rows"]
+        allowed = {k for r in default_rows for k in r}
+        hidden = _spec_hidden_keys(spec, allowed)
+        rows = _layout_rows_for(spec["id"], default_rows, allowed, hidden_override=hidden)
+        dyn_items = dict(spec.get("dynamic_items") or {})
+        dyn_items.update(spec.get("custom_items") or {})
+        items = {}
+        for k in sorted(allowed):
+            items[k] = _layout_item_info(k, spec["styles"].get(k, B), dynamic_items=dyn_items)
+        screens.append({
+            "id": spec["id"],
+            "side": spec["side"],
+            "parent": spec.get("parent"),
+            "children": dict(spec.get("children") or {}),
+            "title": spec["title"],
+            "hint": spec["hint"],
+            "dynamic_kind": spec.get("dynamic_kind") or "",
+            "cat_id": spec.get("cat_id") or "",
+            "rows": rows,
+            "hidden": hidden,
+            "items": items,
+        })
+    return {"screens": screens}
+
+
+def _persist_layouts_sync():
+    """Persist settings mutations from a synchronous Flask request."""
+    try:
+        db._sync_save()
+    except Exception:
+        try:
+            db._dump(db.data)
+        except Exception:
+            pass
+
+
+def _sync_service_flags(settings: dict, hidden_list: list, active_set: set):
+    hidden_set = set(hidden_list or ())
+    for btn_key, setting_key in _SERVICE_SETTING_SYNC.items():
+        if btn_key in hidden_set:
+            settings[setting_key] = False
+        elif btn_key in active_set:
+            settings[setting_key] = True
+
+
+def _apply_dynamic_visibility(spec: dict, hidden_set: set, active_set: set):
+    kind = spec.get("dynamic_kind")
+    if kind == "category":
+        for c in (db.data.get("categories") or []):
+            if not isinstance(c, dict):
+                continue
+            ckey = f"cat:{str(c.get('id') or '').strip()}"
+            if ckey in hidden_set:
+                c["on"] = False
+            elif ckey in active_set:
+                c["on"] = True
+    elif kind == "subcat":
+        target_cid = str(spec.get("cat_id") or "")
+        for c in (db.data.get("categories") or []):
+            if not isinstance(c, dict) or str(c.get("id") or "") != target_cid:
+                continue
+            for s in (c.get("sub_categories") or []):
+                if not isinstance(s, dict):
+                    continue
+                skey = f"sub:{target_cid}:{str(s.get('id') or '').strip()}"
+                if skey in hidden_set:
+                    s["on"] = False
+                elif skey in active_set:
+                    s["on"] = True
+    elif kind == "deposit":
+        pmc = db.settings.get("payment_methods_config")
+        if isinstance(pmc, dict):
+            for mk, mv in pmc.items():
+                if not isinstance(mv, dict):
+                    continue
+                dkey = f"dep:{mk}"
+                if dkey in hidden_set:
+                    mv["on"] = False
+                elif dkey in active_set:
+                    mv["on"] = True
+
+
+def save_keyboard_layout(screen_id: str, rows: list, hidden: list = None) -> dict:
+    """Validate and save one screen's active rows and hidden/deleted buttons."""
+    specs = {s["id"]: s for s in _layout_screen_specs()}
+    spec = specs.get(str(screen_id or "").strip())
+    if not spec:
+        raise ValueError(f"Unknown screen_id: {screen_id}")
+    if not isinstance(rows, list):
+        raise ValueError("rows must be a list of button-key rows")
+    default_rows = spec["default_rows"]
+    allowed = {k for r in default_rows for k in r}
+    kind = spec.get("dynamic_kind")
+
+    settings = db.settings
+    all_hidden = settings.get("keyboard_hidden")
+    all_hidden = dict(all_hidden) if isinstance(all_hidden, dict) else {}
+
+    seen_rows = set()
+    clean_rows = []
+    for row in rows:
+        if not isinstance(row, list):
+            continue
+        cur = []
+        for k in row:
+            ks = str(k or "").strip()
+            if ks and ks not in allowed:
+                raise ValueError(f"Unknown button key '{ks}' for screen '{spec['id']}'")
+            if ks and ks not in seen_rows:
+                seen_rows.add(ks)
+                cur.append(ks)
+        if cur:
+            clean_rows.append(cur)
+
+    if hidden is not None:
+        if not isinstance(hidden, list):
+            raise ValueError("hidden must be a list of button keys")
+        clean_hidden = []
+        seen_h = set()
+        for k in hidden:
+            ks = str(k or "").strip()
+            if not ks:
+                continue
+            if ks not in allowed:
+                raise ValueError(f"Unknown hidden button key '{ks}' for screen '{spec['id']}'")
+            if ks not in seen_h and ks not in seen_rows:
+                seen_h.add(ks)
+                clean_hidden.append(ks)
+    else:
+        existing_h = _spec_hidden_keys(spec, allowed)
+        clean_hidden = [k for k in existing_h if k not in seen_rows]
+
+    hidden_set = set(clean_hidden)
+    # Remove any hidden key from active rows just in case
+    clean_rows = [[k for k in r if k not in hidden_set] for r in clean_rows]
+    clean_rows = [r for r in clean_rows if r]
+    if not clean_rows and not kind:
+        raise ValueError("Layout must keep at least one active button")
+
+    # Append any allowed keys that are neither in rows nor in hidden
+    active_set = {k for r in clean_rows for k in r}
+    for row in default_rows:
+        missing = [k for k in row if k in allowed and k not in hidden_set and k not in active_set]
+        for k in missing:
+            active_set.add(k)
+        if missing:
+            clean_rows.append(missing)
+
+    layouts = settings.get("keyboard_layouts")
+    layouts = dict(layouts) if isinstance(layouts, dict) else {}
+    layouts[spec["id"]] = clean_rows
+    settings["keyboard_layouts"] = layouts
+
+    if kind in ("category", "subcat"):
+        _apply_dynamic_visibility(spec, hidden_set, active_set)
+    elif kind == "deposit":
+        _apply_dynamic_visibility(spec, hidden_set, active_set)
+        static_hidden = [k for k in clean_hidden if not k.startswith("dep:")]
+        if static_hidden:
+            all_hidden[spec["id"]] = static_hidden
+        else:
+            all_hidden.pop(spec["id"], None)
+        settings["keyboard_hidden"] = all_hidden
+    else:
+        if clean_hidden:
+            all_hidden[spec["id"]] = clean_hidden
+        else:
+            all_hidden.pop(spec["id"], None)
+        settings["keyboard_hidden"] = all_hidden
+        _sync_service_flags(settings, clean_hidden, active_set)
+        # Keep custom_buttons on/off flag in sync with hidden tray
+        cust_list = settings.get("custom_buttons")
+        if isinstance(cust_list, list):
+            for cb_item in cust_list:
+                if isinstance(cb_item, dict) and str(cb_item.get("screen_id") or "user_main") == spec["id"]:
+                    ckey = f"cust:{str(cb_item.get('id') or '').strip()}"
+                    if ckey in hidden_set:
+                        cb_item["on"] = False
+                    elif ckey in active_set:
+                        cb_item["on"] = True
+
+    _persist_layouts_sync()
+    return keyboard_layouts_payload()
+
+
+def toggle_keyboard_button(screen_id: str, key: str, hidden_flag: bool) -> dict:
+    """Immediately delete (hide & disable) or recover (restore & enable) one button."""
+    specs = {s["id"]: s for s in _layout_screen_specs()}
+    spec = specs.get(str(screen_id or "").strip())
+    if not spec:
+        raise ValueError(f"Unknown screen_id: {screen_id}")
+    ks = str(key or "").strip()
+    default_rows = spec["default_rows"]
+    allowed = {k for r in default_rows for k in r}
+    if ks not in allowed:
+        raise ValueError(f"Unknown button key '{ks}' for screen '{spec['id']}'")
+    hidden = _spec_hidden_keys(spec, allowed)
+    rows = _layout_rows_for(spec["id"], default_rows, allowed, hidden_override=hidden)
+    if hidden_flag:
+        rows = [[k for k in r if k != ks] for r in rows]
+        rows = [r for r in rows if r]
+        if ks not in hidden:
+            hidden.append(ks)
+    else:
+        hidden = [k for k in hidden if k != ks]
+        flat = {k for r in rows for k in r}
+        if ks not in flat:
+            rows.append([ks])
+    return save_keyboard_layout(spec["id"], rows, hidden=hidden)
+
+
+def reset_keyboard_layout(screen_id: str) -> dict:
+    """Restore one screen's keyboard layout rows and recover all hidden buttons."""
+    specs = {s["id"]: s for s in _layout_screen_specs()}
+    spec = specs.get(str(screen_id or "").strip())
+    if not spec:
+        raise ValueError(f"Unknown screen_id: {screen_id}")
+    settings = db.settings
+    layouts = settings.get("keyboard_layouts")
+    changed = False
+    if isinstance(layouts, dict) and spec["id"] in layouts:
+        layouts = dict(layouts)
+        layouts.pop(spec["id"], None)
+        settings["keyboard_layouts"] = layouts
+        changed = True
+    all_hidden = settings.get("keyboard_hidden")
+    if isinstance(all_hidden, dict) and spec["id"] in all_hidden:
+        all_hidden = dict(all_hidden)
+        all_hidden.pop(spec["id"], None)
+        settings["keyboard_hidden"] = all_hidden
+        changed = True
+    # Restore dynamic items or service flags for keys owned by this screen
+    allowed = {k for r in spec["default_rows"] for k in r}
+    kind = spec.get("dynamic_kind")
+    if kind in ("category", "subcat", "deposit"):
+        _apply_dynamic_visibility(spec, set(), allowed)
+        changed = True
+    else:
+        for btn_key, setting_key in _SERVICE_SETTING_SYNC.items():
+            if btn_key in allowed and settings.get(setting_key) is False:
+                settings[setting_key] = True
+                changed = True
+    if changed:
+        _persist_layouts_sync()
+    return keyboard_layouts_payload()
+
+
+def add_custom_button(screen_id: str, label: str, emoji: str = "⭐",
+                      style: str = "primary", kind: str = "reply",
+                      value: str = "") -> dict:
+    """Create a custom button visible live in the Visual Builder & Telegram."""
+    import re as _re
+    import time as _time
+    sid = str(screen_id or "user_main").strip()
+    if sid != "user_main":
+        raise ValueError("Custom buttons are currently supported on User Main Menu.")
+    lbl = str(label or "").strip()[:48]
+    if not lbl:
+        raise ValueError("Button label is required.")
+    st = str(style or "primary").strip()
+    if st not in (G, B, R):
+        st = B
+    knd = str(kind or "reply").strip()
+    if knd not in ("reply", "url"):
+        knd = "reply"
+    val = str(value or "").strip()[:1000]
+    if knd == "url" and val and not (val.startswith("https://") or val.startswith("http://")):
+        raise ValueError("URL must start with https:// or http://")
+    slug = _re.sub(r"[^a-z0-9]+", "_", lbl.lower()).strip("_")[:18] or "btn"
+    bid = f"{slug}_{int(_time.time()) % 100000}"
+    settings = db.settings
+    lst = list(settings.get("custom_buttons") or [])
+    entry = {
+        "id": bid,
+        "screen_id": sid,
+        "label": lbl,
+        "emoji": str(emoji or "⭐").strip()[:8],
+        "style": st,
+        "kind": knd,
+        "value": val,
+        "on": True,
+    }
+    lst.append(entry)
+    settings["custom_buttons"] = lst
+    layouts = dict(settings.get("keyboard_layouts") or {})
+    cur_rows = list(layouts.get(sid) or [[k for k, _l, _s, _i in r] for r in MAIN_MENU])
+    cur_rows.append([f"cust:{bid}"])
+    layouts[sid] = cur_rows
+    settings["keyboard_layouts"] = layouts
+    _persist_layouts_sync()
+    return {"button": entry, "screens": keyboard_layouts_payload().get("screens", [])}
+
+
+def remove_custom_button(btn_id: str) -> dict:
+    """Permanently delete a custom button from config and layouts."""
+    bid = str(btn_id or "").strip()
+    if not bid:
+        raise ValueError("button id is required")
+    settings = db.settings
+    lst = list(settings.get("custom_buttons") or [])
+    new_lst = [x for x in lst if isinstance(x, dict) and str(x.get("id") or "") != bid]
+    if len(new_lst) == len(lst):
+        raise ValueError("Custom button not found")
+    settings["custom_buttons"] = new_lst
+    ckey = f"cust:{bid}"
+    layouts = dict(settings.get("keyboard_layouts") or {})
+    for sid, rows in list(layouts.items()):
+        if isinstance(rows, list):
+            cleaned = [[k for k in r if k != ckey] for r in rows if isinstance(r, list)]
+            layouts[sid] = [r for r in cleaned if r]
+    settings["keyboard_layouts"] = layouts
+    all_hidden = dict(settings.get("keyboard_hidden") or {})
+    for sid, hvals in list(all_hidden.items()):
+        if isinstance(hvals, list):
+            rem = [k for k in hvals if k != ckey]
+            if rem:
+                all_hidden[sid] = rem
+            else:
+                all_hidden.pop(sid, None)
+    settings["keyboard_hidden"] = all_hidden
+    _persist_layouts_sync()
+    return {"screens": keyboard_layouts_payload().get("screens", [])}
+
+
+
+
 

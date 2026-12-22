@@ -1551,7 +1551,26 @@ body[data-theme="light"] .proxy-meta-grid{border-top-color:rgba(15,23,42,0.08);}
         <span style="font-size:12px;font-weight:700;color:var(--text-sub);text-transform:uppercase;">Total</span>
         <span style="font-size:18px;font-weight:900;color:var(--accent-color);" id="buyTotal"></span>
       </div>
-      <button class="gv-btn" onclick="buyGoStep2()">Continue →</button>
+      <button class="gv-btn" id="buyContinueBtn" onclick="buyGoStep2()">Continue →</button>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button id="buyCartBtn" onclick="addCurrentToCart()" style="flex:1;background:var(--bg-secondary);border:1px solid var(--border-color);color:var(--text-main);border-radius:10px;padding:9px;font-size:12px;font-weight:700;cursor:pointer;">🛒 Add to Cart</button>
+        <button id="buyCartCheckoutBtn" onclick="checkoutCartNow()" style="display:none;flex:1;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.4);color:#6ee7b7;border-radius:10px;padding:9px;font-size:12px;font-weight:700;cursor:pointer;">Checkout (<span id="buyCartCount">0</span>)</button>
+        <button id="buyNotifyBtn" onclick="notifyMeCurrent()" style="display:none;flex:1;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.4);color:#fcd34d;border-radius:10px;padding:9px;font-size:12px;font-weight:700;cursor:pointer;">🔔 Notify Me</button>
+      </div>
+      <div id="buyReviewsBox" style="margin-top:12px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:12px;padding:10px 12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;margin-bottom:6px;">
+          <span>⭐ Verified Reviews</span>
+          <span id="buyRevAvg" style="color:var(--accent-color);">—</span>
+        </div>
+        <div id="buyRevList" style="max-height:92px;overflow-y:auto;font-size:11.5px;color:var(--text-sub);margin-bottom:6px;">No reviews yet.</div>
+        <div style="display:flex;gap:6px;">
+          <select id="buyRevRate" style="background:var(--bg-main,#0f172a);color:var(--text-main);border:1px solid var(--border-color);border-radius:8px;padding:4px 6px;font-size:11px;">
+            <option value="5">5★</option><option value="4">4★</option><option value="3">3★</option><option value="2">2★</option><option value="1">1★</option>
+          </select>
+          <input id="buyRevText" type="text" maxlength="200" placeholder="Write a buyer review…" style="flex:1;background:var(--bg-main,#0f172a);color:var(--text-main);border:1px solid var(--border-color);border-radius:8px;padding:4px 8px;font-size:11px;">
+          <button onclick="submitProductReview()" style="background:var(--accent-color);color:#000;border:0;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;">Post</button>
+        </div>
+      </div>
       <button onclick="closeBuySheet()" style="width:100%;background:none;border:none;color:var(--text-sub);font-size:13px;padding:10px;cursor:pointer;margin-top:4px;">Cancel</button>
     </div>
     <div id="buyStep2" style="display:none;">
@@ -2577,7 +2596,7 @@ function openDirectProduct(pid){
   if(p)openProduct(p,false);
 }
 function openProduct(p,isBiz=false){
-  if(!isBiz&&!p.in_stock&&p.delivery_mode!=='manual')return showToast('Out of stock','error');
+  const outOfStock=!isBiz&&!p.in_stock&&p.delivery_mode!=='manual';
   _buyProd=p;_buyIsBiz=!!isBiz;
   _buyQty=isBiz?Math.max(_features.business_min_qty,_bizPackQty||_features.business_min_qty):1;
   document.getElementById('buySheetName').textContent=p.name||'';
@@ -2587,9 +2606,83 @@ function openProduct(p,isBiz=false){
   document.getElementById('buySheetPrice').textContent=unitPrice+' '+(p.currency||_currency);
   document.getElementById('buyQtyInput').value=_buyQty;
   updateBuyQty();
+  const cBtn=document.getElementById('buyContinueBtn');
+  const cartBtn=document.getElementById('buyCartBtn');
+  const nBtn=document.getElementById('buyNotifyBtn');
+  if(cBtn)cBtn.style.display=outOfStock?'none':'block';
+  if(cartBtn)cartBtn.style.display=(outOfStock||isBiz)?'none':'block';
+  if(nBtn)nBtn.style.display=outOfStock?'block':'none';
+  _syncCartBtn();
+  loadProductReviews(p.id);
   document.getElementById('buyStep1').style.display='block';
   document.getElementById('buyStep2').style.display='none';
   document.getElementById('buySheet').classList.add('show');
+}
+function _getCart(){try{return JSON.parse(localStorage.getItem('store_cart_v1')||'[]')||[];}catch(_){return [];}}
+function _saveCart(c){try{localStorage.setItem('store_cart_v1',JSON.stringify(c));}catch(_){}_syncCartBtn();}
+function _syncCartBtn(){
+  const c=_getCart();
+  const cnt=c.reduce((s,x)=>s+(parseInt(x.qty,10)||0),0);
+  const b=document.getElementById('buyCartCheckoutBtn');
+  const e=document.getElementById('buyCartCount');
+  if(e)e.textContent=String(cnt);
+  if(b)b.style.display=cnt>0?'block':'none';
+}
+function addCurrentToCart(){
+  if(!_buyProd)return;
+  const c=_getCart();
+  const ex=c.find(x=>x.product_id===_buyProd.id);
+  if(ex)ex.qty+=_buyQty;
+  else c.push({product_id:_buyProd.id,qty:_buyQty});
+  _saveCart(c);
+  showToast('Added to cart','success');
+}
+async function checkoutCartNow(){
+  const items=_getCart();
+  if(!items.length)return;
+  const r=await api('/cart/checkout','POST',{items});
+  if(r.ok){
+    _saveCart([]);
+    closeBuySheet();_shopLoaded=false;
+    loadMe(true);loadHomeOrders();
+    showToast('Cart checkout complete!','success');
+  }else showToast(r.error||'Checkout failed','error');
+}
+async function notifyMeCurrent(){
+  if(!_buyProd)return;
+  const r=await api('/products/'+_buyProd.id+'/notify','POST',{});
+  if(r.ok)showToast(r.message||'Subscribed!','success');
+  else showToast(r.error||'Failed','error');
+}
+function _escRev(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+async function loadProductReviews(pid){
+  const listEl=document.getElementById('buyRevList');
+  const avgEl=document.getElementById('buyRevAvg');
+  if(!listEl||!avgEl)return;
+  listEl.textContent='Loading…';
+  try{
+    const r=await api('/products/'+pid+'/reviews');
+    if(!r.ok){listEl.textContent='No reviews yet.';avgEl.textContent='—';return;}
+    avgEl.textContent=r.count?(r.avg_rating+' ★ ('+r.count+')'):'No ratings';
+    const rows=r.data||[];
+    listEl.innerHTML=rows.length?rows.map(x=>
+      '<div style="padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.06);">'
+      +'<strong style="color:var(--text-main);">'+_escRev(x.author)+'</strong> '
+      +'<span style="color:#fbbf24;">'+'★'.repeat(Math.max(1,Math.min(5,x.rating||5)))+'</span> '
+      +'<span>'+_escRev(x.comment||'')+'</span></div>'
+    ).join(''):'No reviews yet.';
+  }catch(_){listEl.textContent='No reviews yet.';}
+}
+async function submitProductReview(){
+  if(!_buyProd)return;
+  const rating=parseInt(document.getElementById('buyRevRate')?.value||'5',10);
+  const comment=(document.getElementById('buyRevText')?.value||'').trim();
+  const r=await api('/products/'+_buyProd.id+'/reviews','POST',{rating,comment});
+  if(r.ok){
+    const inp=document.getElementById('buyRevText');if(inp)inp.value='';
+    showToast('Review posted!','success');
+    loadProductReviews(_buyProd.id);
+  }else showToast(r.error||'Only verified buyers can review','error');
 }
 function closeBuySheet(){document.getElementById('buySheet').classList.remove('show');}
 function updateBuyQty(){

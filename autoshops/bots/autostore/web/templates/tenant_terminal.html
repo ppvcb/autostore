@@ -167,7 +167,7 @@
 
 {% block extra_js %}
 <script>
-const CT_CATS = {
+var CT_CATS = {
   workspace: [
     ['pwd', 'Current Workspace'],
     ['ls -la', 'List Files'],
@@ -192,11 +192,11 @@ const CT_CATS = {
   ],
 };
 
-let CT_ACTIVE_CAT = 'workspace';
-let CT_HIST = [];
-let CT_HIST_IDX = -1;
-let CT_CWD = '';
-let CT_BUSY = false;
+var CT_ACTIVE_CAT = 'workspace';
+var CT_HIST = [];
+var CT_HIST_IDX = -1;
+var CT_CWD = '';
+var CT_BUSY = false;
 
 function setClientCat(cat, btn) {
   CT_ACTIVE_CAT = cat;

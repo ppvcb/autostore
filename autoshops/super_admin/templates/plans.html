@@ -105,8 +105,8 @@
 {% block extra_js %}
 {{ super() }}
 <script>
-let PLANS = [];
-let EDITING_ID = null;
+var PLANS = [];
+var EDITING_ID = null;
 
 function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function fmtBytes(b){if(b==null||isNaN(b))return '—';const u=['B','KB','MB','GB','TB'];let i=0,v=Number(b);while(v>=1024&&i<u.length-1){v/=1024;i++;}return (v>=100||i===0?Math.round(v):v.toFixed(1))+' '+u[i];}
@@ -264,7 +264,7 @@ async function savePlan(){
 }
 
 async function deletePlan(id){
-  if(!confirm('Delete this package? Clients already on it will keep their existing expiry until updated.')) return;
+  if(!await uiConfirm('Delete this package? Clients already on it will keep their existing expiry until updated.', {title:'Delete Package', okLabel:'Delete', okClass:'btn-danger'})) return;
   clearErr();
   try{
     const r = await window.apiFetch('/admin/api/plans/' + id, {method:'DELETE'});

@@ -375,11 +375,11 @@ function getProductModal() {
 function getBulkModal() {
   return bootstrap.Modal.getOrCreateInstance(document.getElementById('bulkModal'));
 }
-let productsCache = [];
-let shopCur = '';
-let catsCache = [];
-let _pendingBroadcastId = null;
-let _pendingBroadcastName = '';
+var productsCache = [];
+var shopCur = '';
+var catsCache = [];
+var _pendingBroadcastId = null;
+var _pendingBroadcastName = '';
 
 async function confirmBroadcast() {
   bootstrap.Modal.getOrCreateInstance(document.getElementById('broadcastModal')).hide();
@@ -395,10 +395,10 @@ async function confirmBroadcast() {
       document.body.appendChild(t);
       setTimeout(() => t.remove(), 4000);
     } else {
-      alert('Broadcast error: ' + (json.error || 'Unknown'));
+      await uiAlert('Broadcast error: ' + (json.error || 'Unknown'), { title: 'Broadcast Failed', tone: 'danger' });
     }
   } catch(e) {
-    alert('Broadcast failed: ' + e);
+    await uiAlert('Broadcast failed: ' + e, { title: 'Broadcast Failed', tone: 'danger' });
   }
   _pendingBroadcastId = null;
 }
@@ -577,12 +577,12 @@ function renderProducts(list) {
         <td>${stockBadge}</td>
         <td>${deliveryBadge}</td>
         <td>${p.on ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-danger">Off</span>'}</td>
-        <td>
-          <button class="btn btn-sm btn-outline-info me-1" title="View Items" onclick="viewProductItems(${p.id})"><i class="fa-solid fa-eye"></i></button>
-          <button class="btn btn-sm btn-outline-primary me-1" onclick="openProductModal(${p.id})"><i class="fa-solid fa-pen"></i></button>
-          <button class="btn btn-sm btn-outline-success me-1" onclick="openBulkModal(${p.id})"><i class="fa-solid fa-upload"></i></button>
+        <td><div class="d-flex flex-wrap gap-1">
+          <button class="btn btn-sm btn-outline-info" title="View Items" onclick="viewProductItems(${p.id})"><i class="fa-solid fa-eye"></i></button>
+          <button class="btn btn-sm btn-outline-primary" onclick="openProductModal(${p.id})"><i class="fa-solid fa-pen"></i></button>
+          <button class="btn btn-sm btn-outline-success" onclick="openBulkModal(${p.id})"><i class="fa-solid fa-upload"></i></button>
           <button class="btn btn-sm btn-outline-danger" onclick="deleteProduct(${p.id})"><i class="fa-solid fa-trash"></i></button>
-        </td>
+        </div></td>
       </tr>
     `;
     }).join('');
@@ -663,9 +663,9 @@ async function saveProduct() {
   // ---- validation ----
   const name = document.getElementById('pm-name').value.trim();
   const price = parseFloat(document.getElementById('pm-price').value);
-  if (!name) { alert('Product name is required.'); return; }
-  if (!cat || cat === '__new__') { alert('Please select or create a category.'); return; }
-  if (!isFinite(price) || price < 0) { alert('Please enter a valid sell price.'); return; }
+  if (!name) { await uiAlert('Product name is required.', { title: 'Validation' }); return; }
+  if (!cat || cat === '__new__') { await uiAlert('Please select or create a category.', { title: 'Validation' }); return; }
+  if (!isFinite(price) || price < 0) { await uiAlert('Please enter a valid sell price.', { title: 'Validation' }); return; }
 
   const sizeVisible = !document.getElementById('pm-size-row').classList.contains('d-none');
   const rawSize = parseFloat(document.getElementById('pm-size').value);
@@ -696,7 +696,7 @@ async function saveProduct() {
     const raw = await res.text();
     let json;
     try { json = JSON.parse(raw); } catch(_) {
-      alert('Server response error: ' + raw.substring(0, 150));
+      await uiAlert('Server response error: ' + raw.substring(0, 150), { title: 'Save Failed', tone: 'danger' });
       return;
     }
     if (json.ok) {
@@ -706,33 +706,37 @@ async function saveProduct() {
       // Broadcast popup is shown ONLY after items are uploaded via Bulk Add,
       // NOT when the product is first created.
     } else {
-      alert('Error: ' + (json.error || 'Unknown'));
+      await uiAlert('Error: ' + (json.error || 'Unknown'), { title: 'Save Failed', tone: 'danger' });
     }
   } catch(e) {
-    alert('Network error: ' + e);
+    await uiAlert('Network error: ' + e, { title: 'Network Error', tone: 'danger' });
   } finally {
     if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Product'; }
   }
 }
 
 async function clearAllProducts() {
-  if (!confirm('Delete every product?\n\n🗂 Categories, 👥 users and 🧾 order history stay untouched.\n⏳ Pending orders must be approved or rejected first.')) return;
+  if (!await uiConfirm('Delete every product?\n\n🗂 Categories, 👥 users and 🧾 order history stay untouched.\n⏳ Pending orders must be approved or rejected first.', { title: 'Clear All Products', okLabel: 'Delete All', okClass: 'btn-danger' })) return;
   const res = await window.apiFetch('/admin/api/products/clear', {method: 'POST'});
   const json = await res.json();
   if (json.ok) {
-    alert(`✅ ${json.cleared} product(s) deleted.`);
+    showToast(`${json.cleared} product(s) deleted.`, 'success');
     loadProducts();
   } else {
-    alert('❌ ' + (json.error || 'Failed to delete products'));
+    await uiAlert(json.error || 'Failed to delete products', { title: 'Error', tone: 'danger' });
   }
 }
 
 async function deleteProduct(id) {
-  if (!confirm('Delete this product? This cannot be undone.')) return;
+  if (!await uiConfirm('Delete this product? This cannot be undone.', { title: 'Delete Product', okLabel: 'Delete', okClass: 'btn-danger' })) return;
   const res = await window.apiFetch(`/admin/api/products/${id}`, {method: 'DELETE'});
   const json = await res.json();
-  if (json.ok) loadProducts();
-  else alert('Error: ' + (json.error || 'Unknown'));
+  if (json.ok) {
+    showToast('Product deleted.', 'success');
+    loadProducts();
+  } else {
+    await uiAlert('Error: ' + (json.error || 'Unknown'), { title: 'Delete Failed', tone: 'danger' });
+  }
 }
 
 // ---- Account Type hint ----
@@ -766,8 +770,8 @@ function calcProfit() {
 }
 
 // ---- View Items ----
-let _viewItemsPid = null;
-let _viewItemsAll = [];
+var _viewItemsPid = null;
+var _viewItemsAll = [];
 
 async function viewProductItems(id, name) {
   _viewItemsPid = id;
@@ -781,8 +785,8 @@ async function viewProductItems(id, name) {
     const res = await window.apiFetch(`/admin/api/products/${id}/items`);
     const raw = await res.text();
     let json;
-    try { json = JSON.parse(raw); } catch(_) { alert("Server error: " + raw.substring(0, 150)); return; }
-    if (!json.ok) { alert("Error: " + (json.error || "Unknown")); return; }
+    try { json = JSON.parse(raw); } catch(_) { await uiAlert("Server error: " + raw.substring(0, 150), { title: 'Load Error', tone: 'danger' }); return; }
+    if (!json.ok) { await uiAlert("Error: " + (json.error || "Unknown"), { title: 'Load Error', tone: 'danger' }); return; }
 
     _viewItemsAll = json.items || [];
     document.getElementById("vi-count").textContent = _viewItemsAll.length;
@@ -792,7 +796,7 @@ async function viewProductItems(id, name) {
     filterViewItems();
     bootstrap.Modal.getOrCreateInstance(document.getElementById("viewItemsModal")).show();
   } catch(err) {
-    alert("Fetch items error: " + err);
+    await uiAlert("Fetch items error: " + err, { title: 'Network Error', tone: 'danger' });
   }
 }
 
@@ -810,33 +814,33 @@ function filterViewItems() {
 async function eraseProductItems() {
   const id = parseInt(document.getElementById('pm-id').value);
   const p  = productsCache.find(x => x.id === id) || {};
-  if (!confirm(`Erase all ${p.items_count || 0} items from "${p.name || 'this product'}"?\n\nStock will drop to 0. This cannot be undone.`)) return;
+  if (!await uiConfirm(`Erase all ${p.items_count || 0} items from "${p.name || 'this product'}"?\n\nStock will drop to 0. This cannot be undone.`, { title: 'Erase Items', okLabel: 'Erase All', okClass: 'btn-danger' })) return;
   const res  = await window.apiFetch(`/admin/api/products/${id}/items`, {method: 'DELETE'});
   const json = await res.json();
   if (json.ok) {
-    alert('✅ All items erased. Stock: 0');
+    showToast('All items erased. Stock: 0', 'success');
     bootstrap.Modal.getOrCreateInstance(document.getElementById('productModal')).hide();
     loadProducts();
-  } else alert('Error: ' + (json.error || 'Unknown'));
+  } else await uiAlert('Error: ' + (json.error || 'Unknown'), { title: 'Erase Failed', tone: 'danger' });
 }
 
 async function eraseAllFromView() {
   const id = _viewItemsPid;
   if (!id) return;
   const p  = productsCache.find(x => x.id === id) || {};
-  if (!confirm(`Erase all items from "${p.name || 'this product'}"?\n\nThis cannot be undone.`)) return;
+  if (!await uiConfirm(`Erase all items from "${p.name || 'this product'}"?\n\nThis cannot be undone.`, { title: 'Erase Items', okLabel: 'Erase All', okClass: 'btn-danger' })) return;
   const res  = await window.apiFetch(`/admin/api/products/${id}/items`, {method: 'DELETE'});
   const json = await res.json();
   if (json.ok) {
-    alert('✅ All items erased.');
+    showToast('All items erased.', 'success');
     bootstrap.Modal.getOrCreateInstance(document.getElementById('viewItemsModal')).hide();
     loadProducts();
-  } else alert('Error: ' + (json.error || 'Unknown'));
+  } else await uiAlert('Error: ' + (json.error || 'Unknown'), { title: 'Erase Failed', tone: 'danger' });
 }
 
 // ─── Bulk Add Wizard ────────────────────────────────────────────
 // State: which cat / subcat / product was chosen
-let _bulkState = { step: 1, catId: '', subCatId: '', prodId: null };
+var _bulkState = { step: 1, catId: '', subCatId: '', prodId: null };
 
 function _bulkStepBar(active) {
   for (let i = 1; i <= 4; i++) {
@@ -1050,8 +1054,8 @@ window.onReady(() => {
 async function saveBulk() {
   const pid = document.getElementById('bulk-pid').value;
   const items = document.getElementById('bulk-items').value;
-  if (!pid) { alert('No product selected.'); return; }
-  if (!items.trim()) { alert('Please paste items or upload a file.'); return; }
+  if (!pid) { await uiAlert('No product selected.', { title: 'Validation' }); return; }
+  if (!items.trim()) { await uiAlert('Please paste items or upload a file.', { title: 'Validation' }); return; }
   const btn = document.getElementById('bulk-upload-btn');
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Uploading…'; }
   try {
@@ -1096,13 +1100,13 @@ async function saveBulk() {
         }, 300);
       }
     } else {
-      alert('❌ Error: ' + (json.error || 'Unknown'));
+      await uiAlert('Error: ' + (json.error || 'Unknown'), { title: 'Upload Failed', tone: 'danger' });
     }
   } catch(e) {
     if (e.name === 'AbortError') {
-      alert('⏱️ Timeout — items are being processed in background. Refresh page.');
+      await uiAlert('Timeout — items are being processed in background. Refresh page.', { title: 'Upload Timeout' });
     } else {
-      alert('❌ Network error: ' + e.message);
+      await uiAlert('Network error: ' + e.message, { title: 'Network Error', tone: 'danger' });
     }
   } finally {
     if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-upload me-1"></i>Upload Items'; }
@@ -1144,7 +1148,7 @@ window.onReady(async () => {
   }, 15000);
 });
 
-const PRODUCT_EMOJIS = [
+var PRODUCT_EMOJIS = [
   // Premium animated emoji IDs — Telegram custom emoji
   // Format: [emoji_char, premium_id]
   // These render as animated premium icons in Telegram
@@ -1330,21 +1334,21 @@ function closeProductCodeBox() {
 
 // ---- Repair Product Kinds (Fix Types button) ----------------------
 async function repairProductKinds() {
-  if (!confirm('Re-derive product types according to their categories?\n\n(Proxy category → proxy type, VPN → vpn, etc.)\n\nClick OK to proceed.')) return;
+  if (!await uiConfirm('Re-derive product types according to their categories?\n\n(Proxy category → proxy type, VPN → vpn, etc.)\n\nClick Proceed to continue.', { title: 'Repair Product Types', okLabel: 'Proceed' })) return;
   try {
     const res = await window.apiFetch('/admin/api/products/repair_kinds', {method: 'POST'});
     const json = await res.json();
     if (json.ok) {
       const msg = json.fixed > 0
-        ? `✅ ${json.fixed} product type(s) repaired (out of ${json.total}).`
-        : `✅ All good — no mismatches found (${json.total} products checked).`;
-      alert(msg);
+        ? `${json.fixed} product type(s) repaired (out of ${json.total}).`
+        : `All good — no mismatches found (${json.total} products checked).`;
+      showToast(msg, 'success');
       loadProducts();
     } else {
-      alert('Error: ' + (json.error || 'Unknown'));
+      await uiAlert('Error: ' + (json.error || 'Unknown'), { title: 'Repair Failed', tone: 'danger' });
     }
   } catch(e) {
-    alert('Network error: ' + e);
+    await uiAlert('Network error: ' + e, { title: 'Network Error', tone: 'danger' });
   }
 }
 </script>

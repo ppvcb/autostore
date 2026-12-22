@@ -133,8 +133,8 @@
 {% block extra_js %}
 {{ super() }}
 <script>
-let BC_BOTS = [];
-let BC_HISTORY = JSON.parse(localStorage.getItem('bc_history')||'[]');
+var BC_BOTS = [];
+var BC_HISTORY = JSON.parse(localStorage.getItem('bc_history')||'[]');
 
 function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function showAlert(msg,type='danger'){

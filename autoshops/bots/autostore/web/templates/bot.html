@@ -372,7 +372,7 @@
 
 {% block extra_js %}
 <script>
-let logs = {bot: []};
+var logs = {bot: []};
 
 function esc(t){ return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
@@ -799,7 +799,7 @@ window.onReady(function () {
 });
 
 // ─── Tab switcher ───────────────────────────────────────────────
-let _currentTab = 'log';
+var _currentTab = 'log';
 function switchTab(tab) {
   _currentTab = tab;
   const isLog  = tab === 'log';
@@ -818,8 +818,8 @@ function switchTab(tab) {
 }
 
 // ─── Terminal ───────────────────────────────────────────────────
-let _termHistory = [];
-let _termHistIdx = -1;
+var _termHistory = [];
+var _termHistIdx = -1;
 
 function termKeydown(e) {
   if (e.key === 'Enter') { e.preventDefault(); termRun(); return; }

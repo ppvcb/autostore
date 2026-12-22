@@ -420,7 +420,9 @@ function renderSubscribers() {
 async function actSaasDeposit(depId, act) {
   var reason = '';
   if (act === 'reject') {
-    reason = prompt('Reason for rejecting this deposit (optional):') || '';
+    var entered = await uiPrompt('Reason for rejecting this deposit (optional):', { title: 'Reject Deposit', placeholder: 'Enter reason...', okLabel: 'Reject', okVariant: 'danger' });
+    if (entered === null) return;
+    reason = entered;
   }
   try {
     var r = await window.apiFetch('/admin/api/super/saas/deposits/' + encodeURIComponent(depId) + '/' + act, {
@@ -436,7 +438,9 @@ async function actSaasDeposit(depId, act) {
 async function actSaasOrder(ordId, act) {
   var reason = '';
   if (act === 'reject') {
-    reason = prompt('Reason for rejecting this order (optional):') || '';
+    var entered = await uiPrompt('Reason for rejecting this order (optional):', { title: 'Reject Order', placeholder: 'Enter reason...', okLabel: 'Reject', okVariant: 'danger' });
+    if (entered === null) return;
+    reason = entered;
   }
   try {
     var r = await window.apiFetch('/admin/api/super/saas/orders/' + encodeURIComponent(ordId) + '/' + act, {

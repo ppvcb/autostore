@@ -1064,10 +1064,13 @@ def provision(tenant_id: str, base_url: str = "") -> dict:
     if not os.path.exists(db_path):
         import copy
         import json
+        import secrets as _secrets
         from storage import EMPTY_DB
         seed = copy.deepcopy(EMPTY_DB)
         if t.get("name"):
             seed.setdefault("settings", {})["shop_name"] = str(t.get("name"))[:60]
+        # Always mint a unique per-tenant HMAC webhook secret on provision
+        seed.setdefault("settings", {})["sms_webhook_secret"] = _secrets.token_hex(24)
         if effective_kind(t) == "web":
             if cd:
                 seed.setdefault("settings", {})["web_store_url"] = f"https://{cd}/"

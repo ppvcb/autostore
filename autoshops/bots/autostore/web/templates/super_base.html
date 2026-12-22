@@ -116,8 +116,8 @@
 {{ super() }}
 <!-- Global In-App Workspace Viewer Modal (avoids Google 403 applet-auth-bridge in new tabs) -->
 <div class="modal fade" id="saasWorkspaceModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-fullscreen-lg-down" style="max-width:95vw;margin:1rem auto;">
-    <div class="modal-content" style="border-radius:14px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 20px 60px rgba(15,23,42,.28);">
+  <div class="modal-dialog modal-fullscreen-lg-down" style="max-width:96vw;margin:0.5rem auto;">
+    <div class="modal-content" style="border-radius:14px;overflow:hidden;border:1px solid #334155;box-shadow:0 24px 64px rgba(15,23,42,.42);background:#fff;">
       <div class="modal-header py-2 px-3 d-flex align-items-center gap-2 flex-wrap" style="background:#0f172a;color:#fff;border-bottom:1px solid #1e293b;">
         <div class="d-flex align-items-center gap-2 me-auto min-w-0">
           <span style="width:8px;height:8px;border-radius:50%;background:#22c55e;flex-shrink:0;"></span>
@@ -139,7 +139,7 @@
           <button type="button" class="btn-close btn-close-white ms-1" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
       </div>
-      <div class="modal-body p-0" style="height:82vh;background:#f8fafc;position:relative;">
+      <div class="modal-body p-0" style="height:calc(100vh - 68px);background:#fff;position:relative;">
         <iframe id="ws-preview-frame" src="about:blank" title="Client Workspace Preview"
                 style="width:100%;height:100%;border:0;display:block;background:#fff;"></iframe>
       </div>

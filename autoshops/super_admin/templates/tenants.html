@@ -339,14 +339,14 @@
 {% block extra_js %}
 {{ super() }}
 <script>
-let TENANTS = [];
-let PLANS = [];
-let NODES = [];
-let EDITING_ID = null;
-let VIEW_ID = null;
-let ACTIVE_FILTER = 'all';
-let LAST_CREDS_TEXT = '';
-let TV_TERM_CWD = '';
+var TENANTS = [];
+var PLANS = [];
+var NODES = [];
+var EDITING_ID = null;
+var VIEW_ID = null;
+var ACTIVE_FILTER = 'all';
+var LAST_CREDS_TEXT = '';
+var TV_TERM_CWD = '';
 
 function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function fmtDate(ts){if(!ts)return '—';try{return new Date(ts*1000).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});}catch(e){return '—';}}
@@ -484,6 +484,9 @@ function tenantRow(t){
     + '    <button class="btn btn-sm ' + (suspended ? 'btn-outline-success' : 'btn-outline-warning') + '" onclick="toggleSuspend(\''+escJs(t.id)+'\',' + (suspended?'false':'true') + ')" title="' + (suspended?'Activate':'Suspend') + '">'
     + (suspended ? '<i class="fa-solid fa-circle-check"></i> Activate' : '<i class="fa-solid fa-ban"></i> Suspend') + '</button>'
     + '    <a href="'+supportPath+'" class="btn btn-sm btn-outline-primary" title="Message this client"><i class="fa-solid fa-comments"></i> Message</a>'
+    + (t.custom_domain ? '    <button class="btn btn-sm btn-outline-info" onclick="checkTenantDns(\''+escJs(t.id)+'\')" title="Check custom domain DNS"><i class="fa-solid fa-globe"></i></button>' : '')
+    + '    <button class="btn btn-sm btn-outline-secondary" onclick="window.openWorkspacePreview(\'/admin/api/super/tenants/'+escJs(t.id)+'/invoice\', \''+escJs((t.name||'Client')+' — Invoice')+'\', \'/admin/api/super/tenants/'+escJs(t.id)+'/invoice\')" title="View printable invoice"><i class="fa-solid fa-file-invoice-dollar"></i></button>'
+    + '    <button class="btn btn-sm btn-outline-warning" onclick="sendTenantReminder(\''+escJs(t.id)+'\')" title="Send renewal reminder"><i class="fa-solid fa-bell"></i></button>'
     + '    <button class="btn btn-sm btn-outline-secondary" onclick="openView(\''+escJs(t.id)+'\')" title="Stats, Logs &amp; Terminal"><i class="fa-solid fa-chart-simple"></i></button>'
     + '    <button class="btn btn-sm btn-outline-secondary" onclick="openEdit(\''+escJs(t.id)+'\')" title="Edit Client"><i class="fa-solid fa-pen"></i></button>'
     + '    <button class="btn btn-sm btn-outline-danger" onclick="deleteTenant(\''+escJs(t.id)+'\')" title="Delete Client"><i class="fa-solid fa-trash"></i></button>'
@@ -796,9 +799,30 @@ async function renewTenant(id){
   }catch(e){showAlert('Network error: '+e);}
 }
 
+async function checkTenantDns(id){
+  try{
+    const r = await window.apiFetch('/admin/api/super/tenants/'+encodeURIComponent(id)+'/domain-check');
+    const j = await readJsonSafe(r);
+    if(j.ok){
+      showAlert('DNS Active for ' + (j.domain||'') + ' → ' + ((j.ips||[]).join(', ')||'ok'), 'success');
+    }else{
+      showAlert('DNS Check: ' + (j.error || 'Not resolved yet'), 'warning');
+    }
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
+async function sendTenantReminder(id){
+  try{
+    const r = await window.apiFetch('/admin/api/super/tenants/'+encodeURIComponent(id)+'/send-reminder', {method:'POST'});
+    const j = await readJsonSafe(r);
+    if(!r.ok || !j.ok){ showAlert(j.error || 'Reminder failed'); return; }
+    showAlert(j.message || 'Renewal reminder sent.', j.delivered_telegram ? 'success' : 'info');
+  }catch(e){ showAlert('Network error: ' + e); }
+}
+
 async function toggleSuspend(id, suspend){
   const msg = suspend ? 'Suspend this client workspace? Both their Admin Panel and Storefront will be blocked immediately.' : 'Reactivate this client workspace?';
-  if(!confirm(msg)) return;
+  if(!await uiConfirm(msg, {title: suspend ? 'Suspend Client' : 'Reactivate Client', okLabel: suspend ? 'Suspend' : 'Reactivate', okClass: suspend ? 'btn-danger' : 'btn-success'})) return;
   try{
     const r=await window.apiFetch('/admin/api/tenants/'+id,{
       method:'PUT',headers:{'Content-Type':'application/json'},
@@ -815,7 +839,7 @@ async function toggleSuspend(id, suspend){
 }
 
 async function regenToken(id){
-  if(!confirm('Generate a new login token for this client? The old token will stop working immediately.')) return;
+  if(!await uiConfirm('Generate a new login token for this client? The old token will stop working immediately.', {title:'Regenerate Token', okLabel:'Regenerate', okClass:'btn-warning'})) return;
   try{
     const r=await window.apiFetch('/admin/api/tenants/'+id+'/regenerate-token',{method:'POST'});
     const j=await readJsonSafe(r);
@@ -826,7 +850,7 @@ async function regenToken(id){
 }
 
 async function quickAct(id,act){
-  if(act==='stop'&&!confirm('Stop this bot?'))return;
+  if(act==='stop'&&!await uiConfirm('Stop this bot?', {title:'Stop Bot', okLabel:'Stop', okClass:'btn-danger'}))return;
   try{
     const r=await window.apiFetch('/admin/api/tenants/'+id+'/'+act,{method:'POST'});
     const j=await readJsonSafe(r);
@@ -841,7 +865,7 @@ async function quickAct(id,act){
 }
 
 async function deleteTenant(id){
-  if(!confirm('Delete this client? Bot stops and ALL data is permanently removed.'))return;
+  if(!await uiConfirm('Delete this client? Bot stops and ALL data is permanently removed.', {title:'Delete Client', okLabel:'Delete Permanently', okClass:'btn-danger'}))return;
   try{
     const r=await window.apiFetch('/admin/api/tenants/'+id,{method:'DELETE'});
     const j=await readJsonSafe(r);
@@ -977,8 +1001,8 @@ async function refreshView(){
 }
 
 async function tvAct(act){
-  if(act==='stop'&&!confirm('Stop this bot?'))return;
-  if(act==='restart'&&!confirm('Restart this bot?'))return;
+  if(act==='stop'&&!await uiConfirm('Stop this bot?', {title:'Stop Bot', okLabel:'Stop', okClass:'btn-danger'}))return;
+  if(act==='restart'&&!await uiConfirm('Restart this bot?', {title:'Restart Bot', okLabel:'Restart'}))return;
   try{
     const r=await window.apiFetch('/admin/api/tenants/'+VIEW_ID+'/'+act,{method:'POST'});
     const j=await readJsonSafe(r);
@@ -1011,8 +1035,8 @@ async function tvDownloadDB(){
   }catch(e){showAlert('Download error: '+e);}
 }
 
-let TV_TERM_HIST = [];
-let TV_HIST_IDX = -1;
+var TV_TERM_HIST = [];
+var TV_HIST_IDX = -1;
 
 function focusTvPrompt(){
   if(window.getSelection && String(window.getSelection()).length > 0) return;

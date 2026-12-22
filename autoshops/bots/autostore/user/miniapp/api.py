@@ -3086,5 +3086,275 @@ def leaderboard():
         "currency": db.currency,
     })
 
+# ── Storefront Enhancements: Reviews, Notify Me, Receipt & Cart Checkout ──
 
+def _effective_unit_price(product: dict, qty: int) -> float:
+    base = max(0.0, safe_float(product.get("price"), 0.0))
+    sale = safe_float(product.get("sale_price"), 0.0)
+    sale_until = safe_float(product.get("sale_until"), 0.0)
+    now_ts = time.time()
+    unit = sale if (0 < sale < base and (sale_until <= 0 or now_ts <= sale_until)) else base
+    bulk_min = int(product.get("bulk_min_qty") or 0)
+    bulk_pct = max(0.0, min(90.0, safe_float(product.get("bulk_discount_pct"), 0.0)))
+    if bulk_min > 0 and qty >= bulk_min and bulk_pct > 0:
+        unit = unit * (1.0 - bulk_pct / 100.0)
+    return round(unit, 2)
+
+
+@store_api.route("/products/<int:pid>/reviews", methods=["GET"])
+def product_reviews_get(pid):
+    db.reload()
+    all_rev = db.data.get("product_reviews") or {}
+    items = all_rev.get(str(pid)) if isinstance(all_rev, dict) else []
+    if not isinstance(items, list):
+        items = []
+    ratings = [int(r.get("rating") or 0) for r in items if isinstance(r, dict) and 1 <= int(r.get("rating") or 0) <= 5]
+    avg = round(sum(ratings) / len(ratings), 2) if ratings else 0.0
+    return jsonify({
+        "ok": True,
+        "product_id": pid,
+        "avg_rating": avg,
+        "count": len(ratings),
+        "data": list(reversed(items[-30:])),
+    })
+
+
+@store_api.route("/products/<int:pid>/reviews", methods=["POST"])
+def product_reviews_post(pid):
+    tg = _get_tg_user(require_verified=True)
+    if not tg:
+        return jsonify({"ok": False, "error": "Please connect your account first"}), 401
+    uid = int(tg.get("id", 0))
+    body = request.get_json(force=True, silent=True) or {}
+    try:
+        rating = int(body.get("rating") or 0)
+    except (TypeError, ValueError):
+        rating = 0
+    if rating < 1 or rating > 5:
+        return jsonify({"ok": False, "error": "Rating must be 1 to 5"}), 400
+    comment = str(body.get("comment") or "").strip()[:400]
+    db.reload()
+    # Verified buyer check: user must have a delivered order for this product
+    bought = any(
+        isinstance(o, dict)
+        and int(o.get("user_id") or 0) == uid
+        and int(o.get("product_id") or 0) == pid
+        and str(o.get("status") or "").lower() == "delivered"
+        for o in (db.data.get("orders") or [])
+    )
+    if not bought:
+        return jsonify({"ok": False, "error": "Only verified buyers can review this product"}), 403
+    all_rev = db.data.setdefault("product_reviews", {})
+    if not isinstance(all_rev, dict):
+        all_rev = {}
+        db.data["product_reviews"] = all_rev
+    items = all_rev.setdefault(str(pid), [])
+    if not isinstance(items, list):
+        items = []
+        all_rev[str(pid)] = items
+    # Update existing review from same buyer instead of duplicating
+    items = [r for r in items if int(r.get("user_id") or 0) != uid]
+    raw_name = str(tg.get("first_name") or tg.get("username") or f"Buyer{uid}").strip()
+    masked = (raw_name[:2] + "***") if len(raw_name) > 2 else "Buyer"
+    entry = {
+        "user_id": uid,
+        "author": masked,
+        "rating": rating,
+        "comment": comment,
+        "verified": True,
+        "ts": time.time(),
+    }
+    items.append(entry)
+    all_rev[str(pid)] = items[-100:]
+    try:
+        db._sync_save()
+    except Exception:
+        pass
+    return jsonify({"ok": True, "review": entry})
+
+
+@store_api.route("/products/<int:pid>/notify", methods=["POST"])
+def product_notify_me(pid):
+    tg = _get_tg_user(require_verified=True)
+    if not tg:
+        return jsonify({"ok": False, "error": "Please connect your account first"}), 401
+    uid = int(tg.get("id", 0))
+    db.reload()
+    product = db.product(pid)
+    if not product:
+        return jsonify({"ok": False, "error": "Product not found"}), 404
+    subs = db.data.setdefault("stock_notify", {})
+    if not isinstance(subs, dict):
+        subs = {}
+        db.data["stock_notify"] = subs
+    arr = subs.setdefault(str(pid), [])
+    if not isinstance(arr, list):
+        arr = []
+        subs[str(pid)] = arr
+    if uid not in arr:
+        arr.append(uid)
+        subs[str(pid)] = arr[-500:]
+        try:
+            db._sync_save()
+        except Exception:
+            pass
+    return jsonify({"ok": True, "message": "We will notify you when this product is back in stock."})
+
+
+@store_api.route("/orders/<order_id>/receipt", methods=["GET"])
+def order_receipt(order_id):
+    tg = _get_tg_user()
+    if not tg:
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    uid = int(tg.get("id", 0))
+    db.reload()
+    order = next((o for o in (db.data.get("orders") or [])
+                  if str(o.get("id")) == str(order_id) and int(o.get("user_id") or 0) == uid), None)
+    if not order:
+        return jsonify({"ok": False, "error": "Order not found"}), 404
+    return jsonify({
+        "ok": True,
+        "receipt": {
+            "shop": str(db.settings.get("shop_name") or "AutoStore"),
+            "order_id": order.get("id"),
+            "invoice": order.get("invoice", ""),
+            "product": order.get("name", ""),
+            "qty": int(order.get("qty") or 1),
+            "total": round(safe_float(order.get("total")), 2),
+            "currency": db.currency,
+            "status": order.get("status", ""),
+            "time": _fmt_ts(order.get("time", 0)),
+            "items_count": len(order.get("delivered") or []),
+            "items": list(order.get("delivered") or []),
+        },
+    })
+
+
+@store_api.route("/cart/checkout", methods=["POST"])
+def cart_checkout():
+    tg = _get_tg_user(require_verified=True)
+    if not tg:
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    uid = int(tg.get("id", 0))
+    blk = _blocked_api_error(uid)
+    if blk:
+        return blk
+    body = request.get_json(force=True, silent=True) or {}
+    raw_items = body.get("items") or []
+    if not isinstance(raw_items, list) or not raw_items:
+        return jsonify({"ok": False, "error": "Cart is empty"}), 400
+    if len(raw_items) > 20:
+        return jsonify({"ok": False, "error": "Max 20 products per checkout"}), 400
+
+    # Aggregate quantities per product strictly server-side
+    merged = {}
+    for row in raw_items:
+        if not isinstance(row, dict):
+            continue
+        try:
+            pid = int(row.get("product_id") or 0)
+            qty = max(1, min(100, int(row.get("qty") or 1)))
+        except (TypeError, ValueError):
+            return jsonify({"ok": False, "error": "Invalid cart item"}), 400
+        if pid <= 0:
+            continue
+        merged[pid] = merged.get(pid, 0) + qty
+    if not merged:
+        return jsonify({"ok": False, "error": "No valid items in cart"}), 400
+
+    db.reload()
+    rec = _ensure_user(tg)
+    if not rec:
+        return jsonify({"ok": False, "error": "User not found"}), 404
+
+    plan = []
+    grand_total = 0.0
+    for pid, qty in merged.items():
+        product = db.product(pid)
+        if not product or not product.get("on", True):
+            return jsonify({"ok": False, "error": f"Product #{pid} is unavailable"}), 404
+        unit = _effective_unit_price(product, qty)
+        line_total = round(unit * qty, 2)
+        grand_total = round(grand_total + line_total, 2)
+        plan.append((pid, product, qty, line_total, product.get("delivery_mode", "auto")))
+
+    balance = safe_float(rec.get("balance", 0))
+    if balance < grand_total:
+        return jsonify({
+            "ok": False,
+            "error": "Insufficient balance",
+            "balance": round(balance, 2),
+            "required": grand_total,
+        }), 400
+
+    import asyncio
+
+    async def _exec_cart():
+        reserved = []
+        try:
+            for pid, product, qty, line_total, mode in plan:
+                if mode == "auto":
+                    picked = await db.reserve_auto_items(pid, qty)
+                    if not picked and product.get("kind") != "tmail":
+                        raise RuntimeError(f"{product.get('name', 'Product')} is out of stock")
+                    reserved.append((pid, product, qty, line_total, mode, list(picked) if picked else []))
+                else:
+                    reserved.append((pid, product, qty, line_total, mode, []))
+            if not await db.subtract_balance(uid, grand_total):
+                raise RuntimeError("Insufficient balance")
+        except Exception as exc:
+            for pid, _, _, _, mode, picked in reserved:
+                if mode == "auto" and picked:
+                    await db.release_auto_items(pid, picked)
+            return [], str(exc)
+
+        created = []
+        for pid, product, qty, line_total, mode, picked in reserved:
+            order = await db.create_order(uid, pid, qty)
+            if mode == "auto":
+                order["delivered"] = picked
+                await db.set_order_status(order["id"], "delivered")
+            created.append((order, product, qty, line_total, mode, picked))
+        return created, None
+
+    try:
+        loop = asyncio.new_event_loop()
+        created, err = loop.run_until_complete(_exec_cart())
+        loop.close()
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 500
+
+    if err:
+        return jsonify({"ok": False, "error": err}), 400
+
+    rec["total_orders"] = int(rec.get("total_orders", 0)) + len(created)
+    rec["total_spent"] = round(safe_float(rec.get("total_spent")) + grand_total, 2)
+    rec["gems"] = int(rec.get("gems") or 0) + max(1, int(round(grand_total)))
+    try:
+        db._sync_save()
+    except Exception:
+        pass
+
+    out_orders = []
+    for order, product, qty, line_total, mode, picked in created:
+        if mode == "auto" and picked:
+            _deliver_to_bot_chat(uid, order, product, qty, line_total, picked, wholesale=False)
+        elif mode != "auto":
+            _notify_admin(f"🛒 *Manual Cart Order*\n👤 `{uid}`\n📦 {product.get('name','')} x{qty}\n💵 {money(line_total)} {db.currency}")
+        out_orders.append({
+            "id": order.get("id"),
+            "invoice": order.get("invoice", ""),
+            "product": product.get("name", ""),
+            "qty": qty,
+            "total": line_total,
+            "status": "delivered" if mode == "auto" else "pending",
+            "items": picked if mode == "auto" else [],
+        })
+
+    return jsonify({
+        "ok": True,
+        "total": grand_total,
+        "currency": db.currency,
+        "orders": out_orders,
+    })
 

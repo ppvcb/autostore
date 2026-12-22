@@ -87,7 +87,88 @@ _recent_results: collections.deque = collections.deque(maxlen=5)
 # Keyed by readerKey; value = {"last_seen": unix_ts, "name": str}
 # Used by /readers/<key>/ping (POST) and /admin/api/sms/status (GET).
 # ---------------------------------------------------------------
-_device_last_seen: dict = {}   # {reader_key: {"last_seen": float, "name": str}}
+_device_last_seen: dict = {}   # {"<tid>::<reader_key>": {"last_seen": float, "name": str, "tenant": str}}
+
+
+def _active_tenant_scope(tid: str | None = None) -> str:
+    if tid is not None:
+        return str(tid).strip() or "root"
+    try:
+        cur = config.get_active_tenant_id()
+        return str(cur).strip() if cur else "root"
+    except Exception:
+        return "root"
+
+
+def record_device_ping(key: str, name: str = "", tid: str | None = None) -> None:
+    """Record an APK heartbeat or SMS push scoped strictly to the active tenant."""
+    k = str(key or "").strip()
+    if not k:
+        return
+    scope = _active_tenant_scope(tid)
+    _device_last_seen[f"{scope}::{k}"] = {
+        "last_seen": time.time(),
+        "name": str(name or "").strip() or k[:12],
+        "key": k,
+        "tenant": scope,
+    }
+
+
+def record_sms_log(sender: str, body: str, status: str, txid: str = "", amount: float = 0.0,
+                   payer: str = "", deposit_id: str = "", note: str = "") -> str:
+    """Persist an incoming SMS entry inside the active tenant's database for reconciliation."""
+    import secrets as _secrets
+    log_id = "sms_" + _secrets.token_hex(6)
+    try:
+        db.reload()
+        logs = db.data.setdefault("sms_logs", [])
+        if not isinstance(logs, list):
+            logs = []
+            db.data["sms_logs"] = logs
+        logs.append({
+            "id": log_id,
+            "ts": time.time(),
+            "sender": str(sender or "")[:64],
+            "body": str(body or "")[:240],
+            "status": str(status or "received")[:32],
+            "txid": str(txid or "")[:32],
+            "amount": float(amount or 0.0),
+            "payer": str(payer or "")[:32],
+            "deposit_id": str(deposit_id or "")[:40],
+            "note": str(note or "")[:160],
+        })
+        if len(logs) > 200:
+            db.data["sms_logs"] = logs[-200:]
+        db._sync_save()
+    except Exception as exc:
+        print(f"[warn] record_sms_log failed: {exc}")
+    return log_id
+
+
+def get_tenant_devices(tid: str | None = None, window_s: float = 180.0) -> list[dict]:
+    """List devices belonging ONLY to the requested (or active) tenant scope."""
+    scope = _active_tenant_scope(tid)
+    prefix = f"{scope}::"
+    now = time.time()
+    out: list[dict] = []
+    for full_key, info in list(_device_last_seen.items()):
+        if not isinstance(info, dict):
+            continue
+        if info.get("tenant"):
+            if info.get("tenant") != scope:
+                continue
+        elif not full_key.startswith(prefix):
+            if scope != "root" or "::" in full_key:
+                continue
+        raw_k = str(info.get("key") or full_key.split("::", 1)[-1])
+        last = safe_float(info.get("last_seen"))
+        out.append({
+            "key": raw_k[:8] + "…" if len(raw_k) > 8 else raw_k,
+            "name": str(info.get("name") or raw_k[:12]),
+            "last_seen": last,
+            "online": (now - last) < window_s,
+        })
+    return out
 
 
 def _norm_txid(raw: str) -> str:
@@ -847,10 +928,8 @@ FAKE_TXID_GRACE_MIN = 30.0      # default; Settings → fake_txid_reject_minutes
 
 
 def _phone_online() -> bool:
-    """True when the APK heartbeat pinged THIS process recently."""
-    now = time.time()
-    return any(safe_float(v.get("last_seen")) >= now - PHONE_ONLINE_WINDOW_S
-               for v in _device_last_seen.values())
+    """True when the APK heartbeat pinged THIS process recently for the active tenant."""
+    return any(d.get("online") for d in get_tenant_devices(window_s=PHONE_ONLINE_WINDOW_S))
 
 
 def _sweep_candidate(dep: dict, grace_s: float) -> bool:
@@ -1016,15 +1095,7 @@ class SMSHandler(BaseHTTPRequestHandler):
         # ---- device last-seen status (for dashboard online indicator) ----
         if path == "/sms/devices":
             now = time.time()
-            devices = []
-            for key, info in list(_device_last_seen.items()):
-                last = info.get("last_seen", 0)
-                devices.append({
-                    "key":       key[:8] + "…" if len(key) > 8 else key,
-                    "name":      info.get("name", ""),
-                    "last_seen": last,
-                    "online":    (now - last) < 180,   # 3-minute window
-                })
+            devices = get_tenant_devices(window_s=180.0)
             any_online = any(d["online"] for d in devices)
             return self._json({
                 "ok": True,
@@ -1063,10 +1134,7 @@ class SMSHandler(BaseHTTPRequestHandler):
                     payload = json.loads(raw.decode("utf-8") or "{}")
                 except Exception:
                     payload = {}
-                _device_last_seen[key] = {
-                    "last_seen": time.time(),
-                    "name": str(payload.get("name", "")).strip() or key[:12],
-                }
+                record_device_ping(key, str(payload.get("name", "")).strip())
                 # A live heartbeat proves the forwarder is up — the exact
                 # moment a fake-TrxID claim can safely be judged.
                 try:
@@ -1446,10 +1514,7 @@ box-shadow:0 4px 20px rgba(0,0,0,0.1);max-width:420px">
         # The APK sends a "key" field with every SMS payload.
         _reader_key = str(payload.get("key", "") or "").strip()
         if _reader_key:
-            _device_last_seen[_reader_key] = {
-                "last_seen": time.time(),
-                "name":      str(payload.get("name", "")).strip() or _reader_key[:12],
-            }
+            record_device_ping(_reader_key, str(payload.get("name", "")).strip())
 
         # [Problem 1.3] Verbose debug logging BEFORE parse
         print(f"[SMS-IN] sender={sender!r} body_preview={body[:80]!r}")

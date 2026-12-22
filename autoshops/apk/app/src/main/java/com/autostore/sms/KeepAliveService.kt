@@ -1,4 +1,4 @@
-﻿package com.autostore.sms
+package com.autostore.sms
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -56,29 +56,16 @@ class KeepAliveService : Service() {
 
     override fun onDestroy() { running = false; super.onDestroy() }
 
-    /** POST /readers/<key>/ping to the active webhook server. */
+    /** POST /readers/<key>/ping to the active webhook server with signed JSON payload. */
     private fun sendHeartbeat(ctx: Context) {
         try {
             val webhookUrl = Prefs.activeWebhookUrl(ctx)
             if (webhookUrl.isBlank()) return
-            val key = Prefs.activeReaderKey(ctx).ifBlank {
-                Prefs.key(ctx) ?: return
-            }
-            // Build ping URL: strip /sms suffix, append /readers/<key>/ping
-            val base = webhookUrl.trimEnd('/')
-                .removeSuffix("/sms").removeSuffix("/sms/").trimEnd('/')
-            val pingUrl = "$base/readers/${java.net.URLEncoder.encode(key, "UTF-8")}/ping"
-            val name    = Prefs.activeProjectName(ctx)
-            val body    = "{\"name\":\"${name.replace("\"","\\\"")}\"}".toByteArray()
-            val conn = java.net.URL(pingUrl).openConnection() as java.net.HttpURLConnection
-            conn.requestMethod = "POST"
-            conn.doOutput       = true
-            conn.connectTimeout = 5000
-            conn.readTimeout    = 5000
-            conn.setRequestProperty("Content-Type", "application/json")
-            conn.outputStream.use { it.write(body) }
-            conn.responseCode  // consume response
-            conn.disconnect()
+            val signKey = Prefs.activeReaderKey(ctx)
+            val identityKey = signKey.ifBlank { Prefs.key(ctx) ?: return }
+            val name = Prefs.activeProjectName(ctx).ifBlank { "Auto Payment v1.2" }
+            val pending = Store.all(ctx).count { it.isPayment && !it.uploaded }
+            Api.postHeartbeat(webhookUrl, identityKey, signKey, name, pending)
         } catch (_: Exception) { /* best-effort heartbeat — never crash the service */ }
     }
 

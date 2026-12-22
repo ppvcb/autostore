@@ -50,9 +50,14 @@
     <i class="fa-solid fa-screwdriver-wrench me-1"></i>Stuck <span class="badge bg-secondary ms-1" id="count-stuck">0</span>
   </button>
 </div>
-  <button class="btn btn-sm btn-outline-danger" onclick="clearSettledDeposits()" title="Delete approved/rejected/flagged/blocked rows">
-    <i class="fa-solid fa-trash-can me-1"></i>Clear
-  </button>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-success" href="{{ panel_prefix() }}/admin/api/export/deposits.csv" title="Download deposits as CSV">
+      <i class="fa-solid fa-file-csv me-1"></i>Export CSV
+    </a>
+    <button class="btn btn-sm btn-outline-danger" onclick="clearSettledDeposits()" title="Delete approved/rejected/flagged/blocked rows">
+      <i class="fa-solid fa-trash-can me-1"></i>Clear
+    </button>
+  </div>
 </div>
 
 <!-- Search bar — full width, card style -->
@@ -151,7 +156,7 @@
 
 {% block extra_js %}
 <script>
-const STATUS_BADGE = {
+var STATUS_BADGE = {
   'pending':   '<span class="badge" style="background:#f59e0b;color:#fff;"><i class="fa-solid fa-clock me-1"></i>Pending</span>',
   'partial':   '<span class="badge" style="background:#0ea5e9;color:#fff;"><i class="fa-solid fa-puzzle-piece me-1"></i>Partial</span>',
   'approved':  '<span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Approved</span>',
@@ -160,7 +165,7 @@ const STATUS_BADGE = {
   'blocked':   '<span class="badge bg-danger"><i class="fa-solid fa-ban me-1"></i>Blocked</span>',
 };
 
-const ISSUE_LABEL = {
+var ISSUE_LABEL = {
       'credited_but_not_approved': 'balance credited but the status is stuck',
       'flagged':   'Flagged — an admin has to look at it',
       'blocked':   'Blocked — the deposit is off',
@@ -173,12 +178,12 @@ const ISSUE_LABEL = {
       'auto_rejected_no_sms': '🚫 auto-rejected — the TrxID matched no SMS',
 };
 
-let currentFilter = '';
-let allDeposits = [];
-let _depSearchTerm = '';
-let amountTargetId = null;
-let _depInFlight = 0;
-let _depTimer = null;
+var currentFilter = '';
+var allDeposits = [];
+var _depSearchTerm = '';
+var amountTargetId = null;
+var _depInFlight = 0;
+var _depTimer = null;
 
 function searchDeposits(q) {
   _depSearchTerm = (q || '').trim().toLowerCase();
@@ -271,11 +276,11 @@ function loadStuckBanner() {
 }
 
 async function clearSettledDeposits() {
-  if (!confirm('Delete all settled deposits?\n\n✅ Approved / ❌ Rejected / 🚩 Flagged / 🚫 Blocked rows go.\n🚫 Auto-rejected claims still waiting for review are KEPT.\n⏳ Pending, Partial and Stuck rows stay — 7-day retention clears them later.\nThis cannot be undone!')) return;
+  if (!(await uiConfirm('Delete all settled deposits?\n\nApproved / Rejected / Flagged / Blocked rows go.\nAuto-rejected claims still waiting for review are KEPT.\nPending, Partial and Stuck rows stay — 7-day retention clears them later.\nThis cannot be undone!', {title: 'Clear Settled Deposits', okLabel: 'Delete Settled', okVariant: 'danger'}))) return;
   const res = await window.apiFetch('/admin/api/deposits/clear', {method: 'POST'});
   const json = await res.json();
-  alert(json.ok ? '✅ ' + json.cleared + ' settled deposit(s) deleted — ' + json.kept + ' open row(s) kept.'
-                : (json.error || 'Failed'));
+  if (json.ok) showToast('✅ ' + json.cleared + ' settled deposit(s) deleted — ' + json.kept + ' open row(s) kept.', 'success');
+  else await uiAlert(json.error || 'Failed', {title: 'Error', variant: 'danger'});
   loadDeposits();
 }
 
@@ -319,7 +324,7 @@ async function openStuckList() {
 }
 
 async function fixAllStuck() {
-  if (!confirm('Unblock every stuck deposit?\n\n(no money is credited to a balance — only the stuck problem is cleared)')) return;
+  if (!(await uiConfirm('Unblock every stuck deposit?\n\n(no money is credited to a balance — only the stuck problem is cleared)', {title: 'Unblock All Stuck', okLabel: 'Unblock All', okVariant: 'warning'}))) return;
   const json = await (await window.apiFetch('/admin/api/deposits/stuck/fix-all', {method:'POST'})).json();
   showToast(json.ok ? (json.message || 'Fixed!') : ('Error: '+(json.error||'?')), json.ok ? 'success' : 'danger');
   if (json.ok) loadDeposits();
@@ -539,7 +544,7 @@ async function approveDeposit(id, amount) {
 async function rejectDeposit(id) {
   const dep = allDeposits.find(d => d.id === id);
   if (dep && dep.status === 'rejected') { showToast('Already rejected.', 'warning'); return; }
-  if (!confirm('Reject this deposit?\n\nNo money will be credited to the user.')) return;
+  if (!(await uiConfirm('Reject this deposit?\n\nNo money will be credited to the user.', {title: 'Reject Deposit', okLabel: 'Reject', okVariant: 'danger'}))) return;
 
   // ── Instant feedback ──
   _lockDepositRow(id, '⏳');
@@ -601,7 +606,7 @@ function confirmAmount() {
 async function editClaim(id) {
   const dep = allDeposits.find(d => d.id === id);
   const cur = dep ? (dep.claimed_amount || dep.amount) : '';
-  const val = prompt('How much was claimed? (put the right number, then press Approve)', cur);
+  const val = await uiPrompt('How much was claimed? (put the right number, then press Approve)', {title: 'Edit Claim Amount', defaultValue: cur, inputType: 'number', okLabel: 'Update'});
   if (val === null || val === '') return;
   const amt = Number(val);
   if (!amt || amt <= 0) { showToast('Amount must be greater than 0', 'danger'); return; }
@@ -628,7 +633,7 @@ async function unblockDeposit(id) {
 }
 
 async function fixDeposit(id) {
-  if (!confirm('Fix the stuck problem with this deposit?')) return;
+  if (!(await uiConfirm('Fix the stuck problem with this deposit?', {title: 'Fix Deposit', okLabel: 'Fix', okVariant: 'warning'}))) return;
   const res = await window.apiFetch(`/admin/api/deposits/${id}/fix`, {method:'POST'});
   const json = await res.json();
   if (json.ok) {

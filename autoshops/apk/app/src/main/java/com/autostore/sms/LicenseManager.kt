@@ -1,4 +1,4 @@
-﻿package com.autostore.sms
+package com.autostore.sms
 
 import android.content.Context
 import android.provider.Settings
@@ -113,7 +113,7 @@ object LicenseManager {
         conn.requestMethod  = "GET"
         conn.connectTimeout = 12000
         conn.readTimeout    = 12000
-        conn.setRequestProperty("User-Agent", "AutoPayment/1.0")
+        conn.setRequestProperty("User-Agent", "AutoPayment/1.2")
         return try {
             if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode}")
             conn.inputStream.bufferedReader().use { it.readText() }
@@ -132,8 +132,12 @@ object LicenseManager {
                 conn.connectTimeout = 10000
                 conn.readTimeout    = 10000
                 conn.setRequestProperty("Content-Type", "application/json")
-                OutputStreamWriter(conn.outputStream).use {
-                    it.write("""{"key":"$rawKey","deviceId":"$deviceId"}""")
+                val body = org.json.JSONObject()
+                    .put("key", rawKey)
+                    .put("deviceId", deviceId)
+                    .toString()
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use {
+                    it.write(body)
                 }
                 conn.responseCode
                 conn.disconnect()

@@ -28,6 +28,9 @@
       </li>
     </ul>
     <div class="d-flex align-items-center gap-2">
+      <a class="btn btn-sm btn-outline-success" href="{{ panel_prefix() }}/admin/api/export/orders.csv" title="Download orders as CSV">
+        <i class="fa-solid fa-file-csv me-1"></i>Export CSV
+      </a>
       <button class="btn btn-sm btn-outline-primary" onclick="loadOrders(currentStatus)" title="Refresh orders">
         <i class="fa-solid fa-rotate me-1"></i>Refresh
       </button>
@@ -125,10 +128,10 @@
 
 {% block extra_js %}
 <script>
-let currentStatus = '';
-let shopCur = '';
-let allOrders = [];
-let _searchTerm = '';
+var currentStatus = '';
+var shopCur = '';
+var allOrders = [];
+var _searchTerm = '';
 
 function searchOrders(q) {
   _searchTerm = (q || '').trim().toLowerCase();
@@ -150,7 +153,7 @@ function _filteredOrders() {
   );
 }
 
-const STATUS_BADGE = {
+var STATUS_BADGE = {
   'pending':   '<span class="badge" style="background:#f59e0b;color:#fff;"><i class="fa-solid fa-clock me-1"></i>Pending</span>',
   'delivered': '<span class="badge bg-success"><i class="fa-solid fa-truck-fast me-1"></i>Delivered</span>',
   'rejected':  '<span class="badge bg-danger"><i class="fa-solid fa-xmark-circle me-1"></i>Rejected</span>',
@@ -171,8 +174,8 @@ function switchTab(el, status) {
 }
 
 // FIX BUG-O2: guard against concurrent auto-refresh calls
-let _loadOrdersActive = false;
-let _loadOrdersPending = null;   // newest request that arrived while busy
+var _loadOrdersActive = false;
+var _loadOrdersPending = null;   // newest request that arrived while busy
 async function loadOrders(status='') {
   if (_loadOrdersActive) {
     // Do not drop a tab switch — remember it and re-run right after.
@@ -213,8 +216,8 @@ async function loadOrders(status='') {
   }
 }
 
-let _ordInFlight = 0;
-let _ordTimer = null;
+var _ordInFlight = 0;
+var _ordTimer = null;
 
 function startOrderAutoRefresh() {
   if (_ordTimer) return;

@@ -5886,7 +5886,6 @@ async def on_admin_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> b
                     f"তুমি পাঠিয়েছ: `{msg_text[:50]}`"
                 )
 
-        from keyboards import InlineKeyboardMarkup, ib, B, G, ICON
         markup = InlineKeyboardMarkup([
             [ib("🔄 আরেকটা try", B, ICON["search"], callback_data="emoji2code")],
             [ib("↩ Admin Panel", G, ICON["home"], callback_data="ad:home")],
@@ -6220,6 +6219,80 @@ ADMIN_CALLBACK_PREFIXES = (
 USER_PANEL_CALLBACKS = ("ref:copy",)
 
 
+def _admin_cb_btn_key(data: str) -> str:
+    """Map an admin callback string to its Visual Keyboard Layout Builder key."""
+    d = str(data or "")
+    if d.startswith("ad:orders"):
+        return "orders"
+    if d.startswith("ad:deposits"):
+        return "deposits"
+    if d.startswith("ad:cats"):
+        return "cats_head"
+    if d.startswith("ad:products"):
+        return "prod_head"
+    if d.startswith("ad:users"):
+        return "users"
+    if d == "ad:top":
+        return "top"
+    if d.startswith("ad:broadcast"):
+        return "broadcast"
+    if d == "ad:settings":
+        return "settings"
+    if d == "be" or d.startswith(("be:", "bel:", "bec:", "beset:")):
+        return "btnedit"
+    if d == "emoji2code":
+        return "emoji2code"
+    if d == "ad:stats":
+        return "stats"
+    if d == "ad:reload":
+        return "reload"
+    if d == "ad:set:bot":
+        return "a_bot"
+    if d == "ad:set:admins":
+        return "a_admins"
+    if d == "ad:sections" or d.startswith("ad:sec:"):
+        return "a_sections"
+    if d == "ad:set:pay":
+        return "a_pay"
+    if d == "ad:set:business" or d.startswith("biz:"):
+        return "biz_head"
+    if d == "ad:set:db":
+        return "a_db"
+    if d == "ad:set:premium" or d.startswith("icn:"):
+        return "a_premium"
+    if d == "ad:set:maint" or d == "stm":
+        return "a_maint"
+    if d == "st:bot_token:bot":
+        return "bc_token"
+    if d == "st:bot_name:bot":
+        return "bc_name"
+    if d == "st:welcome:bot":
+        return "bc_welcome"
+    if d == "st:history_channel:bot":
+        return "a_history"
+    if d == "st:admin_username:bot":
+        return "bc_admin_username"
+    if d.startswith("fjm:"):
+        return "a_forcejoin"
+    if d == "db:stats":
+        return "db_stats"
+    if d == "db:export":
+        return "db_export"
+    if d == "db:import":
+        return "db_import"
+    if d == "bk" or d.startswith("bk:"):
+        return "db_backup"
+    if d == "ad:set:db:mysql":
+        return "db_mysql"
+    if d == "db:clrorders":
+        return "db_clrorders"
+    if d == "db:clrusers":
+        return "db_clrusers"
+    if d == "db:factory":
+        return "db_factory"
+    return ""
+
+
 async def handle_admin_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Single entry point for every admin inline button."""
     db.reload()
@@ -6250,6 +6323,21 @@ async def handle_admin_callback(update: Update, context: ContextTypes.DEFAULT_TY
 
     if not mark_handled(update):
         return await safe_answer(update, "↩️ Already processed.")
+
+    # Block services whose button was deleted/hidden in the Visual Layout Builder.
+    # ad:home, ad:close, and ad:cancel:* always remain open so admins can never get stuck.
+    if data not in ("ad:home", "ad:close") and not data.startswith("ad:cancel:"):
+        try:
+            from keyboards import is_button_disabled as _kb_disabled
+            _adm_key = _admin_cb_btn_key(data)
+            if _adm_key and _kb_disabled(_adm_key):
+                return await safe_answer(
+                    update,
+                    "⛔️ This admin button/service is disabled in Button Layout Builder.",
+                    alert=True,
+                )
+        except Exception:
+            pass
 
     # ---------------------------------------------------------------
     # 📢 New-product broadcast confirmation (TG Admin)

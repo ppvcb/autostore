@@ -11,7 +11,7 @@
   <div class="d-flex align-items-center gap-2 flex-wrap">
     <!-- Show hidden toggle -->
     <div class="form-check form-switch mb-0 me-1" style="padding-left:2.4rem;">
-      <input class="form-check-input" type="checkbox" id="show-hidden-toggle"
+      <input class="form-check-input" type="checkbox" id="show-hidden-toggle" checked
              onchange="saveToggleState()" style="cursor:pointer;">
       <label class="form-check-label small fw-semibold text-muted" for="show-hidden-toggle"
              style="cursor:pointer;">Show Inactive</label>
@@ -25,18 +25,42 @@
   </div>
 </div>
 
+<style>
+  .cats-table th, .cats-table td {
+    padding: 0.55rem 0.5rem !important;
+    font-size: 0.82rem;
+  }
+  .cats-table th {
+    color: #3a3f6e;
+    font-size: 0.72rem !important;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .cats-table .cat-act-btn {
+    padding: 0.25rem 0.45rem !important;
+    font-size: 0.76rem !important;
+    min-height: 28px !important;
+    line-height: 1.1;
+  }
+  .cats-table .cat-name-cell {
+    max-width: 185px;
+    word-break: break-word;
+  }
+</style>
 <div class="card border-0 shadow-sm">
   <div class="card-body p-0">
     <div class="table-responsive">
-      <table class="table table-striped table-hover align-middle mb-0">
+      <table class="table table-striped table-hover align-middle mb-0 cats-table">
         <thead style="background:#f0f2ff;">
           <tr style="border-bottom:2px solid #4361ee;">
-            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Category</th>
-            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">ID</th>
-            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Products</th>
-            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Sub-Cats</th>
-            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Status</th>
-            <th style="color:#3a3f6e;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;min-width:160px;">Actions</th>
+            <th>Category</th>
+            <th>ID</th>
+            <th class="text-center">Prods</th>
+            <th class="text-center">Subs</th>
+            <th>Status</th>
+            <th class="text-end" style="width:142px;">Actions</th>
           </tr>
         </thead>
         <tbody id="cats-body">
@@ -171,6 +195,34 @@
     </div>
   </div>
 </div>
+
+<!-- Edit Sub-Category Modal -->
+<div class="modal fade" id="editSubCatModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header py-2 px-3">
+        <h6 class="modal-title mb-0">Edit Sub-Category</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body py-3 px-3">
+        <input type="hidden" id="esc-cat-id">
+        <input type="hidden" id="esc-sub-id">
+        <div class="mb-2">
+          <label class="form-label">Name</label>
+          <input type="text" class="form-control form-control-sm" id="esc-name">
+        </div>
+        <div>
+          <label class="form-label">Emoji or Premium ID</label>
+          <input type="text" class="form-control form-control-sm" id="esc-emoji">
+        </div>
+      </div>
+      <div class="modal-footer py-2 px-3">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-sm btn-primary" onclick="saveSubCatEdit()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -183,7 +235,7 @@ function getNewCatModal() {
   const el = document.getElementById('newCatModal');
   return el ? bootstrap.Modal.getOrCreateInstance(el) : null;
 }
-let catsCache = [];
+var catsCache = [];
 
 async function loadCats() {
   const tbody = document.getElementById('cats-body');
@@ -208,10 +260,10 @@ async function loadCats() {
       return;
     }
     catsCache = json.data || [];
-    // Restore toggle state from localStorage before rendering
-    const toggle = document.getElementById('show-hidden-toggle');
-    const saved = localStorage.getItem('cats_show_hidden');
-    if (toggle && saved !== null) toggle.checked = (saved === '1');
+    // Restore toggle state from localStorage (default ON so disabled/hidden items remain visible)
+    var toggle = document.getElementById('show-hidden-toggle');
+    var saved = localStorage.getItem('cats_show_hidden');
+    if (toggle) toggle.checked = (saved === null) ? true : (saved === '1');
     renderCats();
   } catch(e) {
     if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-4">❌ Network error: ' + escHtml(String(e)) + '</td></tr>';
@@ -226,7 +278,7 @@ function saveToggleState() {
 
 function renderCats() {
   const toggle = document.getElementById('show-hidden-toggle');
-  const showHidden = toggle ? toggle.checked : false;
+  var showHidden = toggle ? toggle.checked : true;
   const tbody = document.getElementById('cats-body');
   if (!tbody) return;
   if (!Array.isArray(catsCache)) { catsCache = []; }
@@ -252,24 +304,24 @@ function renderCats() {
     var emojiDisplay = isPremium
       ? '<span title="Premium: ' + escHtml(c.emoji) + '" style="font-size:1rem;">✨</span>'
       : '<span style="font-size:1.2rem;">' + escHtml(c.emoji || '📁') + '</span>';
-    var hiddenBadge = !c.on ? '<span class="badge bg-danger ms-1" style="font-size:0.65rem;">Hidden</span>' : '';
-    var statusBadge = c.on ? '<span class="badge bg-success">Visible</span>' : '<span class="badge bg-danger">Hidden</span>';
+    var hiddenBadge = !c.on ? '<span class="badge bg-danger ms-1" style="font-size:0.65rem;">Disabled · Bot Hidden</span>' : '';
+    var statusBadge = c.on ? '<span class="badge bg-success">Visible</span>' : '<span class="badge bg-danger">Disabled</span>';
     var toggleCls = c.on ? 'btn-outline-warning' : 'btn-outline-success';
     var toggleIcon = c.on ? 'fa-eye-slash' : 'fa-eye';
     var rowCls = c.on ? '' : 'table-secondary opacity-75';
     var cid = escHtml(c.id), cname = escHtml(c.name);
     rows.push(
       '<tr class="' + rowCls + '">' +
-      '<td><strong>' + emojiDisplay + ' ' + cname + '</strong>' + hiddenBadge + '</td>' +
+      '<td class="cat-name-cell"><strong>' + emojiDisplay + ' ' + cname + '</strong>' + hiddenBadge + '</td>' +
       '<td><code>' + cid + '</code></td>' +
-      '<td><span class="badge bg-secondary">' + c.products + '</span></td>' +
-      '<td>' + subBadge + '</td>' +
+      '<td class="text-center"><span class="badge bg-secondary">' + c.products + '</span></td>' +
+      '<td class="text-center">' + subBadge + '</td>' +
       '<td>' + statusBadge + '</td>' +
-      '<td><div class="d-flex align-items-center gap-1" style="flex-wrap:nowrap;">' +
-      '<button class="btn btn-sm ' + toggleCls + '" onclick="toggleCat(\'' + cid + '\')" title="' + (c.on?'Hide':'Show') + '"><i class="fa-solid ' + toggleIcon + '"></i></button>' +
-      '<button class="btn btn-sm btn-outline-info" onclick="openSubCatPanel(\'' + cid + '\',\'' + cname + '\')" title="Sub-Categories"><i class="fa-solid fa-layer-group"></i></button>' +
-      '<button class="btn btn-sm btn-outline-primary" onclick="openCatModal(\'' + cid + '\')"><i class="fa-solid fa-pen"></i></button>' +
-      '<button class="btn btn-sm btn-outline-danger" onclick="deleteCat(\'' + cid + '\')"><i class="fa-solid fa-trash"></i></button>' +
+      '<td class="text-end"><div class="d-inline-flex align-items-center gap-1" style="flex-wrap:nowrap;">' +
+      '<button class="btn btn-sm cat-act-btn ' + toggleCls + '" onclick="toggleCat(\'' + cid + '\')" title="' + (c.on?'Hide':'Show') + '"><i class="fa-solid ' + toggleIcon + '"></i></button>' +
+      '<button class="btn btn-sm cat-act-btn btn-outline-info" onclick="openSubCatPanel(\'' + cid + '\',\'' + cname + '\')" title="Sub-Categories"><i class="fa-solid fa-layer-group"></i></button>' +
+      '<button class="btn btn-sm cat-act-btn btn-outline-primary" onclick="openCatModal(\'' + cid + '\')" title="Edit"><i class="fa-solid fa-pen"></i></button>' +
+      '<button class="btn btn-sm cat-act-btn btn-outline-danger" onclick="deleteCat(\'' + cid + '\')" title="Delete"><i class="fa-solid fa-trash"></i></button>' +
       '</div></td></tr>'
     );
   }
@@ -279,7 +331,7 @@ function renderCats() {
 async function addCategory() {
   const name = document.getElementById('nc-name').value.trim();
   const emoji = document.getElementById('nc-emoji').value.trim();
-  if (!name) { alert('Enter the category name'); return; }
+  if (!name) { await uiAlert('Enter the category name', {title: 'Missing Name', variant: 'warning'}); return; }
   const res = await window.apiFetch('/admin/api/categories', {
     method: 'POST',
     headers: {'Content-Type':'application/json'},
@@ -291,19 +343,20 @@ async function addCategory() {
     document.getElementById('nc-emoji').value = '';
     const m = getNewCatModal(); if (m) m.hide();
     loadCats();
-  } else alert('Error: ' + (json.error || 'Unknown'));
+    showToast('✅ Category added.', 'success');
+  } else await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Error', variant: 'danger'});
 }
 
 async function clearAllCats() {
-  if (!catsCache.length) { alert('Nothing to clear — there are no categories.'); return; }
+  if (!catsCache.length) { await uiAlert('Nothing to clear — there are no categories.', {title: 'Notice'}); return; }
   const total = catsCache.length;
   const prods = catsCache.reduce((s, c) => s + (c.products || 0), 0);
-  const extra = prods ? `\n\n\u26A0\uFE0F Their ${prods} product(s) will be hidden (left without a category).` : '';
-  if (!confirm(`⚠\uFE0F Delete all ${total} categories?` + extra + `\n\nThis cannot be undone.`)) return;
+  const extra = prods ? `\n\nTheir ${prods} product(s) will be hidden (left without a category).` : '';
+  if (!(await uiConfirm(`Delete all ${total} categories?` + extra + `\n\nThis cannot be undone.`, {title: 'Clear All Categories', okLabel: 'Delete All', okVariant: 'danger'}))) return;
   const res = await window.apiFetch('/admin/api/categories/clear', {method: 'POST'});
   const json = await res.json();
-    if (json.ok) { alert(`✅ ${json.cleared} categories deleted.`); loadCats(); }
-  else alert('Error: ' + (json.error || 'Unknown'));
+  if (json.ok) { showToast(`✅ ${json.cleared} categories deleted.`, 'success'); loadCats(); }
+  else await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Error', variant: 'danger'});
 }
 
 function openCatModal(id) {
@@ -326,8 +379,8 @@ async function saveCategory() {
     })
   });
   const json = await res.json();
-  if (json.ok) { const m = getCatModal(); if (m) m.hide(); loadCats(); }
-  else alert('Error: ' + (json.error || 'Unknown'));
+  if (json.ok) { const m = getCatModal(); if (m) m.hide(); loadCats(); showToast('✅ Category saved.', 'success'); }
+  else await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Error', variant: 'danger'});
 }
 
 async function toggleCat(id) {
@@ -343,18 +396,18 @@ async function toggleCat(id) {
 
 async function deleteCat(id) {
   const c = catsCache.find(x => x.id === id);
-  const extra = (c && c.products) ? `\n\n\u26A0\uFE0F This category has ${c.products} product(s) — they will be left without a category.` : '';
-  if (!confirm(`Delete "${c ? c.name : id}"?` + extra)) return;
+  const extra = (c && c.products) ? `\n\nThis category has ${c.products} product(s) — they will be left without a category.` : '';
+  if (!(await uiConfirm(`Delete "${c ? c.name : id}"?` + extra, {title: 'Delete Category', okLabel: 'Delete', okVariant: 'danger'}))) return;
   const res = await window.apiFetch(`/admin/api/categories/${encodeURIComponent(id)}`, {method: 'DELETE'});
   const json = await res.json();
-  if (json.ok) loadCats();
-  else alert('Error: ' + (json.error || 'Unknown'));
+  if (json.ok) { loadCats(); showToast('🗑 Category deleted.', 'warning'); }
+  else await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Error', variant: 'danger'});
 }
 
 
 window.onReady(loadCats);
 // Fresh popup every time — a cancelled add must not leave stale text behind.
-const _newCatModalEl = document.getElementById('newCatModal');
+var _newCatModalEl = document.getElementById('newCatModal');
 if (_newCatModalEl) {
   _newCatModalEl.addEventListener('show.bs.modal', () => {
     document.getElementById('nc-name').value = '';
@@ -362,7 +415,7 @@ if (_newCatModalEl) {
   });
 }
 
-const CAT_EMOJIS = [
+var CAT_EMOJIS = [
   // [emoji_char, premium_id] — premium IDs get ✨ badge
   ['📦', '5924720918826848520'],
   ['🛒', '5312361253610475399'],
@@ -543,8 +596,8 @@ function closeCatCodeBox() {
 }
 
 // ---- Sub-Category Management ----
-let subCatModal = null;
-let subCatsCache = [];
+var subCatModal = null;
+var subCatsCache = [];
 
 function openSubCatPanel(catId, catName) {
   document.getElementById('sc-cat-id').value = catId;
@@ -579,6 +632,7 @@ function renderSubCats(catId, subs) {
     return;
   }
   list.innerHTML = `
+    <div class="table-responsive">
     <table class="table table-sm table-hover align-middle mb-0">
       <thead style="background:#f0f2ff;">
         <tr>
@@ -597,7 +651,7 @@ function renderSubCats(catId, subs) {
             <td><span class="badge bg-secondary">${s.products}</span></td>
             <td>${s.on ? '<span class="badge bg-success">Visible</span>' : '<span class="badge bg-danger">Hidden</span>'}</td>
             <td>
-              <div class="d-flex gap-1">
+              <div class="d-flex flex-wrap gap-1">
               <button class="btn btn-sm ${s.on ? 'btn-outline-warning' : 'btn-outline-success'}" onclick="toggleSubCat('${escJs(catId)}','${escJs(s.id)}')">
                 <i class="fa-solid ${s.on ? 'fa-eye-slash' : 'fa-eye'}"></i>
               </button>
@@ -612,14 +666,15 @@ function renderSubCats(catId, subs) {
           </tr>`;
         }).join('')}
       </tbody>
-    </table>`;
+    </table>
+    </div>`;
 }
 
 async function addSubCat() {
   const catId = document.getElementById('sc-cat-id').value;
   const name = document.getElementById('sc-new-name').value.trim();
   const emoji = (document.getElementById('sc-new-emoji').value || '').trim() || '📁';
-  if (!name) { alert('Sub-category name is required.'); return; }
+  if (!name) { await uiAlert('Sub-category name is required.', {title: 'Missing Name', variant: 'warning'}); return; }
   const res = await window.apiFetch(`/admin/api/categories/${encodeURIComponent(catId)}/sub_categories`, {
     method: 'POST',
     headers: {'Content-Type':'application/json'},
@@ -632,9 +687,9 @@ async function addSubCat() {
     const btn = document.getElementById('sc-new-emoji-btn');
     if (btn) btn.textContent = '📁';
     loadSubCats(catId);
-    // Also refresh main cats table to update sub-cat count
     loadCats();
-  } else alert('Error: ' + (json.error || 'Unknown'));
+    showToast('✅ Sub-category added.', 'success');
+  } else await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Error', variant: 'danger'});
 }
 
 async function toggleSubCat(catId, subId) {
@@ -647,37 +702,56 @@ async function toggleSubCat(catId, subId) {
   });
   const json = await res.json();
   if (json.ok) {
-    sub.on = !sub.on;  // instant local update
+    sub.on = !sub.on;
     loadSubCats(catId);
-  } else alert('Error: ' + (json.error || 'Unknown'));
+  } else await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Error', variant: 'danger'});
 }
 
 function editSubCat(catId, subId) {
   const sub = subCatsCache.find(s => s.id === subId);
   if (!sub) return;
-  const newName = prompt('New name:', sub.name);
-  if (!newName || !newName.trim()) return;
-  const newEmoji = prompt('New emoji (or premium ID):', sub.emoji);
-  window.apiFetch(`/admin/api/categories/${encodeURIComponent(catId)}/sub_categories/${encodeURIComponent(subId)}`, {
+  document.getElementById('esc-cat-id').value = catId;
+  document.getElementById('esc-sub-id').value = subId;
+  document.getElementById('esc-name').value = sub.name || '';
+  document.getElementById('esc-emoji').value = sub.emoji || '📁';
+  const el = document.getElementById('editSubCatModal');
+  if (el && window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(el).show();
+}
+
+async function saveSubCatEdit() {
+  const catId = document.getElementById('esc-cat-id').value;
+  const subId = document.getElementById('esc-sub-id').value;
+  const newName = document.getElementById('esc-name').value.trim();
+  const newEmoji = document.getElementById('esc-emoji').value.trim() || '📁';
+  if (!newName) { await uiAlert('Name is required.', {title: 'Missing Name', variant: 'warning'}); return; }
+  const res = await window.apiFetch(`/admin/api/categories/${encodeURIComponent(catId)}/sub_categories/${encodeURIComponent(subId)}`, {
     method: 'PUT',
     headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({name: newName.trim(), emoji: (newEmoji || sub.emoji).trim()})
-  }).then(r => r.json()).then(j => {
-    if (j.ok) loadSubCats(catId);
-    else alert('Error: ' + (j.error || 'Unknown'));
+    body: JSON.stringify({name: newName, emoji: newEmoji})
   });
+  const j = await res.json();
+  if (j.ok) {
+    const el = document.getElementById('editSubCatModal');
+    if (el && window.bootstrap) {
+      const m = window.bootstrap.Modal.getInstance(el);
+      if (m) m.hide();
+    }
+    loadSubCats(catId);
+    showToast('✅ Sub-category updated.', 'success');
+  } else await uiAlert('Error: ' + (j.error || 'Unknown'), {title: 'Error', variant: 'danger'});
 }
 
 async function deleteSubCat(catId, subId) {
   const sub = subCatsCache.find(s => s.id === subId);
-  const extra = (sub && sub.products) ? `\n\n⚠️ ${sub.products} product(s) will lose their sub-category.` : '';
-  if (!confirm(`Delete "${sub ? sub.name : subId}"?` + extra)) return;
+  const extra = (sub && sub.products) ? `\n\n${sub.products} product(s) will lose their sub-category.` : '';
+  if (!(await uiConfirm(`Delete "${sub ? sub.name : subId}"?` + extra, {title: 'Delete Sub-Category', okLabel: 'Delete', okVariant: 'danger'}))) return;
   const res = await window.apiFetch(`/admin/api/categories/${encodeURIComponent(catId)}/sub_categories/${encodeURIComponent(subId)}`, {method: 'DELETE'});
   const json = await res.json();
   if (json.ok) {
     loadSubCats(catId);
-    loadCats();  // update sub-cat count in main table
-  } else alert('Error: ' + (json.error || 'Unknown'));
+    loadCats();
+    showToast('🗑 Sub-category deleted.', 'warning');
+  } else await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Error', variant: 'danger'});
 }
 // ── Sub-cat emoji picker (separate from category picker) ──────
 function _isEmojiId(v) { return v && /^\d{15,25}$/.test(String(v).trim()); }

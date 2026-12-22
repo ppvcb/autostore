@@ -1,4 +1,4 @@
-﻿package com.autostore.sms
+package com.autostore.sms
 
 import android.Manifest
 import android.content.ClipData
@@ -588,7 +588,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         val activeUrl = Prefs.activeWebhookUrl(this)
-        tvAbout.text = "Auto Payment v1.1\nWebhook: $activeUrl\nbKash / Nagad / Rocket SMS only. No other SMS is read or stored."
+        tvAbout.text = "Auto Payment v1.2\nWebhook: $activeUrl\nbKash / Nagad / Rocket SMS only. No other SMS is read or stored."
         renderProjects()
     }
 

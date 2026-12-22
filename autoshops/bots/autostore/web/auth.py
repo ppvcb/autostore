@@ -113,12 +113,26 @@ def panel_prefix() -> str:
 
 
 def is_authenticated() -> bool:
-    """True when the caller holds a valid session for the active scope."""
+    """True when the caller holds a valid, non-revoked session for the active scope."""
     tid = config.get_active_tenant_id()
     if tid:
         t_auth = session.get("tenant_auth")
-        return isinstance(t_auth, dict) and bool(t_auth.get(tid))
-    return bool(session.get("admin_logged_in"))
+        if not (isinstance(t_auth, dict) and bool(t_auth.get(tid))):
+            return False
+        try:
+            from web import security_kit as sk
+            epochs = session.get("tenant_epochs")
+            ep = epochs.get(tid) if isinstance(epochs, dict) else None
+            return sk.is_session_epoch_valid(tid, ep)
+        except Exception:
+            return True
+    if not bool(session.get("admin_logged_in")):
+        return False
+    try:
+        from web import security_kit as sk
+        return sk.is_session_epoch_valid(None, session.get("root_epoch"))
+    except Exception:
+        return True
 
 
 def verify_tenant_login(tid: str, token: str) -> bool:

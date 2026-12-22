@@ -259,7 +259,7 @@ async function checkRequirements(){
     const rows=j.items||[];
     const allOk=rows.every(x=>x.ok);
     document.getElementById('iw-req-body').innerHTML=
-      '<table class="table table-sm table-hover mb-0">'
+      '<div class="table-responsive"><table class="table table-sm table-hover mb-0">'
       +'<thead><tr><th>Requirement</th><th class="text-center" style="width:90px;">Status</th></tr></thead>'
       +'<tbody>'
       +rows.map(x=>'<tr><td><b>'+esc(x.label)+'</b>'
@@ -269,7 +269,7 @@ async function checkRequirements(){
           ?'<span class="badge" style="background:#d9f7eb;color:#0b6e4a;">OK</span>'
           :'<span class="badge" style="background:#fde1e1;color:#a31e1e;">Missing</span>')
         +'</td></tr>').join('')
-      +'</tbody></table>';
+      +'</tbody></table></div>';
     const sum=document.getElementById('iw-req-summary');
     sum.style.display='';
     sum.innerHTML=allOk

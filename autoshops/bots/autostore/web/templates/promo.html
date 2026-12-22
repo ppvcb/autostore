@@ -101,7 +101,7 @@ function getPromoModal() {
   const el = document.getElementById('promoModal');
   return el ? bootstrap.Modal.getOrCreateInstance(el) : null;
 }
-let shopCur = 'USDT';
+var shopCur = 'USDT';
 
 function fmtDate(ts) {
   if (!ts) return '—';
@@ -204,7 +204,7 @@ async function createPromo() {
   const note       = document.getElementById('pc-note').value.trim();
   const auto_post  = document.getElementById('pc-channel-post') ? document.getElementById('pc-channel-post').checked : true;
 
-  if (!isFinite(amount) || amount <= 0) { alert('Enter a valid amount.'); return; }
+  if (!isFinite(amount) || amount <= 0) { await uiAlert('Enter a valid amount.', {title: 'Invalid Amount', variant: 'warning'}); return; }
 
   const btn = document.querySelector('[onclick="createPromo()"]');
   if (btn) { btn.disabled = true; btn.textContent = 'Creating…'; }
@@ -217,44 +217,38 @@ async function createPromo() {
     const raw = await r.text();
     let j;
     try { j = JSON.parse(raw); } catch(_) {
-      alert('Server error: ' + raw.substring(0, 150));
+      await uiAlert('Server error: ' + raw.substring(0, 150), {title: 'Server Error', variant: 'danger'});
       return;
     }
     if (j.ok) {
       const m = getPromoModal(); if (m) m.hide();
       const created = j.data?.code || '?';
-      const toast = document.createElement('div');
-      toast.className = 'alert alert-success position-fixed bottom-0 end-0 m-3 py-2 px-3 shadow';
-      toast.style.zIndex = '9999';
-      toast.innerHTML = `<i class="fa-solid fa-check-circle me-1"></i> Code <b>${esc(created)}</b> created!` +
-        (auto_post ? ` <small class="d-block text-muted">It was posted to the official channel.</small>` : '');
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 4000);
+      showToast(`✅ Code <b>${esc(created)}</b> created!` + (auto_post ? ' Posted to channel.' : ''), 'success');
       loadPromos();
     } else {
-      alert('❌ ' + (j.error || 'Failed'));
+      await uiAlert('❌ ' + (j.error || 'Failed'), {title: 'Error', variant: 'danger'});
     }
   } catch(e) {
-    alert('Network error: ' + e);
+    await uiAlert('Network error: ' + e, {title: 'Network Error', variant: 'danger'});
   } finally {
     if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-plus me-1"></i>Create'; }
   }
 }
 
 async function deletePromo(code) {
-  if (!confirm(`Delete promo code "${code}"?\n\nThis cannot be undone.`)) return;
+  if (!(await uiConfirm(`Delete promo code "${code}"?\n\nThis cannot be undone.`, {title: 'Delete Promo Code', okLabel: 'Delete', okVariant: 'danger'}))) return;
   try {
     const r = await window.apiFetch(`/admin/api/promo/${encodeURIComponent(code)}`, {method:'DELETE'});
     const raw = await r.text();
     let j;
     try { j = JSON.parse(raw); } catch(_) {
-      alert('Server error: ' + raw.substring(0, 150));
+      await uiAlert('Server error: ' + raw.substring(0, 150), {title: 'Server Error', variant: 'danger'});
       return;
     }
-    if (j.ok) loadPromos();
-    else alert('❌ ' + (j.error || 'Failed'));
+    if (j.ok) { showToast('🗑 Promo code deleted.', 'warning'); loadPromos(); }
+    else await uiAlert('❌ ' + (j.error || 'Failed'), {title: 'Error', variant: 'danger'});
   } catch(e) {
-    alert('Network error: ' + e);
+    await uiAlert('Network error: ' + e, {title: 'Network Error', variant: 'danger'});
   }
 }
 

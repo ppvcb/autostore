@@ -126,12 +126,12 @@
 
 {% block extra_js %}
 <script>
-let _bcPhotos = [];   // [{type:'upload'|'url', value:'file_id or url', thumb:''}]
-let _bcTarget = 'users';
-let _bcRefreshInterval = null;
+var _bcPhotos = [];   // [{type:'upload'|'url', value:'file_id or url', thumb:''}]
+var _bcTarget = 'users';
+var _bcRefreshInterval = null;
 
 // ─── Target Selector ────────────────────────────────────────────
-const _targetHints = {
+var _targetHints = {
   users:   '👥 Broadcast will go to all Telegram users and deliver live inside the Mini App 🔔 Notifications center.',
   channel: '📢 Broadcast will be posted to the History Channel only.',
   both:    '🌐 Broadcast will go to all users, deliver live in the Mini App 🔔 Notifications center, AND post to the History Channel.',
@@ -352,7 +352,7 @@ function stopAutoRefresh() {
 }
 
 // ─── Custom confirm modal ────────────────────────────────────────
-let _confirmModal = null;
+var _confirmModal = null;
 function showConfirm({icon='⚠️', title='Confirm', body='', okLabel='Confirm', okClass='btn-danger', onOk}) {
   if (!_confirmModal) _confirmModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('confirmModal'));
   document.getElementById('confirmModal-icon').textContent  = icon;

@@ -97,36 +97,6 @@
       background: var(--page-bg);
     }
 
-    @view-transition {
-      navigation: auto;
-    }
-
-    @keyframes vtFadeIn {
-      from { opacity: 0.45; transform: translateY(2px); }
-      to   { opacity: 1;    transform: translateY(0); }
-    }
-
-    ::view-transition-old(root) {
-      animation: none;
-    }
-    ::view-transition-new(root) {
-      animation: none;
-    }
-    ::view-transition-old(app-content) {
-      animation: none;
-      opacity: 0;
-    }
-    ::view-transition-new(app-content) {
-      animation: vtFadeIn 130ms ease-out both;
-    }
-
-    #sidebar {
-      view-transition-name: app-sidebar;
-    }
-    #topbar {
-      view-transition-name: app-topbar;
-    }
-
     body {
       margin: 0;
       background: var(--page-bg);
@@ -134,6 +104,30 @@
       color: var(--ink);
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Crisp top navigation progress bar for smooth page switches */
+    #nav-progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      background: linear-gradient(90deg, #673de6 0%, #8b5cf6 55%, #a78bfa 100%);
+      transform: scaleX(0);
+      transform-origin: left center;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 99999;
+      transition: transform 240ms cubic-bezier(.22, 1, .36, 1), opacity 160ms ease;
+    }
+    #nav-progress-bar.is-loading {
+      opacity: 1;
+      transform: scaleX(0.72);
+    }
+    #nav-progress-bar.is-done {
+      opacity: 0;
+      transform: scaleX(1);
     }
     body, .form-control, .form-select, .form-label, .table, .badge, .btn {
       font-family: 'Plus Jakarta Sans', 'Noto Sans Bengali', 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -342,9 +336,7 @@
 
     /* ---- Top navbar ---- */
     #topbar {
-      background: rgba(255,255,255,.92);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      background: #ffffff;
       border-bottom: 1px solid var(--line);
       padding: 0 24px;
       height: 58px;
@@ -396,6 +388,7 @@
       padding: 24px 28px;
       flex: 1;
       max-width: 1540px;
+      background: var(--page-bg);
     }
     @media (max-width: 1200px) { #content { padding: 20px; } }
 
@@ -516,6 +509,23 @@
     .table tbody tr { transition: background .1s; }
     .table tbody tr:hover { background: #faf8ff; }
     .table > :not(caption) > * > * { border-color: var(--line); }
+    /* Keep table action columns compact so buttons never clip in narrow preview modals */
+    @media (max-width: 1120px) {
+      .table thead th {
+        padding: 8px 8px !important;
+        font-size: .68rem !important;
+      }
+      .table tbody td {
+        padding: 8px 8px !important;
+        font-size: .8rem !important;
+      }
+      .table .btn-sm {
+        padding: .24rem .46rem !important;
+        font-size: .75rem !important;
+        min-height: 28px !important;
+        line-height: 1.15;
+      }
+    }
 
     .form-control, .form-select {
       border-radius: var(--radius-sm);
@@ -764,33 +774,20 @@
     .live-round-btn:hover { background: rgba(255,255,255,.22); }
     .live-voice-select {
       background: rgba(255,255,255,.12); color: #f5f3ff; border: 1px solid rgba(255,255,255,.18);
-      border-radius: 999px; padding: 4px 9px; font-size: .7rem; font-weight: 600;
-      outline: none; cursor: pointer; max-width: 128px;
+      border-radius: 999px; padding: 4px 8px; font-size: .68rem; font-weight: 600;
+      outline: none; cursor: pointer; max-width: 112px;
     }
+    .live-lang-select { max-width: 68px; padding: 4px 6px; }
     .live-voice-select option { background: #1e1338; color: #fff; }
     #ai-live-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
     #ai-live-caption {
-      position: absolute; left: 12px; right: 12px; bottom: 112px; z-index: 2;
+      position: absolute; left: 12px; right: 12px; bottom: 78px; z-index: 2;
       text-align: center; color: #d9c8ff; font-size: .79rem;
       text-shadow: 0 1px 6px rgba(0,0,0,.85); pointer-events: none;
       max-height: 110px; overflow: hidden;
     }
     #ai-live-caption .you { color: #b6add1; font-weight: 600; }
     #ai-live-caption .me { color: #f5f0ff; display: block; margin-top: 5px; font-size: .82rem; line-height: 1.38; }
-    #ai-live-quick-form {
-      position: absolute; left: 12px; right: 12px; bottom: 72px; z-index: 3;
-      display: flex; gap: 5px; align-items: center;
-    }
-    #ai-live-quick-input {
-      flex: 1; min-width: 0; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22);
-      color: #fff; border-radius: 999px; padding: 5px 11px; font-size: .75rem; outline: none;
-    }
-    #ai-live-quick-input::placeholder { color: rgba(255,255,255,.55); }
-    #ai-live-quick-send {
-      width: 28px; height: 28px; border-radius: 50%; border: none; cursor: pointer;
-      background: var(--ai-color); color: #fff; font-size: .75rem; flex-shrink: 0;
-      display: flex; align-items: center; justify-content: center;
-    }
     #ai-live-actions {
       position: absolute; left: 0; right: 0; bottom: 16px; z-index: 2;
       display: flex; align-items: center; justify-content: center; gap: 16px;
@@ -880,8 +877,7 @@
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(15, 10, 30, 0.5);
-      backdrop-filter: blur(2px);
+      background: rgba(15, 10, 30, 0.45);
       z-index: 999;
     }
     #sidebar-backdrop.show { display: block; }
@@ -1082,8 +1078,8 @@
       -moz-appearance: textfield;
       appearance: textfield;
     }
-    {% block extra_css %}{% endblock %}
   </style>
+  <!-- PJAX_CSS_START -->{% block extra_css %}{% endblock %}<!-- PJAX_CSS_END -->
 <!-- Bootstrap JS — vendored locally (the CDN copy could be blocked,
      which left `bootstrap` undefined and broke every modal button) -->
 <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}?v=1"></script>
@@ -1106,11 +1102,54 @@ window.panelUrl = function(path) {
 };
 window.onReady = function(fn) {
   if (typeof fn !== 'function') return;
+  var isPage = Boolean(window._inPageScript || window._pjaxExecuting);
+  var run = function() {
+    if (!isPage) { fn(); return; }
+    var prev = window._pjaxExecuting;
+    window._pjaxExecuting = true;
+    try { fn(); } finally { window._pjaxExecuting = prev; }
+  };
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', fn, { once: true });
+    document.addEventListener('DOMContentLoaded', run, { once: true });
   } else {
-    setTimeout(fn, 0);
+    setTimeout(run, 0);
   }
+};
+
+// Clear any stuck sidebar overlay, orphaned modal-backdrop, or locked body scroll
+window.clearAllBackdrops = function(forceModals) {
+  try {
+    var sb = document.getElementById('sidebar');
+    if (sb) sb.classList.remove('open');
+    var sbb = document.getElementById('sidebar-backdrop');
+    if (sbb) sbb.classList.remove('show');
+    var openModals = document.querySelectorAll('.modal.show');
+    if (forceModals) {
+      openModals.forEach(function(m) {
+        try {
+          if (window.bootstrap && window.bootstrap.Modal) {
+            var inst = window.bootstrap.Modal.getInstance(m);
+            if (inst) inst.hide();
+          }
+        } catch (_e) {}
+        m.classList.remove('show');
+        m.style.display = 'none';
+        m.setAttribute('aria-hidden', 'true');
+      });
+      openModals = [];
+    }
+    if (!openModals.length) {
+      document.querySelectorAll('.modal-backdrop').forEach(function(el) { el.remove(); });
+      if (document.body) {
+        document.body.classList.remove('modal-open');
+        document.body.style.removeProperty('overflow');
+        document.body.style.removeProperty('padding-right');
+      }
+      if (document.documentElement) {
+        document.documentElement.style.removeProperty('overflow');
+      }
+    }
+  } catch (_e) {}
 };
 
 // Escape any parent stacking context (#content / backdrop-filter) so modals never sit behind .modal-backdrop
@@ -1120,10 +1159,37 @@ document.addEventListener('show.bs.modal', function(ev) {
     if (m && m.nodeType === 1 && m.parentNode !== document.body) {
       document.body.appendChild(m);
     }
+    var sbb = document.getElementById('sidebar-backdrop');
+    if (sbb) sbb.classList.remove('show');
+    var sb = document.getElementById('sidebar');
+    if (sb) sb.classList.remove('open');
   } catch (_e) {}
+}, true);
+document.addEventListener('hidden.bs.modal', function() {
+  setTimeout(function() { window.clearAllBackdrops(false); }, 60);
+}, true);
+window.addEventListener('pageshow', function() { window.clearAllBackdrops(false); });
+window.addEventListener('pagehide', function() { window.clearAllBackdrops(true); });
+window.addEventListener('beforeunload', function() { window.clearAllBackdrops(false); });
+window.addEventListener('hashchange', function() { window.clearAllBackdrops(false); });
+document.addEventListener('keydown', function(ev) {
+  if (ev.key === 'Escape') {
+    var openModals = document.querySelectorAll('.modal.show');
+    if (!openModals.length) window.clearAllBackdrops(false);
+  }
+});
+document.addEventListener('click', function(ev) {
+  var a = ev.target && ev.target.closest ? ev.target.closest('#sidebar a[href], #topbar a[href], .pgs-item') : null;
+  if (a) {
+    var href = a.getAttribute('href') || '';
+    if (href && href !== '#' && href.indexOf('javascript:') !== 0 && a.getAttribute('target') !== '_blank') {
+      window.clearAllBackdrops(false);
+    }
+  }
 }, true);
 window.onReady(function() {
   try {
+    window.clearAllBackdrops(false);
     document.querySelectorAll('#content .modal, #main-wrap .modal').forEach(function(m) {
       if (m.parentNode !== document.body) document.body.appendChild(m);
     });
@@ -1396,8 +1462,7 @@ _safeWrapFetch(function(_origFetch) {
       <i class="fa-solid fa-gear"></i> Settings
     </a>
 
-    {% if request.path == '/admin/settings' %}
-    <div id="settings-sub" class="settings-sub" style="margin-top:4px;">
+    <div id="settings-sub" class="settings-sub" style="margin-top:4px;{% if request.path != '/admin/settings' %}display:none;{% endif %}">
       <ul class="nav nav-tabs mb-0" id="settingsTabs">
         <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'general')">General</a></li>
         <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'payment')">Payment Methods</a></li>
@@ -1407,13 +1472,13 @@ _safeWrapFetch(function(_origFetch) {
         <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'database')">🗄 Database</a></li>
         <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'buttons')">🔗 Buttons</a></li>
         <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'sms')">📱 Auto Payment</a></li>
+        <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'security')">🛡 Security</a></li>
         {% if is_super_admin() %}
         <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'ai')">AI Plugin</a></li>
         <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'owner')">👑 Owner</a></li>
         {% endif %}
       </ul>
     </div>
-    {% endif %}
     {% endblock %}
   </nav>
   <div class="sidebar-footer">{{ shop_brand_name() }} &copy; 2026</div>
@@ -1474,7 +1539,7 @@ _safeWrapFetch(function(_origFetch) {
   <div class="ai-header">
     <i class="fa-solid fa-robot"></i>
     <span>AI Assistant</span>
-    <button id="ai-clear-btn" onclick="clearAiChat()" title="Clear chat history">
+    <button id="ai-clear-btn" onclick="clearAiChat()" title="Delete chat &amp; AI Live Activity history">
       <i class="fa-solid fa-trash-can"></i>
     </button>
     <button id="ai-voice-out-btn" onclick="toggleAiVoiceOut()" title="Read the answer out loud">
@@ -1536,6 +1601,10 @@ _safeWrapFetch(function(_origFetch) {
         <option value="Puck">Puck · Lively</option>
         <option value="Leda">Leda · Gentle</option>
       </select>
+      <select id="ai-live-lang-select" class="live-voice-select live-lang-select" onchange="setAiSpeechLang(this.value)" title="Speech recognition language">
+        <option value="bn-BD">বাংলা</option>
+        <option value="en-US">EN</option>
+      </select>
       <button class="live-round-btn" id="ai-live-ear-btn" onclick="toggleListenOnly()" title="Listen only — the AI will not answer">
         <i class="fa-solid fa-ear-listen"></i>
       </button>
@@ -1547,10 +1616,6 @@ _safeWrapFetch(function(_origFetch) {
     <div id="ai-live-caption">
       <span class="you">Listening…</span>
       <span class="me" id="ai-live-reply"></span>
-    </div>
-    <div id="ai-live-quick-form">
-      <input id="ai-live-quick-input" type="text" placeholder="Speak or type here in Live Mode…" onkeydown="if(event.key==='Enter')sendLiveQuick()">
-      <button id="ai-live-quick-send" type="button" onclick="sendLiveQuick()" title="Send"><i class="fa-solid fa-paper-plane"></i></button>
     </div>
     <div id="ai-live-actions">
       <button class="live-act" id="ai-live-mute" onclick="toggleMuteLive()" title="Mute the microphone">
@@ -1584,10 +1649,16 @@ _safeWrapFetch(function(_origFetch) {
   let isMuted = false;
   let liveStatus = 'idle';            /* idle|listening|thinking|speaking|muted|manual */
   let lastReply = '';
-  let speechLang = localStorage.getItem('ai_lang') || 'en-US';
+  let speechLang = localStorage.getItem('ai_speech_lang')
+    || (localStorage.getItem('ai_lang') === 'en-US' ? 'en-US' : 'bn-BD');
   window._aiSpeaking = false;
   window._aiVoicePreset = localStorage.getItem('ai_voice_preset') || 'Aoede';
-  window._aiSpeechRate = parseFloat(localStorage.getItem('ai_speech_rate') || '0.98') || 0.98;
+  window._aiSpeechRate = parseFloat(localStorage.getItem('ai_speech_rate') || '0.92') || 0.92;
+  let _lastEmotion = 'neutral';
+  let _lastTtsAvailable = null;
+  let _ttsEndedAt = 0;
+  let _bargeInRaf = 0;
+  let _bargeLoudSince = 0;
   let micBlocked = false;
   let _ttsAudio = null;
   let _ttsAbort = null;
@@ -1597,9 +1668,11 @@ _safeWrapFetch(function(_origFetch) {
   const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
   window.addEventListener('autostore:langchange', function (ev) {
-    if (ev && ev.detail && ev.detail.speechLang) {
+    if (ev && ev.detail && ev.detail.speechLang && !localStorage.getItem('ai_speech_lang')) {
       speechLang = ev.detail.speechLang;
       if (recog) recog.lang = speechLang;
+      const lsel = $('ai-live-lang-select');
+      if (lsel) lsel.value = speechLang;
     }
   });
 
@@ -1667,6 +1740,21 @@ _safeWrapFetch(function(_origFetch) {
     localStorage.setItem('ai_voice_preset', next);
     const sel = $('ai-live-voice-select');
     if (sel && sel.value !== next) sel.value = next;
+  };
+
+  window.setAiSpeechLang = function (lang) {
+    const next = (lang === 'en-US' || lang === 'bn-BD' || lang === 'bn-IN') ? lang : 'bn-BD';
+    speechLang = next;
+    localStorage.setItem('ai_speech_lang', next);
+    const lsel = $('ai-live-lang-select');
+    if (lsel && lsel.value !== next) lsel.value = next;
+    finalText = ''; interimText = '';
+    if (recog) {
+      recog.lang = next;
+      if (listening && captureMode === 'sr') {
+        try { recog.stop(); } catch (_e) {}
+      }
+    }
   };
 
   /* ── panel open/close ────────────────────────────────── */
@@ -1839,12 +1927,11 @@ _safeWrapFetch(function(_origFetch) {
       liveModels.active = st.active_id || '';
       liveModels.legacyModel = st.label || st.model || '';
       liveModels.enabled = !!st.enabled;
-      if (st.voice_preset && !localStorage.getItem('ai_voice_preset')) {
-        window.setAiVoicePreset(st.voice_preset);
-      } else {
-        const sel = $('ai-live-voice-select');
-        if (sel) sel.value = window._aiVoicePreset || st.voice_preset || 'Aoede';
-      }
+      // Strictly keep the user's chosen voice preset — never let custom models overwrite it
+      const lockedPreset = localStorage.getItem('ai_voice_preset') || window._aiVoicePreset || 'Aoede';
+      window._aiVoicePreset = lockedPreset;
+      const sel = $('ai-live-voice-select');
+      if (sel) sel.value = lockedPreset;
       paintModelChip();
     } catch (e) { /* panel not logged in — keep quiet */ }
   }
@@ -1864,12 +1951,39 @@ _safeWrapFetch(function(_origFetch) {
   window.paintModelChip = paintModelChip;
   window.toggleAiModelMenu = function () { /* model chip removed from header by user request */ };
 
-  window.clearAiChat = function () {
-    const msgBox = $('ai-messages');
-    if (!msgBox) return;
-    msgBox.innerHTML = '<div class="ai-msg bot">Hello! I am Auto Store AI, your shop assistant 😊 Press the mic for live conversation, or tell me what to do — deposits, orders, users, page navigation — I do it all!</div>';
-    localStorage.removeItem(HISTORY_KEY);
-    showToast('Chat history cleared', 'success');
+  window.clearAiChat = async function () {
+    const dr = $('ai-activity-drawer');
+    const activityOpen = !!(dr && dr.classList.contains('on'));
+    try {
+      const r = await window.apiFetch('/admin/api/ai-activity/clear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      const j = await r.json().catch(function () { return { ok: false }; });
+      if (!r.ok || !j.ok) {
+        showToast((j && j.error) || 'Could not clear AI Live Activity history', 'error');
+        return;
+      }
+      const list = $('ai-activity-list');
+      if (list) {
+        list.innerHTML = '<div class="text-muted text-center py-4" style="font-size:.75rem;">No AI activity recorded yet.</div>';
+      }
+    } catch (_e) {
+      showToast('Network error clearing AI Live Activity history', 'error');
+      return;
+    }
+    if (!activityOpen) {
+      const msgBox = $('ai-messages');
+      if (msgBox) {
+        msgBox.innerHTML = '<div class="ai-msg bot">Hello! I am Auto Store AI, your shop assistant 😊 Press the mic for live conversation, or tell me what to do — deposits, orders, users, page navigation — I do it all!</div>';
+      }
+      if (Array.isArray(aiHistory)) aiHistory.length = 0;
+      localStorage.removeItem(HISTORY_KEY);
+      showToast('Chat & AI Live Activity history deleted', 'success');
+    } else {
+      showToast('AI Live Activity history deleted', 'success');
+    }
   };
 
   /* =====================================================
@@ -1901,20 +2015,6 @@ _safeWrapFetch(function(_origFetch) {
         + escHtml(t.name) + (t.ok === false ? ' ✕' : ' ✓') + '</span>';
     }).join('');
   }
-
-  window.sendLiveQuick = function () {
-    unlockAudio();
-    const qi = $('ai-live-quick-input');
-    if (!qi) return;
-    const txt = (qi.value || '').trim();
-    if (!txt) return;
-    qi.value = '';
-    setLiveState('thinking');
-    const cap = $('ai-live-caption');
-    const you = cap && cap.querySelector('.you');
-    if (you) you.textContent = 'You: ' + txt;
-    window.sendAiMsg(txt, { voice: true });
-  };
 
   async function _postAiJson(path, payload) {
     const reqInit = {
@@ -2023,6 +2123,9 @@ _safeWrapFetch(function(_origFetch) {
     thinking.classList.remove('thinking');
 
     try {
+      if (data.emotion_emoji && $('ai-status-label')) {
+        $('ai-status-label').textContent = 'Auto Store AI · ' + data.emotion_emoji;
+      }
       if (data.failover && data.used_model) {
         const tag = document.createElement('small');
         tag.className = 'ai-meta-tag';
@@ -2045,19 +2148,24 @@ _safeWrapFetch(function(_origFetch) {
         window.loadActivityMonitor();
       }
 
+      if (typeof data.tts_available === 'boolean') _lastTtsAvailable = data.tts_available;
+      if (data.emotion) _lastEmotion = data.emotion;
+
       lastReply = reply;
       if (liveMode && listenOnly) {
         setLiveState(micBlocked ? 'manual' : 'listening');
-        if (!micBlocked) setTimeout(safeStart, 350);
+        if (!micBlocked) setTimeout(safeStart, 220);
       } else {
-        speakText(reply, liveMode);
+        speakText(reply, liveMode, { emotion: _lastEmotion, ttsAvailable: _lastTtsAvailable });
       }
 
       if (data.navigate) {
         sessionStorage.setItem('ai_panel_open', '1');
+        const targetNav = window.panelUrl ? window.panelUrl(data.navigate) : data.navigate;
         setTimeout(function () {
-          window.location.href = window.panelUrl ? window.panelUrl(data.navigate) : data.navigate;
-        }, 1200);
+          if (typeof window.softNavigate === 'function') window.softNavigate(targetNav);
+          else window.location.href = targetNav;
+        }, 700);
       }
     } catch (_uiErr) { /* keep valid reply visible */ }
   };
@@ -2108,7 +2216,7 @@ _safeWrapFetch(function(_origFetch) {
     const you = cap.querySelector('.you');
     if (you) {
       you.textContent = state === 'thinking' ? 'Thinking…'
-        : state === 'speaking'  ? (listenOnly ? 'Listening…' : 'Speaking… (tap orb to interrupt)')
+        : state === 'speaking'  ? (listenOnly ? 'Listening…' : 'Speaking… (talk anytime to interrupt)')
         : state === 'muted'     ? 'Microphone muted — unmute or type below'
         : state === 'manual'    ? 'Tap mic below to retry voice, or type here'
         : listenOnly ? 'Only listening — I will not answer…'
@@ -2124,8 +2232,6 @@ _safeWrapFetch(function(_origFetch) {
     paint();
     if (liveMode) {
       setLiveState('manual');
-      const qi = $('ai-live-quick-input');
-      if (qi) setTimeout(function () { qi.focus(); }, 120);
     }
     if (notice) {
       const box = $('ai-messages');
@@ -2164,6 +2270,54 @@ _safeWrapFetch(function(_origFetch) {
     paint();
   }
 
+  function _stopBargeInMonitor() {
+    if (_bargeInRaf) {
+      cancelAnimationFrame(_bargeInRaf);
+      _bargeInRaf = 0;
+    }
+    _bargeLoudSince = 0;
+  }
+
+  function _startBargeInMonitor() {
+    _stopBargeInMonitor();
+    if (!liveMode || isMuted || !_recStream || !_recAnalyser) return;
+    const buf = new Uint8Array(_recAnalyser.frequencyBinCount);
+    const beganAt = Date.now();
+    function tick() {
+      if (!liveMode || isMuted || !window._aiSpeaking) {
+        _stopBargeInMonitor();
+        return;
+      }
+      const now = Date.now();
+      // Short grace period right as playback begins so startup pop doesn't self-interrupt
+      if (now - beganAt < 380) {
+        _bargeInRaf = requestAnimationFrame(tick);
+        return;
+      }
+      _recAnalyser.getByteTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) {
+        const v = (buf[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / buf.length);
+      if (orb) orb.target = Math.max(orb.target || 0, Math.min(rms * 2.5, 0.9));
+      // Sustained real human speech gate above speaker echo
+      if (rms > 0.08) {
+        if (!_bargeLoudSince) _bargeLoudSince = now;
+        else if (now - _bargeLoudSince >= 260) {
+          _stopBargeInMonitor();
+          stopSpeaking();
+          return;
+        }
+      } else {
+        _bargeLoudSince = 0;
+      }
+      _bargeInRaf = requestAnimationFrame(tick);
+    }
+    _bargeInRaf = requestAnimationFrame(tick);
+  }
+
   function _pauseCaptureForSpeech() {
     clearTimeout(silenceTimer);
     try { if (listening && recog) recog.stop(); } catch (_e) {}
@@ -2171,12 +2325,9 @@ _safeWrapFetch(function(_origFetch) {
   }
 
   function stopSpeaking() {
+    _stopBargeInMonitor();
     _ttsSeq++;
     clearTimeout(_ttsWatchdog);
-    if (_ttsAbort) {
-      try { _ttsAbort.abort(); } catch (_e) {}
-      _ttsAbort = null;
-    }
     if (_ttsAudio) {
       try {
         _ttsAudio.pause();
@@ -2184,16 +2335,21 @@ _safeWrapFetch(function(_origFetch) {
         _ttsAudio.load();
       } catch (_e) {}
     }
+    if (_ttsAbort) {
+      try { _ttsAbort.abort(); } catch (_e) {}
+      _ttsAbort = null;
+    }
     if (window.speechSynthesis) {
       try { window.speechSynthesis.cancel(); } catch (_e) {}
     }
+    if (window._aiSpeaking) _ttsEndedAt = Date.now();
     window._aiSpeaking = false;
     const b = $('ai-bubble');
     if (b) b.classList.remove('speaking');
     setStatus('', '');
     if (liveMode && liveStatus === 'speaking') {
       setLiveState(isMuted ? 'muted' : (micBlocked ? 'manual' : 'listening'));
-      if (!isMuted && !micBlocked) setTimeout(safeStart, 220);
+      if (!isMuted && !micBlocked) setTimeout(safeStart, 180);
     }
   }
 
@@ -2202,12 +2358,27 @@ _safeWrapFetch(function(_origFetch) {
   function isEcho(text) {
     const t = String(text || '').trim().toLowerCase();
     if (!t || !lastReply) return false;
-    const said = lastReply.toLowerCase().replace(/[*#`_>]/g, '');
-    return said.indexOf(t) >= 0 || t.indexOf(said.slice(0, 24)) === 0;
+    const said = lastReply.toLowerCase().replace(/[*#`_>~।!?.,]/g, ' ');
+    const cleanT = t.replace(/[*#`_>~।!?.,]/g, ' ').trim();
+    if (!cleanT) return true;
+    if (said.indexOf(cleanT) >= 0) return true;
+    const tw = cleanT.split(/\s+/).filter(Boolean);
+    if (tw.length >= 2) {
+      const sw = new Set(said.split(/\s+/).filter(Boolean));
+      let hits = 0;
+      for (let i = 0; i < tw.length; i++) if (sw.has(tw[i])) hits++;
+      if (hits / tw.length >= 0.65) return true;
+    }
+    return false;
   }
 
   function scheduleSend() {
     clearTimeout(silenceTimer);
+    const preview = (finalText + ' ' + interimText).replace(/\s+/g, ' ').trim();
+    const lastWord = (preview.split(/\s+/).pop() || '').toLowerCase();
+    const trailingConnector = /^(?:এবং|আর|বা|কিন্তু|যে|যাতে|এর|জন্য|নামে|যদি|তবে|কারণ|তারপর|and|or|but|to|for|with|the|of|that|because|then|if|in|on|at)$/.test(lastWord);
+    // Natural breathing pause so Bengali/English sentences complete cleanly without feeling sluggish
+    const delay = (finalText.trim() ? 1250 : 1600) + (trailingConnector ? 500 : 0);
     silenceTimer = setTimeout(function () {
       const text = (finalText + ' ' + interimText).replace(/\s+/g, ' ').trim();
       finalText = ''; interimText = '';
@@ -2216,13 +2387,13 @@ _safeWrapFetch(function(_origFetch) {
         const you = $('ai-live-caption').querySelector('.you');
         if (you) you.textContent = 'You: ' + text;
         try { if (recog) recog.stop(); } catch (e) {}
-        setTimeout(function () { if (liveMode && !isMuted && !micBlocked) safeStart(); }, 450);
+        setTimeout(function () { if (liveMode && !isMuted && !micBlocked) safeStart(); }, 320);
         return;
       }
       setLiveState('thinking');
       try { if (recog) recog.stop(); } catch (e) {}
       sendAiMsg(text, { voice: true });
-    }, 1050);
+    }, delay);
   }
 
   function _pickRecorderMime() {
@@ -2308,6 +2479,9 @@ _safeWrapFetch(function(_origFetch) {
         const you = cap && cap.querySelector('.you');
         if (you) you.textContent = 'You: ' + tr;
       }
+      if (data.emotion_emoji && $('ai-status-label')) {
+        $('ai-status-label').textContent = 'Auto Store AI · ' + data.emotion_emoji;
+      }
       if (data.failover && data.used_model) {
         const tag = document.createElement('small');
         tag.className = 'ai-meta-tag';
@@ -2327,18 +2501,23 @@ _safeWrapFetch(function(_origFetch) {
       if (typeof window.loadActivityMonitor === 'function') {
         window.loadActivityMonitor();
       }
+      if (typeof data.tts_available === 'boolean') _lastTtsAvailable = data.tts_available;
+      if (data.emotion) _lastEmotion = data.emotion;
+
       lastReply = reply;
       if (liveMode && listenOnly) {
         setLiveState(micBlocked ? 'manual' : 'listening');
-        if (!micBlocked) setTimeout(safeStart, 300);
+        if (!micBlocked) setTimeout(safeStart, 220);
       } else {
-        speakText(reply, liveMode);
+        speakText(reply, liveMode, { emotion: _lastEmotion, ttsAvailable: _lastTtsAvailable });
       }
       if (data.navigate) {
         sessionStorage.setItem('ai_panel_open', '1');
+        const targetNav = window.panelUrl ? window.panelUrl(data.navigate) : data.navigate;
         setTimeout(function () {
-          window.location.href = window.panelUrl ? window.panelUrl(data.navigate) : data.navigate;
-        }, 1600);
+          if (typeof window.softNavigate === 'function') window.softNavigate(targetNav);
+          else window.location.href = targetNav;
+        }, 700);
       }
     } catch (_uiErr) { /* keep valid reply visible */ }
   }
@@ -2451,7 +2630,7 @@ _safeWrapFetch(function(_origFetch) {
       if (speechDetected) {
         const silentFor = now - lastLoudAt;
         const spokeFor = now - speechStartAt;
-        if ((silentFor > 1150 && spokeFor > 350) || (now - speechStartAt > 14000)) {
+        if ((silentFor > 1450 && spokeFor > 350) || (now - speechStartAt > 22000)) {
           try { mr.stop(); } catch (_e) {}
           return;
         }
@@ -2519,7 +2698,7 @@ _safeWrapFetch(function(_origFetch) {
     if (SR && !_srDisabled && captureMode === 'sr') {
       if (listening) return;
       try {
-        recog.lang = speechLang || localStorage.getItem('ai_lang') || 'en-US';
+        recog.lang = speechLang || localStorage.getItem('ai_speech_lang') || 'bn-BD';
         recog.start();
         return;
       } catch (_e) {
@@ -2554,15 +2733,34 @@ _safeWrapFetch(function(_origFetch) {
     };
 
     recog.onresult = function (e) {
-      if (window._aiSpeaking) return;
-      if (orb) orb.target = 0.85;
-      let interim = '', final = '';
+      // Ignore trailing room echo right after AI stops speaking
+      if (Date.now() - _ttsEndedAt < 320) return;
+      let turnFinal = '', turnInterim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) final += e.results[i][0].transcript;
-        else interim += e.results[i][0].transcript;
+        const res = e.results[i];
+        const piece = (res && res[0] && res[0].transcript) ? String(res[0].transcript) : '';
+        if (!piece) continue;
+        if (res.isFinal) turnFinal += piece + ' ';
+        else turnInterim += piece + ' ';
       }
-      if (final) finalText += final;
-      if (interim) interimText += interim;
+      turnFinal = turnFinal.replace(/\s+/g, ' ').trim();
+      turnInterim = turnInterim.replace(/\s+/g, ' ').trim();
+      const probe = (turnFinal + ' ' + turnInterim).replace(/\s+/g, ' ').trim();
+      if (!probe || isEcho(probe)) return;
+      if (window._aiSpeaking) {
+        // Real human interruption while AI speaks — stop speaking immediately!
+        if (probe.split(/\s+/).length >= 2 || probe.length >= 8) {
+          stopSpeaking();
+        } else {
+          return;
+        }
+      }
+      if (orb) orb.target = 0.85;
+      if (turnFinal) {
+        finalText = (finalText + ' ' + turnFinal).replace(/\s+/g, ' ').trim();
+      }
+      // Replace (never concatenate!) interim transcript so syllables never duplicate
+      interimText = turnInterim;
 
       const current = (finalText + ' ' + interimText).replace(/\s+/g, ' ').trim();
       if (!current || isEcho(current)) return;
@@ -2689,6 +2887,8 @@ _safeWrapFetch(function(_origFetch) {
     }
     const sel = $('ai-live-voice-select');
     if (sel) sel.value = window._aiVoicePreset || 'Aoede';
+    const lsel = $('ai-live-lang-select');
+    if (lsel) lsel.value = speechLang || 'bn-BD';
     paintMuteBtn();
     startOrb();
     stopSpeaking();
@@ -2737,6 +2937,9 @@ _safeWrapFetch(function(_origFetch) {
      ===================================================== */
   function cleanSpeechText(text) {
     return String(text || '')
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .replace(/<reasoning>[\s\S]*?<\/reasoning>/gi, '')
+      .replace(/<\/?(?:think|reasoning)>/gi, '')
       .replace(/[*#`_>~\[\]]/g, '')
       .replace(/https?:\/\/\S+/g, '')
       .replace(/\s{2,}/g, ' ')
@@ -2786,9 +2989,38 @@ _safeWrapFetch(function(_origFetch) {
     return out.length ? out : [text];
   }
 
+  function getEmotionVoiceProfile(emotion, preset) {
+    // Calm, soft, low-toned warm defaults — never shrill or overly hyped
+    const moodMap = {
+      angry:    { pitch: 0.87, rate: 0.90, volume: 0.88 },
+      sad:      { pitch: 0.88, rate: 0.87, volume: 0.86 },
+      happy:    { pitch: 0.97, rate: 0.96, volume: 0.91 },
+      urgent:   { pitch: 0.92, rate: 1.01, volume: 0.92 },
+      friendly: { pitch: 0.92, rate: 0.92, volume: 0.90 },
+      neutral:  { pitch: 0.91, rate: 0.92, volume: 0.89 },
+    };
+    const presetOffset = {
+      Aoede:  { pitch: 0.00, rate: 0.00 },
+      Kore:   { pitch: -0.02, rate: -0.01 },
+      Zephyr: { pitch: 0.02, rate: 0.01 },
+      Puck:   { pitch: -0.01, rate: 0.02 },
+      Leda:   { pitch: -0.03, rate: -0.02 },
+    };
+    const base = moodMap[emotion] || moodMap.neutral;
+    const off = presetOffset[preset] || presetOffset.Aoede;
+    const userRate = window._aiSpeechRate || 0.92;
+    return {
+      pitch: Math.max(0.78, Math.min(1.06, base.pitch + off.pitch)),
+      rate: Math.max(0.78, Math.min(1.12, (base.rate + off.rate) * (userRate / 0.92))),
+      volume: base.volume,
+    };
+  }
+
   function finishSpeaking(seq) {
     if (seq !== _ttsSeq) return;
+    _stopBargeInMonitor();
     clearTimeout(_ttsWatchdog);
+    if (window._aiSpeaking) _ttsEndedAt = Date.now();
     window._aiSpeaking = false;
     const b = $('ai-bubble');
     if (b) b.classList.remove('speaking');
@@ -2796,23 +3028,25 @@ _safeWrapFetch(function(_origFetch) {
     if (liveMode) {
       setLiveState(isMuted ? 'muted' : (micBlocked ? 'manual' : 'listening'));
       if (!isMuted && !micBlocked) {
-        setTimeout(safeStart, 240);
+        setTimeout(safeStart, 220);
         setTimeout(function () {
           if (liveMode && !isMuted && !micBlocked && !listening && !window._aiSpeaking && liveStatus === 'listening') {
             safeStart();
           }
-        }, 900);
+        }, 850);
       }
     }
   }
 
-  function speakBrowserChunks(cleanText, seq) {
+  function speakBrowserChunks(cleanText, seq, emotion) {
     if (!window.speechSynthesis || seq !== _ttsSeq) { finishSpeaking(seq); return; }
     window.speechSynthesis.cancel();
-    const activeLang = speechLang || localStorage.getItem('ai_lang') || 'en-US';
+    const hasBn = /[\u0980-\u09FF]/.test(cleanText);
+    const activeLang = hasBn ? 'bn-BD' : (speechLang || localStorage.getItem('ai_speech_lang') || 'bn-BD');
     const langPrefix = String(activeLang).split('-')[0].toLowerCase();
     const chosenVoice = pickSweetBrowserVoice(langPrefix);
-    const chunks = splitSpeechChunks(cleanText, 175);
+    const prof = getEmotionVoiceProfile(emotion || _lastEmotion, window._aiVoicePreset || 'Aoede');
+    const chunks = splitSpeechChunks(cleanText, 165);
     let idx = 0;
 
     function nextChunk() {
@@ -2820,12 +3054,13 @@ _safeWrapFetch(function(_origFetch) {
       if (idx >= chunks.length) { finishSpeaking(seq); return; }
       const u = new SpeechSynthesisUtterance(chunks[idx++]);
       u.lang = activeLang;
-      u.rate = window._aiSpeechRate || 0.98;
-      u.pitch = 1.07;
+      u.rate = prof.rate;
+      u.pitch = prof.pitch;
+      u.volume = prof.volume;
       if (chosenVoice) u.voice = chosenVoice;
       let started = false;
       clearTimeout(_ttsWatchdog);
-      _ttsWatchdog = setTimeout(function () { nextChunk(); }, Math.max(9000, u.text.length * 145));
+      _ttsWatchdog = setTimeout(function () { nextChunk(); }, Math.max(8500, u.text.length * 140));
       u.onstart = function () { started = true; };
       u.onend = function () { clearTimeout(_ttsWatchdog); nextChunk(); };
       u.onerror = function () { clearTimeout(_ttsWatchdog); nextChunk(); };
@@ -2836,7 +3071,7 @@ _safeWrapFetch(function(_origFetch) {
             clearTimeout(_ttsWatchdog);
             finishSpeaking(seq);
           }
-        }, 1600);
+        }, 1500);
       } catch (_e) {
         finishSpeaking(seq);
       }
@@ -2845,21 +3080,28 @@ _safeWrapFetch(function(_origFetch) {
     window._aiSpeaking = true;
     const b = $('ai-bubble');
     if (b) b.classList.add('speaking');
-    if (liveMode) setLiveState('speaking');
-    else setStatus('speaking', '🔊 Speaking…');
+    if (liveMode) {
+      setLiveState('speaking');
+      _startBargeInMonitor();
+    } else {
+      setStatus('speaking', '🔊 Speaking…');
+    }
     nextChunk();
   }
 
-  async function speakText(text, forceSpeak) {
+  async function speakText(text, forceSpeak, opts) {
     if (!text) return;
     if (!window._aiVoiceOut && !liveMode && !forceSpeak) return;
     const cleanText = cleanSpeechText(text);
     if (!cleanText) return;
+    const emotion = (opts && opts.emotion) || _lastEmotion || 'neutral';
+    const ttsAvail = (opts && typeof opts.ttsAvailable === 'boolean') ? opts.ttsAvailable : _lastTtsAvailable;
+    const prof = getEmotionVoiceProfile(emotion, window._aiVoicePreset || 'Aoede');
 
     const replyEl = $('ai-live-reply');
     if (replyEl) replyEl.textContent = cleanText.length > 220 ? cleanText.slice(0, 220) + '…' : cleanText;
 
-    // Pause capture while preparing/playing voice to avoid echo
+    // Pause full capture while playing; lightweight barge-in monitor stays armed
     _pauseCaptureForSpeech();
 
     stopSpeaking();
@@ -2868,7 +3110,13 @@ _safeWrapFetch(function(_origFetch) {
     const b = $('ai-bubble');
     if (b) b.classList.add('speaking');
     if (liveMode) setLiveState('speaking');
-    else setStatus('speaking', '🔊 Preparing sweet voice…');
+    else setStatus('speaking', '🔊 Speaking…');
+
+    // Fast path: skip /admin/api/ai-tts network round-trip when server has no Gemini TTS key
+    if (ttsAvail === false) {
+      speakBrowserChunks(cleanText, mySeq, emotion);
+      return;
+    }
 
     try {
       _ttsAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -2876,7 +3124,7 @@ _safeWrapFetch(function(_origFetch) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text: cleanText.slice(0, 900),
+          text: cleanText.slice(0, 800),
           voice: window._aiVoicePreset || 'Aoede',
         }),
         signal: _ttsAbort ? _ttsAbort.signal : undefined,
@@ -2889,21 +3137,23 @@ _safeWrapFetch(function(_origFetch) {
         const url = URL.createObjectURL(blob);
         if (!_ttsAudio) _ttsAudio = new Audio();
         _ttsAudio.muted = false;
+        _ttsAudio.volume = prof.volume;
         _ttsAudio.src = url;
-        _ttsAudio.playbackRate = window._aiSpeechRate || 1.0;
-        if (!liveMode) setStatus('speaking', '🔊 Speaking…');
+        _ttsAudio.playbackRate = prof.rate;
+        if (liveMode) _startBargeInMonitor();
+        else setStatus('speaking', '🔊 Speaking…');
         clearTimeout(_ttsWatchdog);
         _ttsWatchdog = setTimeout(function () {
           try { URL.revokeObjectURL(url); } catch (_e) {}
           finishSpeaking(mySeq);
-        }, 48000);
+        }, 42000);
         _ttsAudio.onended = function () {
           try { URL.revokeObjectURL(url); } catch (_e) {}
           finishSpeaking(mySeq);
         };
         _ttsAudio.onerror = function () {
           try { URL.revokeObjectURL(url); } catch (_e) {}
-          speakBrowserChunks(cleanText, mySeq);
+          speakBrowserChunks(cleanText, mySeq, emotion);
         };
         try {
           await _ttsAudio.play();
@@ -2917,7 +3167,7 @@ _safeWrapFetch(function(_origFetch) {
     }
 
     if (mySeq !== _ttsSeq) return;
-    speakBrowserChunks(cleanText, mySeq);
+    speakBrowserChunks(cleanText, mySeq, emotion);
   }
   window._speakText = speakText;
 
@@ -3004,7 +3254,12 @@ _safeWrapFetch(function(_origFetch) {
         const alpha = 0.10 + ((rz + 1) / 2) * 0.85;
         const tw = 0.6 + 0.4 * Math.sin(state.t * 3 + p.p);
         const size = p.s * persp * (1 + state.level * 0.5);
-        const gold = liveStatus === 'speaking' ? '255,236,180'
+        const gold = liveStatus === 'speaking'
+          ? (_lastEmotion === 'sad' ? '180,200,255'
+            : _lastEmotion === 'angry' ? '140,220,205'
+            : _lastEmotion === 'happy' ? '255,220,120'
+            : _lastEmotion === 'urgent' ? '255,175,90'
+            : '255,232,175')
           : liveStatus === 'thinking' ? '190,160,255' : '255,190,60';
         ctx.beginPath();
         ctx.fillStyle = 'rgba(' + gold + ',' + (alpha * tw).toFixed(3) + ')';
@@ -3044,7 +3299,7 @@ _safeWrapFetch(function(_origFetch) {
   'use strict';
 
   // ---- helpers ----
-  function _path() { return window.location.pathname.replace(/^\/t\/[^\/]+/, ''); }
+  function _path() { return window.location.pathname.replace(/^\/[ct]\/[^\/]+/, ''); }
   function _badge(id, n) {
     const el = document.getElementById(id);
     if (!el) return;
@@ -3090,6 +3345,7 @@ _safeWrapFetch(function(_origFetch) {
   let _pageTimer = null;
 
   function _startPagePoller() {
+    if (_pageTimer) { clearTimeout(_pageTimer); _pageTimer = null; }
     const entry = PAGE_LOADERS.find(p => _path().startsWith(p.match));
     if (!entry) return;
 
@@ -3132,16 +3388,20 @@ _safeWrapFetch(function(_origFetch) {
     _startPagePoller();
     if (sessionStorage.getItem('ai_panel_open') === '1') {
       sessionStorage.removeItem('ai_panel_open');
-      const p = $('ai-panel');
+      const p = document.getElementById('ai-panel');
       if (p) p.classList.add('open');
     }
   });
 
-  // ---- expose for manual trigger (e.g. after an approve action) ----
+  // ---- expose for soft-nav & manual trigger ----
   window.liveRefresh = function() {
     _refreshBadges();
     const entry = PAGE_LOADERS.find(p => _path().startsWith(p.match));
     if (entry) { try { entry.fn(); } catch(_) {} }
+  };
+  window.LiveUpdater = {
+    restart: function() { _refreshBadges(); _startPagePoller(); },
+    refreshNow: function() { window.liveRefresh(); }
   };
 }());
 </script>
@@ -3155,26 +3415,27 @@ _safeWrapFetch(function(_origFetch) {
 (function () {
   'use strict';
   var _setLink = document.getElementById('settings-nav-link');
-  var _sub = document.getElementById('settings-sub');
-
-  if (_sub) {
-    // Already on the settings page — toggle the sub-menu in place.
+  if (_setLink) {
     _setLink.addEventListener('click', function (e) {
       e.preventDefault();
-      var nowHidden = _sub.style.display === 'none';
-      _sub.style.display = nowHidden ? '' : 'none';
-    });
-  } else if (_setLink) {
-    // Anywhere else: normal navigation to the settings page.
-    _setLink.addEventListener('click', function (e) {
-      e.preventDefault();
-      location.href = (window.__PANEL_PREFIX || '') + '/admin/settings';
+      var normPath = window.location.pathname.replace(/^\/[ct]\/[^\/]+/, '');
+      var sub = document.getElementById('settings-sub');
+      if (normPath === '/admin/settings' && sub) {
+        var nowHidden = sub.style.display === 'none';
+        sub.style.display = nowHidden ? '' : 'none';
+      } else {
+        var target = (window.__PANEL_PREFIX || '') + '/admin/settings';
+        if (typeof window.softNavigate === 'function') window.softNavigate(target, true);
+        else location.href = target;
+      }
     });
   }
 }());
 </script>
 
-{% block extra_js %}{% endblock %}
+<script>window._inPageScript = true;</script>
+<!-- PJAX_JS_START -->{% block extra_js %}{% endblock %}<!-- PJAX_JS_END -->
+<script>window._inPageScript = false;</script>
 
 <!-- ── PAGE SEARCH ──────────────────────────────────────────────── -->
 <script>
@@ -3294,8 +3555,8 @@ _safeWrapFetch(function(_origFetch) {
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
       </div>
-      <div class="modal-body p-0 d-flex justify-content-center" style="height:84vh;background:#1e1b4b;position:relative;overflow:hidden;">
-        <iframe id="store-preview-iframe" src="about:blank" title="Storefront User Preview" style="width:100%;height:100%;border:0;background:#fff;transition:width 0.2s ease;box-shadow:0 0 40px rgba(0,0,0,.5);"></iframe>
+      <div class="modal-body p-0 d-flex justify-content-center" style="height:84vh;background:#f8fafc;position:relative;overflow:hidden;">
+        <iframe id="store-preview-iframe" src="about:blank" title="Storefront User Preview" style="width:100%;height:100%;border:0;background:#fff;transition:width 0.2s ease;box-shadow:0 0 24px rgba(15,23,42,.12);"></iframe>
       </div>
     </div>
   </div>
@@ -3338,6 +3599,666 @@ window.copyStoreUrl = async function (btn, path) {
     }
   } catch (_e) {}
 };
+</script>
+<!-- Global UI Dialog & Toast System (replaces native alert / confirm / prompt) -->
+<div class="modal fade" id="globalUiDialogModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header py-2 px-3">
+        <h6 class="modal-title mb-0" id="globalUiDialogTitle">Notice</h6>
+        <button type="button" class="btn-close" id="globalUiDialogClose" aria-label="Close"></button>
+      </div>
+      <div class="modal-body py-3 px-3">
+        <div id="globalUiDialogBody" style="white-space:pre-line;word-break:break-word;"></div>
+        <input type="text" class="form-control form-control-sm mt-2 d-none" id="globalUiDialogInput" autocomplete="off">
+      </div>
+      <div class="modal-footer py-2 px-3">
+        <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="globalUiDialogCancel">Cancel</button>
+        <button type="button" class="btn btn-sm btn-primary" id="globalUiDialogOk">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="globalToastWrap" style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:10090;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;max-width:min(92vw,420px);"></div>
+<script>
+(function () {
+  var _dialogQueue = Promise.resolve();
+  function _variantBtn(v) {
+    if (v === 'danger') return 'btn-danger';
+    if (v === 'success') return 'btn-success';
+    if (v === 'warning') return 'btn-warning';
+    if (v === 'secondary') return 'btn-secondary';
+    return 'btn-primary';
+  }
+  function _openDialog(mode, message, opts) {
+    opts = opts || {};
+    var isConfirm = mode === 'confirm';
+    var isPrompt = mode === 'prompt';
+    var p = _dialogQueue.then(function () {
+      return new Promise(function (resolve) {
+        var el = document.getElementById('globalUiDialogModal');
+        var titleEl = document.getElementById('globalUiDialogTitle');
+        var bodyEl = document.getElementById('globalUiDialogBody');
+        var inpEl = document.getElementById('globalUiDialogInput');
+        var okBtn = document.getElementById('globalUiDialogOk');
+        var cancelBtn = document.getElementById('globalUiDialogCancel');
+        var closeBtn = document.getElementById('globalUiDialogClose');
+        if (!el || !window.bootstrap || !window.bootstrap.Modal) {
+          resolve(isPrompt ? null : (isConfirm ? true : undefined));
+          return;
+        }
+        if (el.parentNode !== document.body) document.body.appendChild(el);
+        var variant = opts.okVariant || opts.variant || opts.tone || (opts.okClass && String(opts.okClass).indexOf('danger') !== -1 ? 'danger' : (opts.okClass && String(opts.okClass).indexOf('warning') !== -1 ? 'warning' : (opts.okClass && String(opts.okClass).indexOf('success') !== -1 ? 'success' : 'primary')));
+        if (titleEl) {
+          titleEl.textContent = opts.title || (isPrompt ? 'Enter Value' : (isConfirm ? 'Confirm Action' : 'Notice'));
+          titleEl.className = 'modal-title mb-0' + (variant === 'danger' ? ' text-danger' : (variant === 'success' ? ' text-success' : (variant === 'warning' ? ' text-warning' : '')));
+        }
+        if (bodyEl) bodyEl.textContent = String(message == null ? '' : message);
+        if (inpEl) {
+          inpEl.classList.toggle('d-none', !isPrompt);
+          if (isPrompt) {
+            inpEl.type = opts.inputType || 'text';
+            inpEl.placeholder = opts.placeholder || '';
+            inpEl.value = opts.defaultValue != null ? String(opts.defaultValue) : '';
+          }
+        }
+        if (okBtn) {
+          okBtn.textContent = opts.okLabel || 'OK';
+          okBtn.className = 'btn btn-sm ' + (opts.okClass || _variantBtn(variant));
+        }
+        if (cancelBtn) {
+          cancelBtn.textContent = opts.cancelLabel || 'Cancel';
+          cancelBtn.classList.toggle('d-none', !(isConfirm || isPrompt));
+        }
+        var settled = false;
+        var modal = window.bootstrap.Modal.getOrCreateInstance(el, { backdrop: 'static', keyboard: true });
+        function finish(val) {
+          if (settled) return;
+          settled = true;
+          okBtn.removeEventListener('click', onOk);
+          cancelBtn.removeEventListener('click', onCancel);
+          closeBtn.removeEventListener('click', onCancel);
+          if (inpEl) inpEl.removeEventListener('keydown', onKey);
+          el.removeEventListener('shown.bs.modal', onShown);
+          el.removeEventListener('hidden.bs.modal', onHidden);
+          modal.hide();
+          resolve(val);
+        }
+        function onOk() {
+          finish(isPrompt ? (inpEl ? inpEl.value : '') : (isConfirm ? true : undefined));
+        }
+        function onCancel() {
+          finish(isPrompt ? null : (isConfirm ? false : undefined));
+        }
+        function onKey(ev) {
+          if (isPrompt && ev.key === 'Enter') { ev.preventDefault(); onOk(); }
+        }
+        function onShown() {
+          if (isPrompt && inpEl) { try { inpEl.focus(); inpEl.select(); } catch (_e) {} }
+        }
+        function onHidden() {
+          if (!settled) { settled = true; resolve(isPrompt ? null : (isConfirm ? false : undefined)); }
+        }
+        okBtn.addEventListener('click', onOk);
+        cancelBtn.addEventListener('click', onCancel);
+        closeBtn.addEventListener('click', onCancel);
+        if (inpEl) inpEl.addEventListener('keydown', onKey);
+        el.addEventListener('shown.bs.modal', onShown);
+        el.addEventListener('hidden.bs.modal', onHidden);
+        modal.show();
+      });
+    });
+    _dialogQueue = p.catch(function () {});
+    return p;
+  }
+  if (typeof window.uiAlert !== 'function') {
+    window.uiAlert = function (message, opts) { return _openDialog('alert', message, opts); };
+  }
+  if (typeof window.uiConfirm !== 'function') {
+    window.uiConfirm = function (message, opts) { return _openDialog('confirm', message, opts); };
+  }
+  if (typeof window.uiPrompt !== 'function') {
+    window.uiPrompt = function (message, opts) { return _openDialog('prompt', message, opts); };
+  }
+  if (typeof window.showToast !== 'function') {
+    window.showToast = function (msg, type) {
+      var wrap = document.getElementById('globalToastWrap');
+      if (!wrap) return;
+      var t = String(type || 'info').toLowerCase();
+      var bg = '#1e1b4b';
+      if (t === 'success') bg = '#059669';
+      else if (t === 'danger' || t === 'error') bg = '#dc2626';
+      else if (t === 'warning') bg = '#d97706';
+      else if (t === 'info') bg = '#2563eb';
+      var item = document.createElement('div');
+      item.style.cssText = 'pointer-events:auto;padding:9px 15px;border-radius:10px;color:#fff;font-size:0.83rem;font-weight:600;box-shadow:0 8px 24px rgba(15,23,42,.24);background:' + bg + ';transition:opacity .2s ease,transform .2s ease;opacity:0;transform:translateY(8px);max-width:100%;word-break:break-word;';
+      item.innerHTML = String(msg == null ? '' : msg);
+      wrap.appendChild(item);
+      requestAnimationFrame(function () {
+        item.style.opacity = '1';
+        item.style.transform = 'translateY(0)';
+      });
+      setTimeout(function () {
+        item.style.opacity = '0';
+        item.style.transform = 'translateY(6px)';
+        setTimeout(function () { if (item.parentNode) item.remove(); }, 220);
+      }, 3200);
+    };
+  }
+}());
+</script>
+<script>
+(function () {
+  try {
+    if (window.HTMLScriptElement && typeof HTMLScriptElement.supports === 'function' && HTMLScriptElement.supports('speculationrules')) {
+      var sr = document.createElement('script');
+      sr.type = 'speculationrules';
+      sr.textContent = JSON.stringify({
+        prefetch: [
+          {
+            where: {
+              and: [
+                { or: [
+                  { href_matches: '/admin/*' },
+                  { href_matches: '/super/*' },
+                  { href_matches: '/*/admin/*' }
+                ]},
+                { not: { href_matches: '*logout*' } },
+                { not: { href_matches: '*/api/*' } },
+                { not: { href_matches: '*download*' } },
+                { not: { href_matches: '*export*' } }
+              ]
+            },
+            eagerness: 'moderate'
+          }
+        ]
+      });
+      document.head.appendChild(sr);
+    }
+  } catch (_e) {}
+
+  // Track page-owned intervals so leaving a page stops its stale polling cleanly
+  var _nativeSetInterval = window.setInterval.bind(window);
+  var _nativeClearInterval = window.clearInterval.bind(window);
+  window._pjaxIntervals = new Set();
+  window._pjaxExecuting = false;
+  window.setInterval = function () {
+    var id = _nativeSetInterval.apply(window, arguments);
+    if (window._pjaxExecuting) window._pjaxIntervals.add(id);
+    return id;
+  };
+  window.clearInterval = function (id) {
+    window._pjaxIntervals.delete(id);
+    return _nativeClearInterval(id);
+  };
+
+  // Mark initial extra_css style tags so soft-nav can replace them cleanly
+  try {
+    var head = document.head;
+    var walker = document.createTreeWalker(head, NodeFilter.SHOW_COMMENT, null, false);
+    var cNode, startNode = null;
+    while ((cNode = walker.nextNode())) {
+      if ((cNode.nodeValue || '').trim() === 'PJAX_CSS_START') { startNode = cNode; break; }
+    }
+    if (startNode) {
+      var sib = startNode.nextSibling;
+      while (sib) {
+        if (sib.nodeType === 8 && (sib.nodeValue || '').trim() === 'PJAX_CSS_END') break;
+        if (sib.nodeType === 1 && (sib.tagName === 'STYLE' || sib.tagName === 'LINK')) {
+          sib.setAttribute('data-pjax-style', '1');
+        }
+        sib = sib.nextSibling;
+      }
+    }
+  } catch (_e) {}
+
+  // Instant visual progress bar (shown only if fetch takes > 70ms)
+  var bar = document.createElement('div');
+  bar.id = 'nav-progress-bar';
+  bar.setAttribute('aria-hidden', 'true');
+  if (document.body) document.body.appendChild(bar);
+  var barDelayTimer = null;
+  var barResetTimer = null;
+  function showBar() {
+    if (barResetTimer) clearTimeout(barResetTimer);
+    if (barDelayTimer) clearTimeout(barDelayTimer);
+    barDelayTimer = setTimeout(function () {
+      bar.classList.remove('is-done');
+      bar.style.transform = 'scaleX(0)';
+      bar.style.opacity = '1';
+      requestAnimationFrame(function () { bar.classList.add('is-loading'); });
+    }, 70);
+  }
+  function finishBar() {
+    if (barDelayTimer) { clearTimeout(barDelayTimer); barDelayTimer = null; }
+    if (bar.classList.contains('is-loading')) {
+      bar.classList.remove('is-loading');
+      bar.classList.add('is-done');
+      barResetTimer = setTimeout(function () {
+        bar.classList.remove('is-done');
+        bar.style.removeProperty('transform');
+        bar.style.removeProperty('opacity');
+      }, 220);
+    } else {
+      bar.classList.remove('is-loading', 'is-done');
+      bar.style.removeProperty('transform');
+      bar.style.removeProperty('opacity');
+    }
+  }
+
+  // Background warm HTML cache for instant 0ms invisible page switches
+  var htmlCache = new Map();
+  var CACHE_TTL_MS = 45000;
+  var activeAbort = null;
+  var _bgQueue = [];
+  var _bgActive = 0;
+
+  window.invalidatePjaxCache = function () {
+    htmlCache.clear();
+  };
+
+  function _normPath(urlStr) {
+    try {
+      var u = new URL(urlStr, window.location.origin);
+      return u.pathname + u.search;
+    } catch (_e) { return ''; }
+  }
+  function _isSoftEligible(href) {
+    if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return false;
+    var low = href.toLowerCase();
+    if (low.indexOf('logout') !== -1 || low.indexOf('/api/') !== -1 ||
+        low.indexOf('download') !== -1 || low.indexOf('export') !== -1 ||
+        low.indexOf('/store') !== -1 || low.indexOf('/hosting') !== -1) return false;
+    try {
+      var u = new URL(href, window.location.origin);
+      if (u.origin !== window.location.origin) return false;
+      var p = u.pathname;
+      return (p.indexOf('/admin/') !== -1 || p.indexOf('/super/') !== -1);
+    } catch (_e) { return false; }
+  }
+  function prefetchUrl(href, force) {
+    if (!_isSoftEligible(href)) return;
+    var key = _normPath(href);
+    if (!key || key === (window.location.pathname + window.location.search)) return;
+    var cached = htmlCache.get(key);
+    if (!force && cached && (Date.now() - cached.ts) < CACHE_TTL_MS) return;
+    if (cached && cached.pending) return;
+    htmlCache.set(key, { ts: Date.now(), html: cached ? cached.html : null, pending: true });
+    fetch(key, { credentials: 'same-origin', headers: { 'X-Soft-Nav': '1', 'X-Bg-Prefetch': '1' } })
+      .then(function (r) {
+        var ct = (r.headers.get('content-type') || '').toLowerCase();
+        if (!r.ok || r.redirected || ct.indexOf('text/html') === -1) {
+          if (!cached || !cached.html) htmlCache.delete(key);
+          return null;
+        }
+        return r.text();
+      })
+      .then(function (html) {
+        if (html) htmlCache.set(key, { ts: Date.now(), html: html, pending: false });
+        else if (!cached || !cached.html) htmlCache.delete(key);
+      })
+      .catch(function () {
+        if (!cached || !cached.html) htmlCache.delete(key);
+      });
+  }
+
+  function _pumpBgQueue() {
+    while (_bgActive < 2 && _bgQueue.length) {
+      var nextHref = _bgQueue.shift();
+      var key = _normPath(nextHref);
+      if (!key) continue;
+      var cur = htmlCache.get(key);
+      if (cur && cur.html && (Date.now() - cur.ts) < CACHE_TTL_MS) continue;
+      _bgActive++;
+      (function (h, k) {
+        fetch(k, { credentials: 'same-origin', headers: { 'X-Soft-Nav': '1', 'X-Bg-Prefetch': '1' } })
+          .then(function (r) {
+            var ct = (r.headers.get('content-type') || '').toLowerCase();
+            if (!r.ok || r.redirected || ct.indexOf('text/html') === -1) return null;
+            return r.text();
+          })
+          .then(function (html) {
+            if (html) htmlCache.set(k, { ts: Date.now(), html: html, pending: false });
+          })
+          .catch(function () {})
+          .finally(function () {
+            _bgActive--;
+            if (_bgQueue.length) setTimeout(_pumpBgQueue, 120);
+          });
+      })(nextHref, key);
+    }
+  }
+
+  function _scheduleSidebarPreload() {
+    var links = document.querySelectorAll('#sidebar a[href]');
+    var seen = new Set();
+    links.forEach(function (a) {
+      var h = a.getAttribute('href') || '';
+      if (!h || a.getAttribute('target') === '_blank' || !_isSoftEligible(h)) return;
+      var k = _normPath(h);
+      if (!k || k === (window.location.pathname + window.location.search) || seen.has(k)) return;
+      seen.add(k);
+      _bgQueue.push(h);
+    });
+    if (_bgQueue.length) _pumpBgQueue();
+  }
+
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(_scheduleSidebarPreload, { timeout: 1400 });
+  } else {
+    setTimeout(_scheduleSidebarPreload, 900);
+  }
+
+  // Automatically clear stale preloaded HTML after any data-changing API call
+  try {
+    if (typeof window.apiFetch === 'function' && !window.apiFetch._pjaxWrapped) {
+      var _origApiFetch = window.apiFetch;
+      var _wrapped = function (url, opts) {
+        var method = String((opts && opts.method) || 'GET').toUpperCase();
+        var p = _origApiFetch.call(this, url, opts);
+        if (method !== 'GET' && method !== 'HEAD') {
+          p.then(function (res) {
+            if (res && res.ok) htmlCache.clear();
+          }).catch(function () {});
+        }
+        return p;
+      };
+      _wrapped._pjaxWrapped = true;
+      window.apiFetch = _wrapped;
+    }
+  } catch (_e) {}
+
+  function _syncSidebarActive(pathname) {
+    var links = document.querySelectorAll('#sidebar a[href]');
+    var norm = pathname.replace(/^\/[ct]\/[^\/]+/, '');
+    var best = null;
+    links.forEach(function (el) {
+      el.classList.remove('active');
+      var h = el.getAttribute('href') || '';
+      if (h === '#' || h.indexOf('javascript:') === 0) return;
+      try {
+        var ep = new URL(h, window.location.origin).pathname.replace(/^\/[ct]\/[^\/]+/, '');
+        if (ep === norm) best = el;
+        else if (norm.indexOf('/super/vps-hosting') === 0 && ep === '/super/nodes') best = el;
+        else if (norm.indexOf('/super/install') === 0 && ep === '/super/owner') best = el;
+      } catch (_e) {}
+    });
+    if (best) best.classList.add('active');
+    var sub = document.getElementById('settings-sub');
+    var tg = document.getElementById('settings-toggle');
+    if (norm.indexOf('/admin/settings') !== -1) {
+      if (sub) sub.style.display = '';
+      if (tg) tg.classList.add('active');
+    } else {
+      if (sub) sub.style.display = 'none';
+      if (tg) tg.classList.remove('active');
+    }
+    var sbb = document.getElementById('sidebar-backdrop');
+    if (sbb) sbb.classList.remove('show');
+    var sb = document.getElementById('sidebar');
+    if (sb) sb.classList.remove('open');
+  }
+
+  function _safeRewriteTopLevelLetConst(src) {
+    // Only rewrite column-0 top-level const/let declarations so revisiting a page
+    // via soft-nav never throws SyntaxError: Identifier has already been declared.
+    return src.replace(/^(const|let)(\s+[A-Za-z_$][\w$]*)/gm, 'var$2');
+  }
+
+  function _applyHtmlSwap(targetUrl, html, pushHist) {
+    var parser = new DOMParser();
+    var doc = parser.parseFromString(html, 'text/html');
+    var newContent = doc.getElementById('content');
+    var curContent = document.getElementById('content');
+    if (!newContent || !curContent) {
+      window.location.href = targetUrl;
+      return;
+    }
+
+    // 1) Stop stale page intervals & dismiss any open modals/backdrops
+    try {
+      window._pjaxIntervals.forEach(function (id) { _nativeClearInterval(id); });
+      window._pjaxIntervals.clear();
+    } catch (_e) {}
+    try { if (typeof window.clearAllBackdrops === 'function') window.clearAllBackdrops(true); } catch (_e) {}
+    document.querySelectorAll('[data-pjax-modal="1"]').forEach(function (m) { m.remove(); });
+
+    // 2) Swap page-specific <style> blocks (base.html style stays mounted -> 0 blink!)
+    document.head.querySelectorAll('[data-pjax-style="1"]').forEach(function (s) { s.remove(); });
+    var cssMatch = html.match(/<!--\s*PJAX_CSS_START\s*-->([\s\S]*?)<!--\s*PJAX_CSS_END\s*-->/);
+    if (cssMatch && cssMatch[1].trim()) {
+      var tmpHead = document.createElement('div');
+      tmpHead.innerHTML = cssMatch[1];
+      Array.prototype.slice.call(tmpHead.querySelectorAll('style, link[rel="stylesheet"]')).forEach(function (el) {
+        el.setAttribute('data-pjax-style', '1');
+        document.head.appendChild(el);
+      });
+    }
+
+    // 3) Update title, topbar title, URL history & sidebar highlight
+    document.title = doc.title || document.title;
+    var newTopTitle = doc.querySelector('#topbar .page-title');
+    var curTopTitle = document.querySelector('#topbar .page-title');
+    if (newTopTitle && curTopTitle) curTopTitle.textContent = newTopTitle.textContent;
+
+    var parsedU = new URL(targetUrl, window.location.origin);
+    if (pushHist) {
+      window.history.pushState({ pjax: true, url: parsedU.pathname + parsedU.search + parsedU.hash }, '', parsedU.pathname + parsedU.search + parsedU.hash);
+    }
+    _syncSidebarActive(parsedU.pathname);
+
+    // 4) Atomic content swap (opaque background -> zero flash, zero overlap)
+    curContent.innerHTML = newContent.innerHTML;
+    // Strip inline script tags inside #content so we execute them in controlled order
+    var contentInlineScripts = Array.prototype.slice.call(curContent.querySelectorAll('script')).map(function (s) {
+      var info = { src: s.getAttribute('src'), code: s.textContent || '' };
+      s.parentNode.removeChild(s);
+      return info;
+    });
+
+    // Move newly mounted page modals to document.body (tagged for cleanup on next nav)
+    curContent.querySelectorAll('.modal').forEach(function (m) {
+      if (m.id === 'globalUiDialogModal' || m.id === 'saasWorkspaceModal' || m.id === 'userStorePreviewModal') return;
+      m.setAttribute('data-pjax-modal', '1');
+      document.body.appendChild(m);
+    });
+
+    // 5) Extract & mount extra_js HTML (e.g. modals) + run scripts cleanly
+    var jsMatch = html.match(/<!--\s*PJAX_JS_START\s*-->([\s\S]*?)<!--\s*PJAX_JS_END\s*-->/);
+    var scriptsToRun = contentInlineScripts.slice();
+    if (jsMatch && jsMatch[1].trim()) {
+      var tmpJs = document.createElement('div');
+      tmpJs.innerHTML = jsMatch[1];
+      // Mount any modal elements defined inside extra_js (skip persistent global modals)
+      Array.prototype.slice.call(tmpJs.querySelectorAll('.modal')).forEach(function (m) {
+        if (m.id && document.getElementById(m.id)) return;
+        m.setAttribute('data-pjax-modal', '1');
+        document.body.appendChild(m);
+      });
+      Array.prototype.slice.call(tmpJs.querySelectorAll('script')).forEach(function (s) {
+        scriptsToRun.push({ src: s.getAttribute('src'), code: s.textContent || '' });
+      });
+    }
+
+    // Ensure page-specific external scripts (e.g. Chart.js on Dashboard) load before inline scripts
+    var externalSrcs = [];
+    scriptsToRun.forEach(function (item) {
+      if (!item.src) return;
+      try {
+        var absSrc = new URL(item.src, window.location.href).href;
+        var already = Array.prototype.some.call(document.scripts, function (sc) {
+          return sc.src && (sc.src === absSrc || sc.getAttribute('src') === item.src);
+        });
+        if (!already && externalSrcs.indexOf(absSrc) === -1) externalSrcs.push(absSrc);
+      } catch (_e) {}
+    });
+    function _loadExtScripts(list) {
+      return list.reduce(function (p, src) {
+        return p.then(function () {
+          return new Promise(function (resolve) {
+            var s = document.createElement('script');
+            s.src = src;
+            s.async = false;
+            s.setAttribute('data-pjax-vendor', '1');
+            var done = false;
+            function finish() { if (!done) { done = true; resolve(); } }
+            s.onload = finish;
+            s.onerror = finish;
+            setTimeout(finish, 4000);
+            document.head.appendChild(s);
+          });
+        });
+      }, Promise.resolve());
+    }
+    function _finishSwapAfterScripts() {
+      window._pjaxExecuting = true;
+      try {
+        scriptsToRun.forEach(function (item) {
+          if (item.src) return;
+          var code = (item.code || '').trim();
+          if (!code) return;
+          // Skip super_base duplicate workspace-modal bootstrap if already loaded
+          if (code.indexOf('copyWorkspaceShareUrl') !== -1 && window.__superBaseMounted) return;
+          if (code.indexOf('copyWorkspaceShareUrl') !== -1) window.__superBaseMounted = true;
+          var el = document.createElement('script');
+          el.setAttribute('data-pjax-ran', '1');
+          el.textContent = _safeRewriteTopLevelLetConst(code);
+          document.body.appendChild(el);
+          el.parentNode.removeChild(el);
+        });
+      } catch (err) {
+        window._pjaxExecuting = false;
+        console.warn('[soft-nav] script fallback:', err);
+        window.location.href = targetUrl;
+        return;
+      }
+      window._pjaxExecuting = false;
+    }
+    function _postSwapHooks() {
+      try {
+        if (typeof window.i18nApply === 'function') window.i18nApply(curContent);
+        else if (typeof window.translatePage === 'function') window.translatePage();
+      } catch (_e) {}
+      try { if (window.LiveUpdater && typeof window.LiveUpdater.restart === 'function') window.LiveUpdater.restart(); } catch (_e) {}
+      var hName = (parsedU.hash || '').replace(/^#/, '');
+      if (hName && parsedU.pathname.replace(/^\/[ct]\/[^\/]+/, '') === '/admin/settings' && typeof window.switchTab === 'function') {
+        setTimeout(function () {
+          try { window.switchTab(hName); } catch (_e) {}
+        }, 40);
+      }
+    }
+    if (externalSrcs.length) {
+      _loadExtScripts(externalSrcs).then(function () {
+        _finishSwapAfterScripts();
+        _postSwapHooks();
+      });
+    } else {
+      _finishSwapAfterScripts();
+      _postSwapHooks();
+    }
+
+    // 6) Apply translations, scroll top, handle hash tab if present
+    try {
+      if (typeof window.i18nApply === 'function') window.i18nApply(curContent);
+      else if (typeof window.translatePage === 'function') window.translatePage();
+    } catch (_e) {}
+    if (parsedU.hash) {
+      try {
+        var hEl = document.querySelector(parsedU.hash);
+        if (hEl) hEl.scrollIntoView({ block: 'start' });
+        else window.scrollTo(0, 0);
+      } catch (_e) { window.scrollTo(0, 0); }
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }
+
+  window.softNavigate = function (href, pushHist) {
+    if (pushHist === undefined) pushHist = true;
+    if (!_isSoftEligible(href)) {
+      window.location.href = href;
+      return;
+    }
+    var targetU;
+    try { targetU = new URL(href, window.location.origin); } catch (_e) { window.location.href = href; return; }
+    var fullKey = targetU.pathname + targetU.search;
+    var fullUrl = targetU.pathname + targetU.search + targetU.hash;
+
+    if (activeAbort) { try { activeAbort.abort(); } catch (_e) {} activeAbort = null; }
+
+    var cached = htmlCache.get(fullKey);
+    if (cached && cached.html) {
+      _applyHtmlSwap(fullUrl, cached.html, pushHist);
+      finishBar();
+      // Silently revalidate in the background so future visits stay live
+      if ((Date.now() - cached.ts) > 8000) prefetchUrl(fullKey, true);
+      return;
+    }
+
+    showBar();
+    activeAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    fetch(fullKey, {
+      credentials: 'same-origin',
+      headers: { 'X-Soft-Nav': '1' },
+      signal: activeAbort ? activeAbort.signal : undefined
+    })
+      .then(function (r) {
+        var ct = (r.headers.get('content-type') || '').toLowerCase();
+        if (!r.ok || r.redirected || ct.indexOf('text/html') === -1) {
+          window.location.href = fullUrl;
+          return null;
+        }
+        return r.text();
+      })
+      .then(function (html) {
+        activeAbort = null;
+        if (!html) return;
+        htmlCache.set(fullKey, { ts: Date.now(), html: html, pending: false });
+        _applyHtmlSwap(fullUrl, html, pushHist);
+        finishBar();
+      })
+      .catch(function (err) {
+        activeAbort = null;
+        if (err && err.name === 'AbortError') return;
+        finishBar();
+        window.location.href = fullUrl;
+      });
+  };
+
+  document.addEventListener('pointerenter', function (ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest('#sidebar a[href], #topbar a[href], a[data-soft-nav]') : null;
+    if (a && a.getAttribute('target') !== '_blank') prefetchUrl(a.getAttribute('href'));
+  }, true);
+  document.addEventListener('focusin', function (ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest('#sidebar a[href], a[data-soft-nav]') : null;
+    if (a && a.getAttribute('target') !== '_blank') prefetchUrl(a.getAttribute('href'));
+  }, true);
+
+  document.addEventListener('click', function (ev) {
+    if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    var a = ev.target && ev.target.closest ? ev.target.closest('#sidebar a[href], #topbar a[href], .pgs-item[href], #content a[href]') : null;
+    if (!a || a.getAttribute('target') === '_blank' || a.hasAttribute('download')) return;
+    var href = a.getAttribute('href') || '';
+    if (!_isSoftEligible(href)) return;
+    try {
+      var u = new URL(href, window.location.origin);
+      if (u.pathname === window.location.pathname && u.search === window.location.search) {
+        if (u.hash && window.location.pathname.indexOf('/admin/settings') !== -1) return; // let settings hash switch tab
+        ev.preventDefault();
+        return;
+      }
+      ev.preventDefault();
+      window.softNavigate(href, true);
+    } catch (_e) {}
+  });
+
+  window.addEventListener('popstate', function () {
+    var cur = window.location.pathname + window.location.search + window.location.hash;
+    if (_isSoftEligible(cur)) window.softNavigate(cur, false);
+    else window.location.reload();
+  });
+  window.addEventListener('pageshow', finishBar);
+}());
 </script>
 <script src="{{ url_for('static', filename='i18n.js') }}?v=1"></script>
 </body>

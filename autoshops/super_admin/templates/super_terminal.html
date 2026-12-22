@@ -176,7 +176,7 @@
 {% block extra_js %}
 {{ super() }}
 <script>
-const QUICK_CATS = {
+var QUICK_CATS = {
   system: [
     ['uname -a', 'Kernel / OS'],
     ['lscpu | head -n 16', 'CPU Specs'],
@@ -237,14 +237,14 @@ const QUICK_CATS = {
   ],
 };
 
-let ACTIVE_CAT = 'system';
-let CMD_HISTORY = [];
-let HIST_IDX = -1;
-let CURRENT_CWD = '';
-let BUSY = false;
-let NODES_CACHE = [];
-let INITIAL_NODE_PARAM = (new URLSearchParams(window.location.search).get('node') || '').trim();
-let INITIAL_NODE_APPLIED = false;
+var ACTIVE_CAT = 'system';
+var CMD_HISTORY = [];
+var HIST_IDX = -1;
+var CURRENT_CWD = '';
+var BUSY = false;
+var NODES_CACHE = [];
+var INITIAL_NODE_PARAM = (new URLSearchParams(window.location.search).get('node') || '').trim();
+var INITIAL_NODE_APPLIED = false;
 
 function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 
@@ -487,7 +487,7 @@ async function installRuntimeFromTerm(runtimeId, label){
 }
 
 async function termRestart(mode){
-  if(mode === 'panel' && !confirm('Reload server panel now?')) return;
+  if(mode === 'panel' && !await uiConfirm('Reload server panel now?', {title:'Reload Panel', okLabel:'Reload', okClass:'btn-warning'})) return;
   appendLog('Sending ' + mode + ' restart signal...', 'wt-mut');
   try{
     const r = await window.apiFetch('/admin/api/server/restart-panel', {

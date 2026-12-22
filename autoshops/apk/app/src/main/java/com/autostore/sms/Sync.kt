@@ -1,4 +1,4 @@
-﻿package com.autostore.sms
+package com.autostore.sms
 
 import android.content.Context
 import org.json.JSONObject
@@ -62,8 +62,9 @@ object Sync {
                     .put("time",       fmt(s.time))
                     .put("receivedAt", s.time)
                     .put("used",       false)
-                    .put("trx",        s.trx)
-                    .put("key",        readerKey)
+                    .put("trx",         s.trx)
+                    .put("key",         readerKey)
+                    .put("app_version", "1.2")
                 try {
                     Api.putIfAbsent("sms_inbox/${s.trx}", json.toString(), webhookUrl, signKey)
                     Store.update(ctx, s.id) { it.uploaded = true }

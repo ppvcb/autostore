@@ -1,0 +1,223 @@
+{
+  "settings": {
+    "welcome": "আসসালামু আলাইকুম {name} ! 👋\n\nআমাদের শপে আপনাকে স্বাগতম! নিচ থেকে যে কোনো অপশন সিলেক্ট করুন:",
+    "min_deposit": 10.0,
+    "dollar_rate": 127.0,
+    "history_channel": "",
+    "order_channel": "",
+    "deposit_channel": "",
+    "admin_username": "",
+    "currency": "USDT",
+    "maintenance": false,
+    "maintenance_text": "🛠️ বটটি এখন মেইনটেন্যান্সে আছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+    "backup_enabled": true,
+    "backup_chat": "",
+    "backup_interval_hours": 24,
+    "backup_keep": 7,
+    "backup_last": 0,
+    "late_claim_minutes": 1440,
+    "payment_methods_config": {
+      "bkash": {
+        "label": "💗 bKash",
+        "name": "bKash",
+        "emoji": "💗",
+        "icon": "6237975191784266396",
+        "currency": "BDT",
+        "kind": "number",
+        "account_type": "Personal (Send Money)",
+        "account": "01XXXXXXXXX",
+        "note": "💡 Send the money to this bKash personal number (Send Money), then give the TrxID and the screenshot.",
+        "on": true,
+        "email": "",
+        "category": "local"
+      },
+      "nagad": {
+        "label": "🧡 Nagad",
+        "name": "Nagad",
+        "emoji": "🧡",
+        "icon": "6235336389647407554",
+        "currency": "BDT",
+        "kind": "number",
+        "account_type": "Personal (Send Money)",
+        "account": "01XXXXXXXXX",
+        "note": "💡 Send the money to this Nagad personal number (Send Money), then give the TrxID and the screenshot.",
+        "on": true,
+        "email": "",
+        "category": "local"
+      },
+      "rocket": {
+        "label": "🚀 Rocket",
+        "name": "Rocket",
+        "emoji": "🚀",
+        "icon": "6152466352880754888",
+        "currency": "BDT",
+        "kind": "number",
+        "account_type": "Personal (Send Money)",
+        "account": "01XXXXXXXXX",
+        "note": "💡 Send the money to this Rocket personal number (Send Money), then give the TrxID and the screenshot.",
+        "on": true,
+        "email": "",
+        "category": "local"
+      },
+      "usdt": {
+        "label": "🟡 Binance Pay",
+        "name": "Binance Pay",
+        "emoji": "🟡",
+        "icon": "6152433968827344079",
+        "currency": "USD",
+        "kind": "wallet",
+        "category": "crypto",
+        "account_type": "Binance Pay ID",
+        "account": "123456789",
+        "email": "",
+        "network": "TRC20 / BEP20",
+        "trx_label": "Binance Pay Order ID",
+        "trx_digits": [
+          18,
+          20
+        ],
+        "note": "💡 Send USDT to this Binance Pay ID or Email, then enter the Order ID and upload screenshot.",
+        "on": true
+      },
+      "bitget": {
+        "label": "💎 Bitget",
+        "name": "Bitget",
+        "emoji": "⚡",
+        "currency": "USD",
+        "kind": "wallet",
+        "category": "crypto",
+        "account_type": "Bitget Pay ID",
+        "account": "",
+        "email": "",
+        "network": "Bitget Pay / UID",
+        "note": "💡 Send USDT via Bitget Pay ID or UID, then submit your Order ID and screenshot.",
+        "on": true
+      },
+      "gateio": {
+        "label": "🔴 Gate.io",
+        "name": "Gate.io",
+        "emoji": "🌐",
+        "currency": "USD",
+        "kind": "wallet",
+        "category": "crypto",
+        "account_type": "Gate.io Pay ID",
+        "account": "",
+        "email": "",
+        "network": "GatePay / UID",
+        "note": "💡 Send USDT via Gate.io Pay ID or UID, then submit your Transaction ID and screenshot.",
+        "on": true
+      },
+      "usdt_trc20": {
+        "label": "₮ WEB3 (USDT TRC20)",
+        "name": "WEB3 (USDT TRC20)",
+        "emoji": "💚",
+        "currency": "USD",
+        "kind": "wallet",
+        "category": "crypto",
+        "account_type": "TRC20 Address",
+        "account": "",
+        "email": "",
+        "network": "TRON (TRC20)",
+        "note": "💡 Send USDT on TRON (TRC20) network only, then enter your TxID / Hash.",
+        "on": true
+      },
+      "bitcoin": {
+        "label": "₿ WEB3 (Bitcoin)",
+        "name": "WEB3 (Bitcoin)",
+        "emoji": "₿",
+        "currency": "USD",
+        "kind": "wallet",
+        "category": "crypto",
+        "account_type": "Bitcoin Address",
+        "account": "",
+        "email": "",
+        "network": "Bitcoin Network",
+        "note": "💡 Send BTC to this address, then enter your Transaction Hash.",
+        "on": true
+      }
+    },
+    "force_join_channels": [],
+    "icons": {},
+    "fake_mode": false,
+    "fake_total": 1000,
+    "business_enabled": true,
+    "business_min_qty": 1000,
+    "business_discount": 10.0,
+    "business_packs": [
+      1000,
+      2000,
+      3000,
+      10000
+    ],
+    "tools_2fa_enabled": true,
+    "tools_proxy_enabled": true,
+    "tools_number_enabled": true,
+    "redeem_enabled": true,
+    "referral_enabled": true,
+    "referral_commission": 5.0,
+    "trusted_mail_api_url": "",
+    "trusted_mail_api_key": "",
+    "trusted_mail_domain": "",
+    "web_store_url": "https://ais-pre-4gelbxmgmnveifp7z4su6e-43453002613.asia-east1.run.app/s/alphrr6d",
+    "ai_agent": {
+      "provider": "gemini",
+      "api_key": "",
+      "model": "gemini-2.0-flash",
+      "system_prompt": "",
+      "base_url": "",
+      "enabled": false,
+      "active_model": ""
+    },
+    "ai_models": [],
+    "shop_name": "AlphaShop"
+  },
+  "categories": [
+    {
+      "id": "vpn",
+      "name": "ALL VPN",
+      "emoji": "🔑",
+      "on": true
+    },
+    {
+      "id": "mail",
+      "name": "Trusted Mail",
+      "emoji": "✉️",
+      "on": true
+    },
+    {
+      "id": "proxy",
+      "name": "Proxy",
+      "emoji": "🧿",
+      "on": true
+    }
+  ],
+  "users": {},
+  "products": [],
+  "deposits": [],
+  "jobs": [],
+  "broadcasts": [],
+  "dead_users": [],
+  "backups": [],
+  "orders": [],
+  "admins": [
+    7672601379
+  ],
+  "helpers": [],
+  "approvals": [],
+  "proxies": [],
+  "counters": {
+    "product": 0,
+    "user": 0
+  },
+  "promo_codes": [],
+  "live_activity": [],
+  "security_log": [
+    {
+      "ts": 1797915542.2845066,
+      "event": "auth.login",
+      "detail": "Signed in as admin",
+      "ip": "127.0.0.1",
+      "actor": "admin"
+    }
+  ]
+}

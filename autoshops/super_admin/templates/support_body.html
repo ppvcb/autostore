@@ -51,6 +51,11 @@
         </div>
 
         <div class="px-3 py-2 border-top" style="background:#fff;">
+          <div id="sup-qr-bar" class="d-flex align-items-center gap-1 flex-wrap mb-2" style="min-height:24px;">
+            <span class="text-muted" style="font-size:0.72rem;"><i class="fa-solid fa-bolt me-1"></i>Quick:</span>
+            <span id="sup-qr-list" class="d-inline-flex gap-1 flex-wrap"></span>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.7rem;" onclick="addQuickReplyPrompt()" title="Add quick reply">+ Add</button>
+          </div>
           <div class="d-flex gap-2 align-items-end flex-wrap">
             <button class="btn btn-sm btn-outline-secondary flex-shrink-0"
                     onclick="document.getElementById('sup-file').click()"

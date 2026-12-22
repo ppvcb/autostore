@@ -11,35 +11,72 @@
     <h4 class="mb-1 fw-bold"><i class="fa-solid fa-bolt me-2"></i>Control Center</h4>
     <p class="mb-0 opacity-75" style="font-size:0.92rem;">Auto Store Admin Dashboard — Everything at a glance</p>
   </div>
-  <div class="d-flex align-items-center gap-3 flex-wrap">
-    <span class="badge d-flex align-items-center gap-2 px-3 py-2"
-          style="background:rgba(255,255,255,0.18);font-size:0.85rem;border-radius:999px;">
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <span class="badge d-flex align-items-center gap-2 px-3 py-2 text-nowrap"
+          style="background:rgba(255,255,255,0.18);font-size:0.82rem;border-radius:999px;"
+          title="Storefront is online and dashboard refreshes automatically">
       <span style="width:8px;height:8px;background:#06d6a0;border-radius:50%;display:inline-block;animation:liveBlip 1.4s ease-in-out infinite;"></span>
       Store is Live
     </span>
     <!-- Auto Payment / SMS forwarder online status — live-polled by loadSummary -->
-    <span class="badge d-flex align-items-center gap-2 px-3 py-2" id="dash-sms-badge"
+    <span class="badge d-flex align-items-center gap-2 px-3 py-2 text-nowrap" id="dash-sms-badge"
           style="background:rgba(255,255,255,0.10);font-size:0.78rem;border-radius:999px;"
           title="Auto Payment APK connection status">
       <span id="dash-sms-dot" style="width:8px;height:8px;background:#888;border-radius:50%;display:inline-block;"></span>
       <span id="dash-sms-label">Auto Payment…</span>
     </span>
-    <!-- Static "Live" pill — the dashboard data live-polls on a 3s timer
-         (1500ms while work is pending); no timestamp, no spinner, no timer UI. -->
-    <span class="badge d-flex align-items-center gap-2 px-3 py-2"
-          style="background:rgba(6,214,160,0.18);font-size:0.78rem;border-radius:999px;border:1px solid rgba(6,214,160,0.35);cursor:default;"
-          title="Dashboard data live-refreshes automatically">
-      <span style="width:8px;height:8px;background:#06d6a0;border-radius:50%;display:inline-block;animation:liveBlip 1.4s ease-in-out infinite;"></span>
-      Live
-    </span>
-    <a href="{{ panel_prefix() }}/admin/bot" class="btn btn-sm"
+    <a href="{{ panel_prefix() }}/admin/bot" class="btn btn-sm text-nowrap"
        style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.3);">
       <i class="fa-solid fa-robot me-1"></i>Bot Server
     </a>
-    <a href="{{ panel_prefix() }}/admin/settings" class="btn btn-sm"
+    <a href="{{ panel_prefix() }}/admin/settings" class="btn btn-sm text-nowrap"
        style="background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);">
       <i class="fa-solid fa-gear me-1"></i>Settings
     </a>
+  </div>
+</div>
+
+<!-- Quick Actions Command Dock + Live Store Sync Strip -->
+<div class="card border-0 shadow-sm mb-3" style="border-radius:16px;border:1px solid rgba(103,61,230,.12) !important;">
+  <div class="card-body py-2 px-3">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="fw-bold small" style="color:#3a0ca3;"><i class="fa-solid fa-layer-group me-1"></i>Quick Actions</span>
+        <a href="{{ panel_prefix() }}/admin/products" data-soft-nav class="btn btn-sm btn-outline-primary py-1 px-2" style="font-size:0.76rem;border-radius:8px;"><i class="fa-solid fa-box me-1"></i>Products</a>
+        <a href="{{ panel_prefix() }}/admin/categories" data-soft-nav class="btn btn-sm btn-outline-primary py-1 px-2" style="font-size:0.76rem;border-radius:8px;"><i class="fa-solid fa-folder-tree me-1"></i>Categories</a>
+        <a href="{{ panel_prefix() }}/admin/orders" data-soft-nav class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.76rem;border-radius:8px;"><i class="fa-solid fa-receipt me-1"></i>Orders</a>
+        <a href="{{ panel_prefix() }}/admin/deposits" data-soft-nav class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.76rem;border-radius:8px;"><i class="fa-solid fa-money-bill-wave me-1"></i>Deposits</a>
+        <a href="{{ panel_prefix() }}/admin/settings#buttons" data-soft-nav class="btn btn-sm btn-primary py-1 px-2" style="font-size:0.76rem;border-radius:8px;background:#673de6;border:none;"><i class="fa-solid fa-table-cells-large me-1"></i>Bot Keyboard</a>
+        <a href="{{ panel_prefix() }}/admin/settings#payment" data-soft-nav class="btn btn-sm btn-outline-success py-1 px-2" style="font-size:0.76rem;border-radius:8px;"><i class="fa-solid fa-credit-card me-1"></i>Payments</a>
+      </div>
+      <span class="small text-muted d-none d-md-inline"><i class="fa-solid fa-arrows-rotate text-success me-1"></i>Two-way live sync active</span>
+    </div>
+    <div class="row g-2 pt-2 border-top">
+      <div class="col-6 col-xl-3">
+        <a href="{{ panel_prefix() }}/admin/categories" data-soft-nav class="text-decoration-none d-flex align-items-center justify-content-between gap-2 px-2 py-2 rounded-2 flex-nowrap" style="background:#f8fafc;border:1px solid #e2e8f0;min-width:0;">
+          <span class="small text-muted text-nowrap text-truncate"><i class="fa-solid fa-folder-open text-primary me-1"></i>Categories</span>
+          <span class="small fw-bold text-dark tabular text-nowrap flex-shrink-0" id="sync-cats-val">—</span>
+        </a>
+      </div>
+      <div class="col-6 col-xl-3">
+        <a href="{{ panel_prefix() }}/admin/settings#payment" data-soft-nav class="text-decoration-none d-flex align-items-center justify-content-between gap-2 px-2 py-2 rounded-2 flex-nowrap" style="background:#f8fafc;border:1px solid #e2e8f0;min-width:0;">
+          <span class="small text-muted text-nowrap text-truncate"><i class="fa-solid fa-wallet text-success me-1"></i>Pay Methods</span>
+          <span class="small fw-bold text-dark tabular text-nowrap flex-shrink-0" id="sync-pm-val">—</span>
+        </a>
+      </div>
+      <div class="col-6 col-xl-3">
+        <a href="{{ panel_prefix() }}/admin/settings#buttons" data-soft-nav class="text-decoration-none d-flex align-items-center justify-content-between gap-2 px-2 py-2 rounded-2 flex-nowrap" style="background:#f8fafc;border:1px solid #e2e8f0;min-width:0;">
+          <span class="small text-muted text-nowrap text-truncate"><i class="fa-solid fa-keyboard me-1" style="color:#673de6;"></i>Bot Buttons</span>
+          <span class="small fw-bold text-dark tabular text-nowrap flex-shrink-0" id="sync-btn-val">—</span>
+        </a>
+      </div>
+      <div class="col-6 col-xl-3">
+        <a href="{{ panel_prefix() }}/admin/products" data-soft-nav class="text-decoration-none d-flex align-items-center justify-content-between gap-2 px-2 py-2 rounded-2 flex-nowrap" style="background:#f8fafc;border:1px solid #e2e8f0;min-width:0;">
+          <span class="small text-muted text-nowrap text-truncate"><i class="fa-solid fa-boxes-stacked text-warning me-1"></i>Out of Stock</span>
+          <span class="small fw-bold text-dark tabular text-nowrap flex-shrink-0" id="sync-oos-val">—</span>
+        </a>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -528,12 +565,12 @@
 {% block extra_js %}
 <script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}?v=1"></script>
 <script>
-const DASH = { charts: {}, days: 30 };
-const chartsAvailable = typeof Chart !== 'undefined';
+var DASH = { charts: {}, days: 30 };
+var chartsAvailable = typeof Chart !== 'undefined';
 
 // ---- number formatting -------------------------------------------------
-const nf = n => (n ?? 0).toLocaleString('en-US');
-const money = n => (n ?? 0).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+var nf = n => (n ?? 0).toLocaleString('en-US');
+var money = n => (n ?? 0).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
 function set(id, value) {
   const el = document.getElementById(id);
@@ -619,6 +656,7 @@ async function loadCharts(days) {
 }
 
 async function loadSummary() {
+  if (!document.getElementById('s-users')) return;
   // Only show dashes on initial load (when all are still showing 0)
   const firstLoad = document.getElementById('s-users')?.textContent === '0';
   if (firstLoad) {
@@ -762,23 +800,17 @@ async function loadSummary() {
 
 
 async function fixAllStuck() {
-  if (!confirm('Unblock every stuck deposit?\n\n(no money is credited to a balance)')) return;
+  if (!(await uiConfirm('Unblock every stuck deposit?\n\n(no money is credited to a balance)', {title: 'Unblock Stuck Deposits', okLabel: 'Unblock All', okVariant: 'warning'}))) return;
   try {
     const json = await (await window.apiFetch('/admin/api/deposits/stuck/fix-all', {method:'POST'})).json();
-    // FIX BUG-DA4: use loadSummary() instead of location.reload() — preserves scroll + state
     if (json.ok) {
-      const t = document.createElement('div');
-      t.className = 'alert alert-success position-fixed bottom-0 end-0 m-3';
-      t.style.cssText = 'z-index:9999;min-width:260px;';
-      t.textContent = '✅ ' + (json.message || 'Fixed!');
-      document.body.appendChild(t);
-      setTimeout(() => t.remove(), 4000);
+      showToast('✅ ' + (json.message || 'Fixed!'), 'success');
       loadSummary();
     } else {
-      alert('Error: ' + (json.error || 'Unknown'));
+      await uiAlert('Error: ' + (json.error || 'Unknown'), {title: 'Error', variant: 'danger'});
     }
   } catch(e) {
-    alert('Network error: ' + e.message);
+    await uiAlert('Network error: ' + e.message, {title: 'Network Error', variant: 'danger'});
   }
 }
 
@@ -885,9 +917,35 @@ async function clientBotCtrl(act) {
   } catch (_e) {}
 }
 
-const _origLoadSummary = loadSummary;
+async function loadSyncOverview() {
+  try {
+    var r = await window.apiFetch('/admin/api/sync-overview');
+    if (!r.ok) return;
+    var j = await r.json();
+    if (!j.ok) return;
+    var cEl = document.getElementById('sync-cats-val');
+    var pEl = document.getElementById('sync-pm-val');
+    var bEl = document.getElementById('sync-btn-val');
+    var oEl = document.getElementById('sync-oos-val');
+    if (cEl && j.categories) {
+      cEl.innerHTML = j.categories.active + ' on' + (j.categories.hidden ? ' <span class="text-danger">· ' + j.categories.hidden + ' off</span>' : '');
+    }
+    if (pEl && j.payments) {
+      pEl.innerHTML = j.payments.active + '/' + j.payments.total + ' on';
+    }
+    if (bEl && j.buttons) {
+      bEl.innerHTML = j.buttons.active + ' on' + (j.buttons.hidden ? ' <span class="text-danger">· ' + j.buttons.hidden + ' off</span>' : '');
+    }
+    if (oEl && j.products) {
+      oEl.className = 'small fw-bold tabular ' + (j.products.out_of_stock > 0 ? 'text-danger' : 'text-success');
+      oEl.textContent = String(j.products.out_of_stock);
+    }
+  } catch (_e) {}
+}
+
+var _origLoadSummary = loadSummary;
 loadSummary = async function () {
-  await Promise.all([_origLoadSummary(), loadClientStatusOverview()]);
+  await Promise.all([_origLoadSummary(), loadClientStatusOverview(), loadSyncOverview()]);
 };
 
 window.onReady(loadSummary);

@@ -28,6 +28,9 @@ from keyboards import (
     deposit_methods,
     home_kb,
     profile_kb,
+    referral_kb,
+    proxy_tools_kb,
+    is_button_disabled,
     ib,
     menu_action,
     order_history_kb,
@@ -156,11 +159,59 @@ from admin_panel import (  # noqa: E402
 # the menu faces are owner-editable, so the routing is built on the LABEL
 # and the helper that strips the face lives next to it.
 
-# Menu taps that deliberately do nothing. "menu:refer" is the silent
-# slot — the "Proxy Checker" button opens @AutosVerify_bot through
-# "proxy:open" (a single inline URL button, identical to tapping the
-# t.me link card).
-NOOP_MENU_ACTIONS = frozenset({"menu:refer"})
+# Menu taps that deliberately do nothing (referral is now fully enabled).
+NOOP_MENU_ACTIONS = frozenset()
+
+DISABLED_SERVICE_NOTICE = "⛔️ This feature is currently disabled by the admin."
+
+_USER_ACTION_BTN_KEY = {
+    "menu:store": "m_store",
+    "menu:buy": "m_buy",
+    "menu:business": "m_business",
+    "menu:profile": "m_profile",
+    "menu:deposit": "m_deposit",
+    "menu:orders": "m_history",
+    "menu:refer": "m_refer",
+    "proxy:open": "m_proxy",
+    "country:change": "m_country",
+    "menu:support": "m_support",
+    "menu:promo": "u_promo",
+}
+
+
+def _user_cb_btn_key(data: str) -> str:
+    d = str(data or "")
+    if d in _USER_ACTION_BTN_KEY:
+        return _USER_ACTION_BTN_KEY[d]
+    if d == "dhist":
+        return "dep_hist"
+    if d.startswith(("cat:", "subcat:", "prod:", "qm:", "qp:", "qc:", "qok:")):
+        return "m_buy"
+    if d.startswith(("bcat:", "bprod:", "bq:", "bcustom:", "bok:")):
+        return "m_business"
+    if d.startswith(("dep:", "dpaid:", "drest:")):
+        return "m_deposit"
+    if d.startswith("oview:"):
+        return "m_history"
+    if d.startswith("proxy:"):
+        return "m_proxy"
+    if d.startswith("country:"):
+        return "m_country"
+    return ""
+
+
+def _user_key_is_disabled(key: str) -> bool:
+    if not key:
+        return False
+    if key == "m_business" and db.setting("business_enabled") is False:
+        return True
+    if key == "m_refer" and db.setting("referral_enabled") is False:
+        return True
+    if key == "m_proxy" and db.setting("tools_proxy_enabled") is False:
+        return True
+    if key == "u_promo" and db.setting("redeem_enabled") is False:
+        return True
+    return is_button_disabled(key)
 
 
 # =========================================================
@@ -685,9 +736,26 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         for _key in ("adm", "await_qty", "await_bqty", "await_trx", "await_otp"):
             context.user_data.pop(_key, None)
 
-        # Referral system removed - no referral tracking
+        # Referral tracking for genuinely new users via /start ref_<code> or /start <user_id>
         is_new_user = str(user.id) not in (db.data.get("users") or {})
-        record = await db.register(user, ref_by=None, source="telegram_bot")
+        if is_new_user and args and not _user_key_is_disabled("m_refer"):
+            raw_arg = str(args[0] or "").strip()
+            ref_code = ""
+            if raw_arg.lower().startswith("ref_"):
+                ref_code = raw_arg[4:].strip()
+            elif raw_arg.lower().startswith("r_"):
+                ref_code = raw_arg[2:].strip()
+            if ref_code:
+                referrer = db.user_by_ref_code(ref_code)
+                if not referrer and ref_code.isdigit():
+                    candidate_id = int(ref_code)
+                    if str(candidate_id) in (db.data.get("users") or {}):
+                        referrer = db.data["users"][str(candidate_id)]
+                if referrer:
+                    cand = int(referrer.get("id") or 0)
+                    if cand and cand != int(user.id):
+                        ref_by = cand
+        record = await db.register(user, ref_by=ref_by, source="telegram_bot")
         await _run_start_logic(update, context, user, args, is_new_user, ref_by, record)
     except Exception as exc:
         log.exception("cmd_start crashed", exc_info=exc)
@@ -797,6 +865,9 @@ async def cmd_store(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
     if await block_gate(update, context):
         return
+    if _user_key_is_disabled("m_store"):
+        await safe_send(update.effective_chat.id, DISABLED_SERVICE_NOTICE)
+        return
     store_url = resolve_store_url()
 
     chat_id = update.effective_chat.id
@@ -875,6 +946,14 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, action: str) 
     if update.callback_query:
         await safe_answer(update)
 
+    btn_key = _USER_ACTION_BTN_KEY.get(action, "")
+    if btn_key and _user_key_is_disabled(btn_key):
+        if update.callback_query:
+            await safe_answer(update, DISABLED_SERVICE_NOTICE, alert=True)
+        else:
+            await safe_send(update.effective_chat.id, DISABLED_SERVICE_NOTICE)
+        return
+
     if action == "menu:main":
         clear_state(context, *USER_STATES)
         if _editable(update):
@@ -885,13 +964,44 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, action: str) 
         await render_main(update, context)
         return
 
+    if action == "menu:refer":
+        record = db.user(update.effective_user.id) or {}
+        if not record.get("ref_code"):
+            record = await db.register(update.effective_user, ref_by=None, source="telegram_bot")
+        ref_code = str(record.get("ref_code") or "").strip()
+        try:
+            from utils import bot_username as _bot_username
+            uname = await _bot_username(context)
+        except Exception:
+            uname = ""
+        ref_link = f"https://t.me/{uname}?start=ref_{ref_code}" if (uname and ref_code) else ""
+        try:
+            comm_pct = float(db.setting("referral_commission", 5.0) or 0)
+        except Exception:
+            comm_pct = 5.0
+        invited_count = int(record.get("ref_count") or 0)
+        if not invited_count:
+            uid_i = int(update.effective_user.id)
+            invited_count = sum(
+                1 for u in (db.data.get("users") or {}).values()
+                if isinstance(u, dict) and int(u.get("ref_by") or 0) == uid_i
+            )
+        await _deliver(
+            update,
+            T.referral_panel(record, ref_link, comm_pct, db.currency, invited_count=invited_count),
+            referral_kb(ref_link),
+            parse_mode=HTML,
+        )
+        return
+
     if action == "menu:profile":
+        show_ref = not _user_key_is_disabled("m_refer")
         try:
             record = await resolve_user_profile(context.bot, update.effective_user.id)
             live = len(db.user_orders(update.effective_user.id, "pending")) + \
                 len(db.user_orders(update.effective_user.id, "approved"))
             await _deliver(update, T.profile(record, db.currency, live,
-                                             show_referral=False), profile_kb(),
+                                             show_referral=show_ref), profile_kb(),
                            parse_mode=HTML)
         except Exception as exc:
             log.exception("menu:profile error: %s", exc)
@@ -905,7 +1015,7 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, action: str) 
                 except Exception:
                     pass
                 await _deliver(update, T.profile(record, db.currency, live,
-                                                 show_referral=False), profile_kb(),
+                                                 show_referral=show_ref), profile_kb(),
                                parse_mode=HTML)
             except Exception as exc2:
                 log.exception("menu:profile fallback also failed: %s", exc2)
@@ -965,6 +1075,7 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, action: str) 
     if action == "menu:deposit":
         # Opening the deposit screen by any route (menu button, back
         # button, force-join gate) means any half-typed deposit is abandoned.
+        db.reload()
         clear_state(context, "await_trx")
         methods = db.payment_methods_active()
         if not methods:
@@ -1028,19 +1139,7 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, action: str) 
         else:
             proxy_url += "?page=toolsproxy"
 
-        kb_rows = []
-        if _use_webapp:
-            kb_rows.append([
-                InlineKeyboardButton("⚡ Open Mini App Proxy Checker", web_app=WebAppInfo(url=proxy_url))
-            ])
-        elif store_url:
-            kb_rows.append([
-                InlineKeyboardButton("🌐 Open Web Proxy Checker", url=proxy_url)
-            ])
-        kb_rows.append([
-            ib("🔄 Change Country", B, ICON["world"], callback_data="country:change"),
-            ib("🏠 Main Menu", B, ICON["home"], callback_data="menu:main"),
-        ])
+        markup = proxy_tools_kb(proxy_url=proxy_url, use_webapp=_use_webapp)
         text = (
             "🔍 <b>Proxy Checker &amp; Tools</b>\n"
             "━━━━━━━━━━━━━━━━━━━━\n"
@@ -1050,7 +1149,7 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, action: str) 
             "⚡ <b>Mini App Proxy Checker:</b> ওয়েব মিনি অ্যাপে ফুল স্পিড ও পিং টেস্ট দেখতে নিচের বাটনে চাপুন।\n\n"
             "👇 এখনই প্রক্সি সেন্ড করুন অথবা নিচের অপশন বেছে নিন:"
         )
-        await _deliver(update, text, InlineKeyboardMarkup(kb_rows), parse_mode=HTML, context=context)
+        await _deliver(update, text, markup, parse_mode=HTML, context=context)
         return
 
     if action == "country:change":
@@ -1075,6 +1174,7 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, action: str) 
         return await cmd_store(update, context)
 
     if action == "menu:buy":
+        db.reload()
         clear_state(context, "await_qty", "await_bqty")
         cats = [c for c in db.categories if c.get("on", True)]
         if not cats:
@@ -1085,6 +1185,7 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, action: str) 
         return
 
     if action == "menu:business":
+        db.reload()
         clear_state(context, "await_qty", "await_bqty")
         if not db.setting("business_enabled", True):
             await _deliver(update, "💼 Business is currently disabled. Contact support.",
@@ -2097,6 +2198,9 @@ async def on_media(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
                 content = file_bytes.decode("utf-8", errors="ignore")
                 lines = [l.strip() for l in content.splitlines() if l.strip()]
                 if context.user_data.get("await_country_proxy"):
+                    if _user_key_is_disabled("m_country"):
+                        clear_state(context, "await_country_proxy", "await_country_code")
+                        return await safe_send(update.effective_chat.id, DISABLED_SERVICE_NOTICE)
                     if not lines:
                         return await safe_send(update.effective_chat.id, "❌ ফাইলটি খালি! প্রক্সি থাকা .txt ফাইল দিন।")
                     context.user_data["temp_proxies"] = lines
@@ -2110,6 +2214,9 @@ async def on_media(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
                     )
                     return await safe_send(update.effective_chat.id, text_resp, reply_markup=country_pick_keyboard(), parse_mode=HTML)
                 elif context.user_data.get("await_proxy_check"):
+                    if _user_key_is_disabled("m_proxy"):
+                        clear_state(context, "await_proxy_check")
+                        return await safe_send(update.effective_chat.id, DISABLED_SERVICE_NOTICE)
                     return await process_proxy_check(update, context, content)
             except Exception as f_exc:
                 log.warning("failed to download txt proxy doc: %s", f_exc)
@@ -2336,6 +2443,8 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     # 2c) Promo code input
     if context.user_data.get("await_promo_code"):
         clear_state(context, "await_promo_code")
+        if _user_key_is_disabled("u_promo"):
+            return await safe_send(update.effective_chat.id, DISABLED_SERVICE_NOTICE)
         code = text.strip().upper()
         try:
             pc = await db.use_promo_code(code, update.effective_user.id)
@@ -2360,10 +2469,16 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     # 2d) Proxy Checker input
     if context.user_data.get("await_proxy_check"):
+        if _user_key_is_disabled("m_proxy"):
+            clear_state(context, "await_proxy_check")
+            return await safe_send(update.effective_chat.id, DISABLED_SERVICE_NOTICE)
         return await process_proxy_check(update, context, text)
 
     # 2e) Country change: proxy input
     if context.user_data.get("await_country_proxy"):
+        if _user_key_is_disabled("m_country"):
+            clear_state(context, "await_country_proxy", "await_country_code")
+            return await safe_send(update.effective_chat.id, DISABLED_SERVICE_NOTICE)
         lines = [l.strip() for l in text.splitlines() if l.strip()]
         if not lines:
             await safe_send(update.effective_chat.id, "❌ কোনো প্রক্সি পাওয়া যায়নি! সঠিক ফরম্যাটে (IP:PORT:USER:PASS) প্রক্সি দিন।")
@@ -2381,6 +2496,9 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     # 2f) Country change: target country code input
     if context.user_data.get("await_country_code"):
+        if _user_key_is_disabled("m_country"):
+            clear_state(context, "await_country_proxy", "await_country_code")
+            return await safe_send(update.effective_chat.id, DISABLED_SERVICE_NOTICE)
         target_code = text.strip().upper()
         return await process_country_change(update, context, target_code)
 
@@ -2408,6 +2526,28 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             return await open_admin_panel(update, context)
         fake = _FakeCallback(update, action)
         return await show(fake, context, action)
+
+    # 4) Custom buttons added via the Visual Bot Keyboard Layout Builder
+    try:
+        from keyboards import match_custom_button
+        db.reload()
+        cust = match_custom_button(text)
+    except Exception:
+        cust = None
+    if cust:
+        c_kind = str(cust.get("kind") or "reply")
+        c_lbl = str(cust.get("label") or "Button").strip()
+        c_em = str(cust.get("emoji") or "").strip()
+        c_val = str(cust.get("value") or "").strip()
+        head = f"{c_em} {c_lbl}".strip() if c_em else c_lbl
+        if c_kind == "url" and c_val:
+            markup = InlineKeyboardMarkup([
+                [InlineKeyboardButton(text=f"Open {c_lbl}", url=c_val)],
+                [ib("🏠 Main Menu", B, ICON["home"], callback_data="menu:main")],
+            ])
+            return await safe_send(update.effective_chat.id, f"*{head}*\nTap below to open:", reply_markup=markup)
+        msg_body = c_val or f"*{head}*"
+        return await safe_send(update.effective_chat.id, msg_body, reply_markup=home_kb())
 
     await safe_send(update.effective_chat.id, T.NO_INPUT)
 
@@ -3181,6 +3321,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
     if data == "menu:main":
         return await show(update, context, "menu:main")
+
+    _cb_btn_key = _user_cb_btn_key(data)
+    if _cb_btn_key and _user_key_is_disabled(_cb_btn_key):
+        return await safe_answer(update, DISABLED_SERVICE_NOTICE, alert=True)
 
     if data.startswith("menu:"):
         try:

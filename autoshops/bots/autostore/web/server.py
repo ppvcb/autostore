@@ -244,11 +244,20 @@ class _PaymentsBridgeMiddleware:
             path == "/sms"
             or path.startswith("/sms/")
             or path.startswith("/bkash/")
+            or path.startswith("/nagad/")
+            or path.startswith("/rocket/")
+            or path.startswith("/binance/")
             or path.startswith("/readers/")
         ):
             p_app = self._get_payments()
             if p_app is not None:
-                return p_app(environ, start_response)
+                import tenant_ctx
+                tid = environ.get("autostore.tenant_id")
+                tok = tenant_ctx.set_tenant_id(tid)
+                try:
+                    return p_app(environ, start_response)
+                finally:
+                    tenant_ctx.reset_tenant_id(tok)
         return self.wsgi_app(environ, start_response)
 
 
@@ -744,12 +753,16 @@ def admin_entry():
 
 _LOGIN_FAILS: dict[str, list[float]] = {}
 _LOGIN_WINDOW_SEC = 300
-_LOGIN_MAX_ATTEMPTS = 8
+_LOGIN_MAX_ATTEMPTS = 5
 
 
 def _login_throttle_key(scope: str) -> str:
     ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "local").split(",")[0].strip()
     return f"{scope}:{ip}"
+
+
+def _client_ip_short() -> str:
+    return (request.headers.get("X-Forwarded-For") or request.remote_addr or "local").split(",")[0].strip()[:64]
 
 
 def _is_login_throttled(key: str) -> int:
@@ -771,12 +784,80 @@ def _record_login_fail(key: str) -> None:
     _LOGIN_FAILS[key] = recent[-20:]
 
 
+def _load_2fa_cfg():
+    try:
+        from storage import db
+        db.reload()
+        cfg = db.settings.get("admin_2fa")
+        return cfg if isinstance(cfg, dict) else {}
+    except Exception:
+        return {}
+
+
+def _verify_2fa_submission(code: str) -> bool:
+    from web import security_kit as sk
+    from storage import db
+    cfg = _load_2fa_cfg()
+    if not cfg.get("enabled"):
+        return True
+    secret = str(cfg.get("secret") or "")
+    if sk.verify_totp(secret, code):
+        return True
+    # Allow one-time backup code
+    sub_h = sk.hash_backup_code(code)
+    hashes = list(cfg.get("backup_hashes") or [])
+    if sub_h in hashes:
+        hashes.remove(sub_h)
+        cfg["backup_hashes"] = hashes
+        db.settings["admin_2fa"] = cfg
+        try:
+            db._sync_save()
+        except Exception:
+            pass
+        return True
+    return False
+
+
+def _finalize_login(tid: str | None, role: str):
+    from web import security_kit as sk
+    sid = _secrets.token_hex(16)
+    ip = _client_ip_short()
+    ua = request.headers.get("User-Agent", "")
+    epoch = sk.register_session(tid, sid, role, ip, ua)
+    if tid:
+        t_auth = session.get("tenant_auth")
+        if not isinstance(t_auth, dict):
+            t_auth = {}
+        t_auth[tid] = True
+        session["tenant_auth"] = t_auth
+        t_ep = session.get("tenant_epochs")
+        if not isinstance(t_ep, dict):
+            t_ep = {}
+        t_ep[tid] = epoch
+        session["tenant_epochs"] = t_ep
+        t_sid = session.get("tenant_sids")
+        if not isinstance(t_sid, dict):
+            t_sid = {}
+        t_sid[tid] = sid
+        session["tenant_sids"] = t_sid
+    else:
+        session["admin_logged_in"] = True
+        session[SESSION_ROLE] = role
+        session["root_epoch"] = epoch
+        session["root_sid"] = sid
+    if "_csrf_token" not in session:
+        session["_csrf_token"] = _secrets.token_hex(16)
+    session.modified = True
+    sk.record_security_event("auth.login", f"Signed in as {role}", ip=ip, actor=role)
+
+
 @app.route("/admin/login", methods=["GET", "POST"])
 def login():
     error = None
     tid = config.get_active_tenant_id()
     pref = panel_prefix()
     tkey = _login_throttle_key(tid or "root")
+    ip = _client_ip_short()
 
     if tid:
         # Support 1-click SSO preview when an authenticated Super Admin opens a client panel
@@ -784,14 +865,7 @@ def login():
                 and request.args.get("sso") == "1"
                 and session.get("admin_logged_in")
                 and session.get(SESSION_ROLE) == "super"):
-            t_auth = session.get("tenant_auth")
-            if not isinstance(t_auth, dict):
-                t_auth = {}
-            t_auth[tid] = True
-            session["tenant_auth"] = t_auth
-            if "_csrf_token" not in session:
-                session["_csrf_token"] = _secrets.token_hex(16)
-            session.modified = True
+            _finalize_login(tid, "super-preview")
             return redirect(pref + "/admin/dashboard")
 
         if request.method == "GET" and is_authenticated():
@@ -801,19 +875,33 @@ def login():
             wait_sec = _is_login_throttled(tkey)
             if wait_sec:
                 return render_template("login.html", error=f"Too many failed attempts. Wait {wait_sec}s and try again."), 429
+            if request.form.get("totp_step") == "1":
+                pend = session.get("pending_2fa")
+                if not isinstance(pend, dict) or pend.get("tid") != tid or (time.time() - float(pend.get("ts") or 0)) > 300:
+                    session.pop("pending_2fa", None)
+                    return render_template("login.html", error="2FA session expired. Please sign in again.")
+                if _verify_2fa_submission(request.form.get("totp_code", "")):
+                    session.pop("pending_2fa", None)
+                    _LOGIN_FAILS.pop(tkey, None)
+                    _finalize_login(tid, "admin")
+                    return redirect(pref + "/admin/dashboard")
+                _record_login_fail(tkey)
+                from web import security_kit as sk
+                sk.record_security_event("auth.2fa_failed", "Invalid 2FA code", ip=ip, actor="anonymous")
+                return render_template("login.html", error="Invalid verification code.", require_2fa=True)
+
             token = request.form.get("token", "")
             if verify_tenant_login(tid, token):
+                if _load_2fa_cfg().get("enabled"):
+                    session["pending_2fa"] = {"tid": tid, "role": "admin", "ts": time.time()}
+                    session.modified = True
+                    return render_template("login.html", require_2fa=True)
                 _LOGIN_FAILS.pop(tkey, None)
-                t_auth = session.get("tenant_auth")
-                if not isinstance(t_auth, dict):
-                    t_auth = {}
-                t_auth[tid] = True
-                session["tenant_auth"] = t_auth
-                if "_csrf_token" not in session:
-                    session["_csrf_token"] = _secrets.token_hex(16)
-                session.modified = True
+                _finalize_login(tid, "admin")
                 return redirect(pref + "/admin/dashboard")
             _record_login_fail(tkey)
+            from web import security_kit as sk
+            sk.record_security_event("auth.failed", "Invalid workspace token", ip=ip, actor="anonymous")
             error = "Invalid workspace token. Please try again."
         return render_template("login.html", error=error)
 
@@ -821,15 +909,33 @@ def login():
         wait_sec = _is_login_throttled(tkey)
         if wait_sec:
             return render_template("login.html", error=f"Too many failed attempts. Wait {wait_sec}s and try again."), 429
+        if request.form.get("totp_step") == "1":
+            pend = session.get("pending_2fa")
+            if not isinstance(pend, dict) or pend.get("tid") is not None or (time.time() - float(pend.get("ts") or 0)) > 300:
+                session.pop("pending_2fa", None)
+                return render_template("login.html", error="2FA session expired. Please sign in again.")
+            if _verify_2fa_submission(request.form.get("totp_code", "")):
+                role = str(pend.get("role") or "admin")
+                session.pop("pending_2fa", None)
+                _LOGIN_FAILS.pop(tkey, None)
+                _finalize_login(None, role)
+                if role == "super":
+                    return redirect(url_for("super_dashboard"))
+                return redirect(url_for("dashboard"))
+            _record_login_fail(tkey)
+            from web import security_kit as sk
+            sk.record_security_event("auth.2fa_failed", "Invalid root 2FA code", ip=ip, actor="anonymous")
+            return render_template("login.html", error="Invalid verification code.", require_2fa=True)
+
         token = request.form.get("token", "")
         role = login_role(token)
         if role:
+            if _load_2fa_cfg().get("enabled"):
+                session["pending_2fa"] = {"tid": None, "role": role, "ts": time.time()}
+                session.modified = True
+                return render_template("login.html", require_2fa=True)
             _LOGIN_FAILS.pop(tkey, None)
-            session["admin_logged_in"] = True
-            session[SESSION_ROLE] = role
-            if "_csrf_token" not in session:
-                session["_csrf_token"] = _secrets.token_hex(16)
-            session.modified = True
+            _finalize_login(None, role)
             try:
                 from super_admin import store as sstore
                 if role == "super":
@@ -845,6 +951,8 @@ def login():
             sstore.append_audit("auth.failed", "Failed panel login attempt", actor="anonymous")
         except Exception:
             pass
+        from web import security_kit as sk
+        sk.record_security_event("auth.failed", "Failed panel login attempt", ip=ip, actor="anonymous")
         error = "Invalid token. Please try again."
     return render_template("login.html", error=error)
 

@@ -145,12 +145,10 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: rgba(255,255,255,.16);
-      border: 1px solid rgba(255,255,255,.30);
+      background: rgba(255,255,255,.2);
+      border: 1px solid rgba(255,255,255,.34);
       border-radius: 9px;
       padding: 4px 8px;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
       box-shadow: 0 2px 8px rgba(0,0,0,.12);
     }
     .login-lang-wrap i {
@@ -225,6 +223,22 @@
       {% endif %}
 
       <form method="POST" action="{{ panel_prefix() }}/admin/login{% if panel_target %}?panel={{ panel_target }}{% endif %}">
+        {% if require_2fa %}
+        <div class="alert alert-info py-2 px-3 small mb-3" style="border-radius:10px;">
+          <i class="fa-solid fa-shield-halved me-1"></i>
+          Two-Factor Authentication is enabled. Enter the 6-digit code from your authenticator app (or a backup code).
+        </div>
+        <label class="login-label" for="totp_code">Verification Code (2FA)</label>
+        <div class="login-input-group">
+          <span class="ig-icon"><i class="fa-solid fa-shield-halved"></i></span>
+          <input type="text" id="totp_code" name="totp_code" placeholder="123456" autocomplete="one-time-code" required autofocus>
+        </div>
+        <input type="hidden" name="totp_step" value="1">
+        <button type="submit" class="btn-login">
+          <i class="fa-solid fa-check-shield"></i>
+          Verify &amp; Sign In
+        </button>
+        {% else %}
         <label class="login-label" for="token">{% if panel_target == 'super' %}Super Admin Token{% else %}Admin Token{% endif %}</label>
         <div class="login-input-group">
           <span class="ig-icon"><i class="fa-solid fa-key"></i></span>
@@ -238,6 +252,7 @@
           <i class="fa-solid fa-right-to-bracket"></i>
           Login to Dashboard
         </button>
+        {% endif %}
       </form>
 
       <div class="login-footer">

@@ -29,7 +29,7 @@
       Configure your public domain, branding, security tokens, strict quota lock, SaaS billing channels, database &amp; backups.
     </p>
   </div>
-  <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('Log out of Super Admin?'))location.href='/admin/logout'">
+  <button class="btn btn-sm btn-outline-danger" onclick="confirmSuperLogout()">
     <i class="fa-solid fa-right-from-bracket me-1"></i>Logout
   </button>
 </div>
@@ -396,13 +396,19 @@
           <h6 class="fw-bold mb-1"><i class="fa-solid fa-user-shield me-2" style="color:#673de6;"></i>Platform Security Hardening</h6>
           <p class="text-muted small mb-0">Live protection status &amp; administrative audit trail.</p>
         </div>
-        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadAuditLog()">
-          <i class="fa-solid fa-rotate-right"></i>Refresh Log
-        </button>
+        <div class="d-flex gap-2 flex-wrap">
+          <a class="btn btn-sm btn-outline-success" href="/admin/api/super/audit/export.csv" title="Download audit log as CSV">
+            <i class="fa-solid fa-file-csv me-1"></i>Export CSV
+          </a>
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadAuditLog()">
+            <i class="fa-solid fa-rotate-right"></i>Refresh Log
+          </button>
+        </div>
       </div>
       <div class="d-flex flex-wrap gap-2 mb-3">
-        <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Brute-Force Throttle (8 attempts / 5m)</span>
+        <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Brute-Force Throttle (5 attempts / 5m)</span>
         <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>CSRF &amp; HttpOnly Session Lock</span>
+        <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Optional TOTP 2FA &amp; Logout All</span>
         <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Security Headers (nosniff / Referrer)</span>
         <span class="badge bg-primary"><i class="fa-solid fa-lock me-1"></i>Workspace &amp; Terminal Sandbox</span>
       </div>
@@ -799,6 +805,12 @@ async function downloadPlatformBackup(){
     a.href = url; a.download = 'autostore_platform_backup.json'; a.click();
     URL.revokeObjectURL(url);
   }catch(e){ showAlert('Backup error: ' + e); }
+}
+
+async function confirmSuperLogout(){
+  if(await uiConfirm('Log out of Super Admin?', {title:'Logout', okLabel:'Logout', okClass:'btn-danger'})){
+    location.href = '/admin/logout';
+  }
 }
 
 window.onReady(loadAll);

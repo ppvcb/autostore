@@ -55,6 +55,25 @@
 
 <div id="sup-alert" class="alert py-2 mb-3" style="display:none;font-size:0.85rem;"></div>
 
+<!-- Operations Command Dock -->
+<div class="card saas-card mb-3">
+  <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <span class="small fw-bold text-uppercase" style="color:#673de6;letter-spacing:0.04em;font-size:0.7rem;">
+        <i class="fa-solid fa-bolt me-1"></i>Command Center
+      </span>
+      <a href="/super/client-bots" data-soft-nav class="btn btn-sm btn-outline-primary py-1 px-2" style="font-size:0.76rem;border-radius:8px;"><i class="fa-solid fa-robot me-1"></i>Clients &amp; Bots</a>
+      <a href="/super/plans" data-soft-nav class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.76rem;border-radius:8px;"><i class="fa-solid fa-box-open me-1"></i>Plans</a>
+      <a href="/super/revenue" data-soft-nav class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.76rem;border-radius:8px;"><i class="fa-solid fa-chart-pie me-1"></i>Revenue</a>
+      <a href="/super/nodes" data-soft-nav class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.76rem;border-radius:8px;"><i class="fa-solid fa-server me-1"></i>VPS Fleet</a>
+      <a href="/super/alerts" data-soft-nav class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size:0.76rem;border-radius:8px;"><i class="fa-solid fa-triangle-exclamation me-1"></i>Alerts</a>
+      <a href="/super/shield" data-soft-nav class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.76rem;border-radius:8px;"><i class="fa-solid fa-shield-halved me-1"></i>Shield</a>
+      <a href="/super/terminal" data-soft-nav class="btn btn-sm btn-dark py-1 px-2" style="font-size:0.76rem;border-radius:8px;"><i class="fa-solid fa-terminal me-1"></i>Terminal</a>
+      <a href="/super/owner" data-soft-nav class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.76rem;border-radius:8px;"><i class="fa-solid fa-gear me-1"></i>Settings</a>
+    </div>
+  </div>
+</div>
+
 <!-- Hosting Sales Bot & SaaS Queue Banner -->
 <div class="card saas-card mb-3">
   <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -323,10 +342,11 @@ function fmtUptime(sec){if(!sec)return '—';const d=Math.floor(sec/86400),h=Mat
 
 function showSupAlert(msg, type){
   const el = document.getElementById('sup-alert');
+  if (!el) return;
   el.className = 'alert alert-' + (type || 'danger') + ' py-2 mb-3';
   el.textContent = msg;
   el.style.display = 'block';
-  setTimeout(function(){ el.style.display = 'none'; }, 6000);
+  setTimeout(function(){ if (el) el.style.display = 'none'; }, 6000);
 }
 
 function gauge(pct, label, color, sub, cols){
@@ -351,8 +371,8 @@ function gauge(pct, label, color, sub, cols){
 }
 
 async function dashBotAct(id, act){
-  if(act==='stop'&&!confirm('Stop this bot?')) return;
-  if(act==='restart'&&!confirm('Restart this bot?')) return;
+  if(act==='stop'&&!await uiConfirm('Stop this bot?', {title:'Stop Bot', okLabel:'Stop', okClass:'btn-danger'})) return;
+  if(act==='restart'&&!await uiConfirm('Restart this bot?', {title:'Restart Bot', okLabel:'Restart'})) return;
   try{
     const r = await window.apiFetch('/admin/api/tenants/'+id+'/'+act,{method:'POST'});
     const j = await r.json();
@@ -377,8 +397,8 @@ async function runEnforceNow(){
 }
 
 async function restartControl(mode){
-  if(mode==='panel' && !confirm('Reload server panel process now? Connection may drop briefly (~2s).')) return;
-  if(mode==='bot' && !confirm('Restart the root Telegram bot process?')) return;
+  if(mode==='panel' && !await uiConfirm('Reload server panel process now? Connection may drop briefly (~2s).', {title:'Reload Panel', okLabel:'Reload', okClass:'btn-warning'})) return;
+  if(mode==='bot' && !await uiConfirm('Restart the root Telegram bot process?', {title:'Restart Root Bot', okLabel:'Restart'})) return;
   try{
     const r = await window.apiFetch('/admin/api/server/restart-panel', {
       method:'POST',
@@ -457,6 +477,7 @@ async function dashHostingBot(act){
 }
 
 async function loadOverview(){
+  if (!document.getElementById('sup-alert') && !document.getElementById('sm-expiring')) return;
   try{
     const [pRes, tRes, rRes, hbRes, ovRes] = await Promise.all([
       window.apiFetch('/admin/api/plans'),
@@ -471,6 +492,7 @@ async function loadOverview(){
     const res   = await rRes.json();
     const hb    = await hbRes.json().catch(()=>({}));
     const saasOv = await ovRes.json().catch(()=>({}));
+    if (!document.getElementById('sup-alert') || !document.getElementById('sm-plans')) return;
 
     const hbBadge   = document.getElementById('dash-hbot-badge');
     const hbConfig  = document.getElementById('dash-hbot-config');
@@ -674,29 +696,32 @@ async function loadOverview(){
     document.getElementById('sm-expiring-badge').textContent = expiring.length;
     document.getElementById('sm-expiring-badge').style.display = expiring.length ? '' : 'none';
     const expDiv = document.getElementById('sm-expiring');
-    if(!expiring.length){
-      expDiv.textContent = 'No clients expiring in the next 7 days.';
-    } else {
-      expDiv.innerHTML = expiring.map(b=>{
-        const left = daysLeft(b.expires_at);
-        const cls = left <= 1 ? 'text-danger fw-bold' : (left <= 3 ? 'text-warning fw-semibold' : '');
-        return '<a href="/super/client-bots" class="badge me-2 mb-1 text-decoration-none" style="background:#fef0d4;color:#8a5204;font-size:0.75rem;">'
-          + esc(b.name) + ' — <span class="'+cls+'">' + left + ' day(s) left</span></a>';
-      }).join('');
+    if (expDiv) {
+      if(!expiring.length){
+        expDiv.textContent = 'No clients expiring in the next 7 days.';
+      } else {
+        expDiv.innerHTML = expiring.map(b=>{
+          const left = daysLeft(b.expires_at);
+          const cls = left <= 1 ? 'text-danger fw-bold' : (left <= 3 ? 'text-warning fw-semibold' : '');
+          return '<a href="/super/client-bots" class="badge me-2 mb-1 text-decoration-none" style="background:#fef0d4;color:#8a5204;font-size:0.75rem;">'
+            + esc(b.name) + ' — <span class="'+cls+'">' + left + ' day(s) left</span></a>';
+        }).join('');
+      }
     }
   }catch(e){
+    if (!document.getElementById('sup-alert')) return;
     showSupAlert('Could not load the overview: ' + e, 'danger');
   }
 }
 
-const CHART_MAX = 30;
-const chartData = {
+var CHART_MAX = 30;
+var chartData = {
   labels: Array(CHART_MAX).fill(''),
   cpu: Array(CHART_MAX).fill(null),
   ram: Array(CHART_MAX).fill(null),
   disk: Array(CHART_MAX).fill(null),
 };
-let chartInstance = null;
+var chartInstance = null;
 
 function initChart(){
   const ctx = document.getElementById('sm-resource-chart');
@@ -757,7 +782,8 @@ function pushChartData(cpu, ram, disk){
 
 window.onReady(function () {
   loadOverview();
-  setInterval(loadOverview, 10000);
+  if (window._supDashTimer) clearInterval(window._supDashTimer);
+  window._supDashTimer = setInterval(loadOverview, 10000);
 });
 </script>
 {% endblock %}

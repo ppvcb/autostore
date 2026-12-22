@@ -354,10 +354,10 @@
 {% block extra_js %}
 {{ super() }}
 <script>
-let NODES = [];
-let SSH_KEYS = [];
-let EDITING_ID = null;
-let ACTIVE_METHOD = 'key';
+var NODES = [];
+var SSH_KEYS = [];
+var EDITING_ID = null;
+var ACTIVE_METHOD = 'key';
 
 function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function fmtDate(ts){if(!ts)return 'never';try{return new Date(ts*1000).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});}catch(e){return 'never';}}
@@ -529,7 +529,7 @@ async function generateSshKey(){
 }
 
 async function deleteSshKey(id){
-  if(!confirm('Delete this SSH Key Pair? Any VPS host relying solely on it will need a new key or password.')) return;
+  if(!await uiConfirm('Delete this SSH Key Pair? Any VPS host relying solely on it will need a new key or password.', {title:'Delete SSH Key', okLabel:'Delete', okClass:'btn-danger'})) return;
   try{
     const r = await window.apiFetch('/admin/api/ssh-keys/' + encodeURIComponent(id), {method:'DELETE'});
     const j = await r.json();
@@ -614,23 +614,23 @@ function renderNodes(){
       + '</td>'
       + '<td>' + statusBadge(n) + '</td>'
       + '<td class="text-muted tabular" style="font-size:0.75rem;">' + fmtDate(n.last_seen) + '</td>'
-      + '<td class="text-nowrap">'
-      + '<a href="/super/terminal?node=' + encodeURIComponent(n.id) + '" class="btn btn-sm btn-dark me-1" title="Open Full Root Terminal &amp; Run Any Language">'
+      + '<td><div class="d-flex flex-wrap gap-1">'
+      + '<a href="/super/terminal?node=' + encodeURIComponent(n.id) + '" class="btn btn-sm btn-dark" title="Open Full Root Terminal &amp; Run Any Language">'
       + '<i class="fa-solid fa-terminal me-1"></i>Shell</a>'
-      + '<button class="btn btn-sm btn-outline-info me-1" onclick="openRuntimesModal(\'' + escJs(n.id) + '\')" title="Install Node.js, Python, Java, Go, PHP, Rust, C++, Docker">'
+      + '<button class="btn btn-sm btn-outline-info" onclick="openRuntimesModal(\'' + escJs(n.id) + '\')" title="Install Node.js, Python, Java, Go, PHP, Rust, C++, Docker">'
       + '<i class="fa-solid fa-cubes"></i></button>'
-      + '<button class="btn btn-sm btn-outline-primary me-1" onclick="testNode(\'' + escJs(n.id) + '\', this)" title="Test Connection &amp; Sync Runtimes">'
+      + '<button class="btn btn-sm btn-outline-primary" onclick="testNode(\'' + escJs(n.id) + '\', this)" title="Test Connection &amp; Sync Runtimes">'
       + '<i class="fa-solid fa-plug-circle-check"></i></button>'
       + (canAutoDeploy
-        ? '<button class="btn btn-sm btn-outline-success me-1" onclick="deployAgentSsh(\'' + escJs(n.id) + '\', this)" title="Auto-Install 1-Click Agent via SSH"><i class="fa-solid fa-bolt"></i></button>'
+        ? '<button class="btn btn-sm btn-outline-success" onclick="deployAgentSsh(\'' + escJs(n.id) + '\', this)" title="Auto-Install 1-Click Agent via SSH"><i class="fa-solid fa-bolt"></i></button>'
         : '')
-      + '<button class="btn btn-sm btn-outline-secondary me-1" onclick="showAgentScript(\'' + escJs(n.id) + '\')" title="Copy Manual 1-Click Agent Command">'
+      + '<button class="btn btn-sm btn-outline-secondary" onclick="showAgentScript(\'' + escJs(n.id) + '\')" title="Copy Manual 1-Click Agent Command">'
       + '<i class="fa-solid fa-code"></i></button>'
-      + '<button class="btn btn-sm btn-outline-secondary me-1" onclick="openNodeModal(\'' + escJs(n.id) + '\')" title="Edit VPS Hosting">'
+      + '<button class="btn btn-sm btn-outline-secondary" onclick="openNodeModal(\'' + escJs(n.id) + '\')" title="Edit VPS Hosting">'
       + '<i class="fa-solid fa-pen"></i></button>'
       + '<button class="btn btn-sm btn-outline-danger" onclick="deleteNode(\'' + escJs(n.id) + '\')" title="Delete VPS Hosting">'
       + '<i class="fa-solid fa-trash"></i></button>'
-      + '</td></tr>';
+      + '</div></td></tr>';
   }).join('');
 }
 
@@ -749,7 +749,7 @@ async function testNode(id, btn){
 }
 
 async function deployAgentSsh(id, btn){
-  if(!confirm('Auto-install and launch the Hosting Agent (port 9105) on this VPS via SSH?')) return;
+  if(!await uiConfirm('Auto-install and launch the Hosting Agent (port 9105) on this VPS via SSH?', {title:'Deploy Hosting Agent', okLabel:'Install & Launch'})) return;
   if(btn) btn.disabled = true;
   showAlert('Installing Hosting Agent via SSH… please wait.', 'info');
   try{
@@ -783,7 +783,7 @@ async function showAgentScript(id){
 }
 
 async function deleteNode(id){
-  if(!confirm('Delete this VPS Hosting server?')) return;
+  if(!await uiConfirm('Delete this VPS Hosting server?', {title:'Delete VPS Node', okLabel:'Delete', okClass:'btn-danger'})) return;
   clearErr();
   try{
     const r = await window.apiFetch('/admin/api/nodes/' + encodeURIComponent(id), {method:'DELETE'});
@@ -794,8 +794,8 @@ async function deleteNode(id){
   }catch(e){ showAlert('Network error: ' + e); }
 }
 
-let RUNTIME_CATALOG = [];
-let RTM_NODE_ID = null;
+var RUNTIME_CATALOG = [];
+var RTM_NODE_ID = null;
 
 async function ensureRuntimeCatalog(){
   if(RUNTIME_CATALOG.length) return;

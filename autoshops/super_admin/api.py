@@ -2691,3 +2691,138 @@ def super_saas_order_action(order_id, action):
         return jsonify({"ok": ok, "message": msg, "error": "" if ok else msg, "order": row}), (200 if ok else 400)
     return jsonify({"ok": False, "error": "Unknown action"}), 400
 
+
+# ===============================================================
+# Tenant Domain Check, Invoice Preview, Renewal Reminder & Audit CSV
+# ===============================================================
+
+@super_bp.route("/super/tenants/<tid>/domain-check", methods=["GET"])
+@superadmin_required
+def super_tenant_domain_check(tid):
+    from web import security_kit as sk
+    sstore.invalidate()
+    t = next((x for x in sstore.tenants() if isinstance(x, dict) and str(x.get("id") or "") == str(tid)), None)
+    if not t:
+        return jsonify({"ok": False, "error": "Client not found"}), 404
+    raw = str(request.args.get("domain") or t.get("custom_domain") or "").strip()
+    res = sk.check_custom_domain_dns(raw)
+    res["tenant_id"] = tid
+    return jsonify(res), 200
+
+
+@super_bp.route("/super/tenants/<tid>/invoice", methods=["GET"])
+@superadmin_required
+def super_tenant_invoice(tid):
+    import html as _html
+    import time as _time
+    from flask import Response
+    sstore.invalidate()
+    t = next((x for x in sstore.tenants() if isinstance(x, dict) and str(x.get("id") or "") == str(tid)), None)
+    if not t:
+        return jsonify({"ok": False, "error": "Client not found"}), 404
+    plan = sstore.plan(t.get("package_id")) or {}
+    sub = sstore.subscriptions().get(tid) or {}
+    name = _html.escape(str(t.get("name") or tid))
+    plan_name = _html.escape(str(t.get("plan_name") or plan.get("name") or "Standard"))
+    price = float(plan.get("price") or 0.0)
+    dur_days = int(plan.get("duration_days") or 30)
+    exp = float(t.get("expires_at") or sub.get("expires_at") or 0)
+    exp_str = _html.escape(_time.strftime("%Y-%m-%d", _time.gmtime(exp)) if exp else "—")
+    issued = _html.escape(_time.strftime("%Y-%m-%d %H:%M UTC", _time.gmtime()))
+    inv_no = _html.escape(f"INV-{str(tid)[-6:].upper()}-{_time.strftime('%Y%m')}")
+    status = _html.escape(str(t.get("sub_status") or sub.get("status") or "active").upper())
+    doc = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Invoice {inv_no}</title>
+<style>
+body{{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;margin:0;padding:32px;}}
+.box{{max-width:680px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:32px;}}
+.row{{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;}}
+table{{width:100%;border-collapse:collapse;margin-top:24px;}}
+th,td{{padding:12px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:14px;}}
+th{{background:#f1f5f9;font-weight:600;}}
+.badge{{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;background:#ede9fe;color:#5b21b6;font-weight:600;}}
+.btn{{margin-top:20px;background:#673de6;color:#fff;border:0;padding:10px 18px;border-radius:8px;cursor:pointer;font-weight:600;}}
+@media print{{.btn{{display:none;}}body{{background:#fff;padding:0;}}.box{{border:0;}}}}
+</style></head><body><div class="box">
+<div class="row"><div><h2 style="margin:0;">Subscription Invoice</h2><div style="color:#64748b;font-size:13px;">{inv_no} · Issued {issued}</div></div>
+<span class="badge">{status}</span></div>
+<hr style="border:0;border-top:1px solid #e2e8f0;margin:20px 0;">
+<div class="row"><div><strong>Billed To:</strong><br>{name}<br><span style="color:#64748b;font-size:13px;">Workspace ID: {_html.escape(str(tid))}</span></div>
+<div style="text-align:right;"><strong>Valid Until:</strong><br>{exp_str}</div></div>
+<table><thead><tr><th>Description</th><th>Duration</th><th style="text-align:right;">Amount</th></tr></thead>
+<tbody><tr><td>{plan_name} SaaS Plan</td><td>{dur_days} days</td><td style="text-align:right;">${price:,.2f}</td></tr>
+<tr><td colspan="2" style="text-align:right;font-weight:700;">Total</td><td style="text-align:right;font-weight:700;">${price:,.2f}</td></tr></tbody></table>
+<button class="btn" onclick="window.print()">Print / Save PDF</button>
+</div></body></html>"""
+    return Response(doc, mimetype="text/html; charset=utf-8")
+
+
+@super_bp.route("/super/tenants/<tid>/send-reminder", methods=["POST"])
+@superadmin_required
+def super_tenant_send_reminder(tid):
+    import json as _json
+    import time as _time
+    import urllib.request as _ureq
+    sstore.invalidate()
+    t = next((x for x in sstore.tenants() if isinstance(x, dict) and str(x.get("id") or "") == str(tid)), None)
+    if not t:
+        return jsonify({"ok": False, "error": "Client not found"}), 404
+    exp = float(t.get("expires_at") or 0)
+    exp_str = _time.strftime("%Y-%m-%d", _time.gmtime(exp)) if exp else "soon"
+    msg = (
+        f"Renewal Reminder: Your workspace '{t.get('name') or tid}' "
+        f"subscription expires on {exp_str}. Please renew to avoid interruption."
+    )
+    delivered = False
+    bot_tok = str(t.get("telegram_token") or "").strip()
+    owner_chat = str(t.get("owner_tg_id") or "").strip()
+    if bot_tok and owner_chat and owner_chat.isdigit():
+        try:
+            url = f"https://api.telegram.org/bot{bot_tok}/sendMessage"
+            data = _json.dumps({"chat_id": int(owner_chat), "text": msg}).encode("utf-8")
+            req = _ureq.Request(url, data=data, headers={"Content-Type": "application/json"}, method="POST")
+            with _ureq.urlopen(req, timeout=8) as resp:
+                delivered = resp.status == 200
+        except Exception:
+            delivered = False
+    sstore.append_audit(
+        "tenant.renewal_reminder",
+        f"Sent renewal reminder to {t.get('name') or tid} (tg_delivered={delivered})",
+        actor="superadmin_web",
+        target=str(tid),
+    )
+    return jsonify({
+        "ok": True,
+        "delivered_telegram": delivered,
+        "message": ("Reminder sent via Telegram and logged." if delivered else "Reminder logged (no Telegram owner ID configured for direct ping)."),
+    })
+
+
+@super_bp.route("/super/audit/export.csv", methods=["GET"])
+@superadmin_required
+def super_audit_export_csv():
+    import time as _time
+    from flask import Response
+    from web import security_kit as sk
+    sstore.invalidate()
+    rows = []
+    for ev in sstore.audit_log():
+        if not isinstance(ev, dict):
+            continue
+        ts = ev.get("at") or ev.get("ts") or ev.get("time") or 0
+        tstr = _time.strftime("%Y-%m-%d %H:%M:%S", _time.gmtime(float(ts))) if ts else ""
+        rows.append([
+            tstr,
+            ev.get("action") or ev.get("event") or "",
+            ev.get("actor") or "",
+            ev.get("target") or "",
+            ev.get("detail") or ev.get("message") or "",
+        ])
+    csv_text = sk.build_csv(["Time (UTC)", "Action", "Actor", "Target", "Detail"], rows)
+    return Response(
+        csv_text,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="super_audit.csv"'},
+    )
+
+

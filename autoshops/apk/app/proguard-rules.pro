@@ -20,10 +20,13 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
-# Keep SMS Reader classes
--keep class com.ishan.sms.** { *; }
--keepclassmembers class com.ishan.sms.** { *; }
+# Keep Auto Payment classes
+-keep class com.autostore.sms.** { *; }
+-keepclassmembers class com.autostore.sms.** { *; }
 
 # Keep License Manager
--keep class com.ishan.sms.LicenseManager { *; }
--keep class com.ishan.sms.LicenseManager$* { *; }
+-keep class com.autostore.sms.LicenseManager { *; }
+-keep class com.autostore.sms.LicenseManager$* { *; }
+
+# Keep Android org.json helpers used in payloads
+-keep class org.json.** { *; }

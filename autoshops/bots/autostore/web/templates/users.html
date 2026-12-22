@@ -168,11 +168,11 @@
 function getBalModal() {
   return bootstrap.Modal.getOrCreateInstance(document.getElementById('balanceModal'));
 }
-let currentPage   = 1;
-let currentSearch = '';
-let currentSort   = 'joined';   // joined | balance | spent | orders
-let currentSource = 'all';      // all | telegram_bot | mini_app | website
-let rowOffset     = 0;          // for rank numbering
+var currentPage   = 1;
+var currentSearch = '';
+var currentSort   = 'joined';   // joined | balance | spent | orders
+var currentSource = 'all';      // all | telegram_bot | mini_app | website
+var rowOffset     = 0;          // for rank numbering
 
 function formatSourceTag(src) {
   const s = String(src || '').toLowerCase();
@@ -387,7 +387,7 @@ function renderPagination(total, page, per_page) {
 }
 
 // ── search ────────────────────────────────────────────────────
-let searchTimer;
+var searchTimer;
 function searchUsers(val) {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => loadUsers(1, val, currentSort, currentSource), 400);
@@ -478,8 +478,8 @@ async function deleteUser(btn) {
 }
 
 // ── deposit history modal ─────────────────────────────────────
-let udUid  = null;
-let udModal = null;
+var udUid  = null;
+var udModal = null;
 
 async function openUserDeposits(uid) {
   udUid = uid;

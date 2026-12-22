@@ -1,4 +1,4 @@
-﻿package com.autostore.sms
+package com.autostore.sms
 
 import java.io.IOException
 import java.io.OutputStreamWriter
@@ -62,15 +62,16 @@ object Api {
      */
     @Throws(IOException::class)
     fun postSms(json: String, url: String = WEBHOOK_URL, key: String = ""): Boolean {
+        val cleanUrl = url.trim()
         // Validate URL is HTTPS
-        if (!url.startsWith("https://")) {
-            Log.e(TAG, "⚠️ Webhook URL must be HTTPS, got: $url")
-            throw IOException("Webhook URL must use HTTPS (certificate pinning required)")
+        if (!cleanUrl.startsWith("https://")) {
+            Log.e(TAG, "⚠️ Webhook URL must be HTTPS, got: $cleanUrl")
+            throw IOException("Webhook URL must use HTTPS")
         }
         
         var conn: HttpURLConnection? = null
         return try {
-            conn = URL(url).openConnection() as HttpURLConnection
+            conn = URL(cleanUrl).openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
             conn.doOutput = true
             
@@ -80,7 +81,7 @@ object Api {
             
             // Set headers
             conn.setRequestProperty("Content-Type", "application/json")
-            conn.setRequestProperty("User-Agent", "AutoPayment/1.0")
+            conn.setRequestProperty("User-Agent", "AutoPayment/1.2")
             conn.setRequestProperty("Accept", "application/json")
             // Website-side security: HMAC-SHA256 of the exact body (the same
             // "Auto Payment API Key" that is pasted as Reader Key).
@@ -185,7 +186,7 @@ object Api {
                 "Website → Settings → Auto Payment → \"Your Payment SMS URL\"."
             )
         }
-        if (!url.startsWith("https://")) {
+        if (!u.startsWith("https://")) {
             return TestResult(
                 TestStatus.BAD_URL, "HTTPS required",
                 "The Webhook URL must start with https://\n\n" +
@@ -215,7 +216,7 @@ object Api {
             conn.connectTimeout = 6000
             conn.readTimeout = 6000
             conn.setRequestProperty("Content-Type", "application/json")
-            conn.setRequestProperty("User-Agent", "AutoPayment/1.0")
+            conn.setRequestProperty("User-Agent", "AutoPayment/1.2")
             conn.setRequestProperty("Accept", "application/json")
             if (key.isNotBlank()) {
                 val sig = hmacSha256(key, body)
@@ -284,6 +285,46 @@ object Api {
             TestResult(TestStatus.OFFLINE, "Could not connect",
                 "Could not reach the server.\n\n$reason\n\n" +
                 "Check the Webhook URL and your internet connection, then try again.")
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    fun buildPingUrl(webhookUrl: String, key: String): String? {
+        val clean = webhookUrl.trim().substringBefore("?").substringBefore("#").trimEnd('/')
+        if (!clean.startsWith("https://") || key.isBlank()) return null
+        val base = clean.removeSuffix("/sms").trimEnd('/')
+        if (base.count { it == '/' } < 2) return null
+        return "$base/readers/${java.net.URLEncoder.encode(key.trim(), "UTF-8")}/ping"
+    }
+
+    fun postHeartbeat(webhookUrl: String, identityKey: String, signKey: String, name: String, pendingCount: Int): Boolean {
+        val pingUrl = buildPingUrl(webhookUrl, identityKey) ?: return false
+        var conn: HttpURLConnection? = null
+        return try {
+            val payload = org.json.JSONObject()
+                .put("name", name)
+                .put("version", "1.2")
+                .put("pending", pendingCount)
+                .toString()
+            conn = URL(pingUrl).openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("User-Agent", "AutoPayment/1.2")
+            if (signKey.isNotBlank()) {
+                val sig = hmacSha256(signKey, payload)
+                if (sig.isNotEmpty()) conn.setRequestProperty("X-Signature", sig)
+            }
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use {
+                it.write(payload)
+                it.flush()
+            }
+            conn.responseCode in 200..299
+        } catch (_: Exception) {
+            false
         } finally {
             conn?.disconnect()
         }

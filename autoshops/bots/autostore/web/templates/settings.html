@@ -140,28 +140,72 @@
     flex-wrap: nowrap;
   }
   .kb-btn {
+    position: relative;
     flex: 1 1 0;
     min-width: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 8px 10px;
+    gap: 5px;
+    padding: 8px 28px 8px 10px;
     border-radius: 9px;
     border: 1px solid rgba(255,255,255,0.18);
     color: #fff;
     font-size: 0.82rem;
     font-weight: 600;
-    cursor: grab;
+    cursor: pointer;
     user-select: none;
-    transition: transform .12s ease, opacity .12s ease, box-shadow .12s ease;
+    -webkit-user-select: none;
+    touch-action: none;
+    transition: transform .12s ease, opacity .12s ease, box-shadow .12s ease, outline-color .12s ease;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .kb-btn:active { cursor: grabbing; }
-  .kb-btn.kb-dragging { opacity: 0.45; transform: scale(0.97); }
-  .kb-btn.kb-drop-hover { outline: 2px solid #fbbf24; outline-offset: 1px; }
+  .kb-btn.kb-selected {
+    outline: 2.5px solid #38bdf8;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.28), 0 6px 18px rgba(14, 165, 233, 0.35);
+    z-index: 2;
+  }
+  .kb-btn.kb-has-sub .kb-sub-ind {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    font-weight: 800;
+    opacity: 0.9;
+    background: rgba(255,255,255,0.22);
+    border-radius: 4px;
+    padding: 0 4px;
+    line-height: 1.15;
+    flex-shrink: 0;
+  }
+  .kb-btn.kb-dragging {
+    opacity: 0.32;
+    transform: scale(0.97);
+    border-style: dashed;
+  }
+  .kb-btn.kb-drop-hover {
+    outline: 2px dashed #fbbf24;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.28);
+  }
+  .kb-drag-ghost {
+    position: fixed;
+    z-index: 10120;
+    pointer-events: none;
+    padding: 8px 16px;
+    border-radius: 9px;
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    transform: translate(-50%, -50%) scale(1.04);
+    opacity: 0.95;
+  }
   .kb-btn-primary { background: linear-gradient(135deg, #2b7cd3 0%, #1d64b8 100%); }
   .kb-btn-success { background: linear-gradient(135deg, #229e53 0%, #187a3e 100%); }
   .kb-btn-danger  { background: linear-gradient(135deg, #d94444 0%, #b32d2d 100%); }
@@ -183,6 +227,70 @@
   .kb-row-tools button:hover {
     background: rgba(255,255,255,0.2);
     color: #fff;
+  }
+  .kb-btn-del {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 0;
+    background: rgba(0,0,0,0.34);
+    color: #fff;
+    font-size: 0.65rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0.88;
+    padding: 0;
+    transition: background .15s ease, opacity .15s ease;
+    z-index: 3;
+  }
+  .kb-btn-del:hover {
+    background: #dc2626;
+    opacity: 1;
+  }
+  .kb-hidden-tray {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px dashed rgba(248, 113, 113, 0.45);
+  }
+  .kb-hidden-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.16);
+    color: #e2e8f0;
+    font-size: 0.76rem;
+    font-weight: 500;
+  }
+  .kb-nav-notice {
+    border-radius: 9px;
+    padding: 7px 11px;
+    font-size: 0.79rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .kb-nav-notice.info {
+    background: #eff6ff;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+  }
+  .kb-nav-notice.warn {
+    background: #fffbeb;
+    color: #92400e;
+    border: 1px solid #fde68a;
   }
   .code-box .cb-title { font-size: .85rem; font-weight: 700; }
   .code-box .cb-hint { font-size: .74rem; }
@@ -241,59 +349,6 @@
             <div class="col-md-4">
               <label class="form-label fw-semibold">Packs</label>
               <input type="text" class="form-control" id="biz-packs" placeholder="1000, 2000, 5000">
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Storefront Live Tools, Redeem & Referral -->
-      <div class="card mb-3" style="border-left:4px solid #f59e0b !important;background:#f8f9fb;">
-        <div class="card-body py-3">
-          <div class="fw-semibold mb-2" style="color:#d97706;">⚡ Storefront Live Tools, Redeem &amp; Referral</div>
-          <div class="form-text mt-0 mb-2">Control which live tools, promo redeem, and referral features appear in your Mini App store</div>
-          <div class="row g-2 mb-3">
-            <div class="col-md-4 col-sm-6">
-              <div class="form-check form-switch">
-                <input class="form-check-input" type="checkbox" id="tool-2fa-enabled">
-                <label class="form-check-label" for="tool-2fa-enabled">2FA Authenticator ON</label>
-              </div>
-            </div>
-            <div class="col-md-4 col-sm-6">
-              <div class="form-check form-switch">
-                <input class="form-check-input" type="checkbox" id="tool-proxy-enabled">
-                <label class="form-check-label" for="tool-proxy-enabled">Proxy Live Check ON</label>
-              </div>
-            </div>
-            <div class="col-md-4 col-sm-6">
-              <div class="form-check form-switch">
-                <input class="form-check-input" type="checkbox" id="tool-redeem-enabled">
-                <label class="form-check-label" for="tool-redeem-enabled">Redeem Promo Codes ON</label>
-              </div>
-            </div>
-            <div class="col-md-4 col-sm-6">
-              <div class="form-check form-switch">
-                <input class="form-check-input" type="checkbox" id="tool-referral-enabled">
-                <label class="form-check-label" for="tool-referral-enabled">Referral / Invite &amp; Earn ON</label>
-              </div>
-            </div>
-            <div class="col-md-4 col-sm-6">
-              <div class="form-check form-switch">
-                <input class="form-check-input" type="checkbox" id="g-auto-premium-deposit">
-                <label class="form-check-label" for="g-auto-premium-deposit">Auto Premium Tier on Deposit</label>
-              </div>
-            </div>
-            <div class="col-md-4 col-sm-6">
-              <div class="form-check form-switch">
-                <input class="form-check-input" type="checkbox" id="g-telegram-only">
-                <label class="form-check-label" for="g-telegram-only">Telegram Mini App Only (Block Browser)</label>
-              </div>
-            </div>
-          </div>
-          <div class="row g-3">
-            <div class="col-md-6">
-              <label class="form-label fw-semibold">Referral Deposit Commission (% · Active 30 Days)</label>
-              <input type="number" class="form-control" id="ref-comm-pct" min="0" max="100" step="0.5" placeholder="5">
-              <div class="form-text">Earned on referred users' deposits for 30 days after they join.</div>
             </div>
           </div>
         </div>
@@ -709,6 +764,161 @@
 <div id="tab-buttons" class="tab-pane-custom d-none">
   <div class="card border-0 shadow-sm">
     <div class="card-body">
+      <!-- Visual Drag-and-Drop Keyboard Layout Builder (Top of Buttons Tab) -->
+      <div class="card mb-4 border-0 shadow-sm" id="kb-layout-builder" style="border:1.5px solid #e0e7ff !important;">
+        <div class="card-body p-3">
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+            <div>
+              <h6 class="mb-0 fw-bold" style="color:#3a0ca3;">
+                <i class="fa-solid fa-table-cells-large me-2"></i>Visual Bot Keyboard Layout Builder
+              </h6>
+              <div class="text-muted small">Click any button to select &amp; open its sub-buttons with <strong>Next →</strong>, or drag between rows to rearrange.</div>
+            </div>
+            <div class="btn-group btn-group-sm" role="group">
+              <button type="button" class="btn btn-primary" id="kb-side-user" onclick="kbSwitchSide('user')">
+                <i class="fa-solid fa-user me-1"></i>User Side
+              </button>
+              <button type="button" class="btn btn-outline-primary" id="kb-side-admin" onclick="kbSwitchSide('admin')">
+                <i class="fa-solid fa-shield-halved me-1"></i>Admin Side
+              </button>
+            </div>
+          </div>
+
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 px-2 py-2 rounded" style="background:#f5f7ff;">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="kb-prev-btn" onclick="kbStepBack()">
+                <i class="fa-solid fa-arrow-left me-1"></i>Back
+              </button>
+              <div>
+                <div class="fw-semibold small" id="kb-screen-title">Loading…</div>
+                <div class="text-muted" style="font-size:0.72rem;" id="kb-screen-meta"></div>
+              </div>
+              <button type="button" class="btn btn-sm btn-primary" id="kb-next-btn" onclick="kbStepNext()" title="Open sub-buttons of the selected button">
+                Next<i class="fa-solid fa-arrow-right ms-1"></i>
+              </button>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <button type="button" class="btn btn-sm btn-success" id="kb-add-btn" onclick="kbHandleAdd()" title="Add a new button, category, or sub-category here">
+                <i class="fa-solid fa-plus me-1"></i><span id="kb-add-btn-label">Add Button</span>
+              </button>
+              <a href="{{ panel_prefix() }}/admin/categories" data-soft-nav class="btn btn-sm btn-outline-primary d-none" id="kb-jump-cats">
+                <i class="fa-solid fa-folder-tree me-1"></i>Categories
+              </a>
+              <button type="button" class="btn btn-sm btn-outline-primary d-none" id="kb-jump-pay" onclick="switchTab('payment')">
+                <i class="fa-solid fa-credit-card me-1"></i>Payments
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="kbAddRow()" title="Add empty row">
+                <i class="fa-solid fa-grip-lines me-1"></i>Add Row
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="kbReflow(2)" title="Arrange 2 buttons per row">
+                2-Per-Row
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="kbReflow(1)" title="Arrange 1 button per row">
+                1-Per-Row
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-danger" onclick="kbResetScreenLayout()">
+                <i class="fa-solid fa-rotate-left me-1"></i>Reset Layout
+              </button>
+              <button type="button" class="btn btn-sm btn-primary" id="kb-save-btn" onclick="kbSaveLayout()">
+                <i class="fa-solid fa-floppy-disk me-1"></i>Save Layout
+              </button>
+            </div>
+          </div>
+
+          <div id="kb-nav-notice-wrap" class="mb-2 d-none"></div>
+
+          <div class="row g-3 align-items-start">
+            <div class="col-lg-8">
+              <div class="kb-tg-frame">
+                <div class="kb-tg-msg">
+                  <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap mb-1">
+                    <div class="fw-semibold" id="kb-preview-header">🤖 Telegram Bot Screen Preview</div>
+                    <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-25" id="kb-selected-badge" style="font-size:0.7rem;display:none;"></span>
+                  </div>
+                  <div class="opacity-75" id="kb-screen-hint" style="font-size:0.76rem;">Click a button to select it, or drag &amp; drop across rows to reorder.</div>
+                </div>
+                <div id="kb-rows-canvas"></div>
+                <div id="kb-hidden-tray" class="kb-hidden-tray">
+                  <div class="d-flex align-items-center justify-content-between gap-2 mb-2 flex-wrap">
+                    <div class="small fw-semibold" style="color:#fca5a5;">
+                      <i class="fa-solid fa-trash-can me-1"></i>Deleted / Hidden Buttons (<span id="kb-hidden-count">0</span>)
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" id="kb-recover-all-btn" onclick="kbRecoverAll()" style="font-size:0.72rem;display:none;">
+                      <i class="fa-solid fa-rotate-left me-1"></i>Recover All
+                    </button>
+                  </div>
+                  <div id="kb-hidden-list" class="d-flex flex-wrap gap-2"></div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-4">
+              <div class="border rounded-3 p-3 bg-light h-100">
+                <div class="fw-semibold small mb-2"><i class="fa-solid fa-wand-magic-sparkles me-1 text-primary"></i>How to customize</div>
+                <ul class="small text-muted ps-3 mb-2" style="line-height:1.55;">
+                  <li><strong>Click</strong> any button to select it (cyan ring). Buttons with <span class="badge bg-primary bg-opacity-75 px-1">›</span> have sub-buttons inside.</li>
+                  <li>Click <strong>Next →</strong> to open the selected button's sub-buttons, or <strong>← Back</strong> to return up. (Or double-click a button with <strong>›</strong>.)</li>
+                  <li><strong>Drag &amp; drop</strong> any button smoothly between rows or slots to rearrange.</li>
+                  <li>Click <strong>✕</strong> on any button to <strong>delete &amp; disable</strong> it immediately; click <strong>Recover</strong> below anytime to restore.</li>
+                  <li>Click <strong>Save Layout</strong> to persist your custom row arrangement.</li>
+                </ul>
+                <div class="small text-muted border-top pt-2 mt-2" id="kb-dirty-status">Synced with bot</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Add Custom Bot Button -->
+      <div class="modal fade" id="kbAddCustomModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h6 class="modal-title fw-bold"><i class="fa-solid fa-plus-circle text-primary me-1"></i>Add Custom Bot Button</h6>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              <div class="row g-2 mb-2">
+                <div class="col-4">
+                  <label class="form-label small fw-semibold">Emoji</label>
+                  <input type="text" class="form-control" id="kb-cb-emoji" value="⭐" maxlength="8">
+                </div>
+                <div class="col-8">
+                  <label class="form-label small fw-semibold">Button Label *</label>
+                  <input type="text" class="form-control" id="kb-cb-label" placeholder="e.g. Our Channel" maxlength="48">
+                </div>
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col-6">
+                  <label class="form-label small fw-semibold">Button Color</label>
+                  <select class="form-select" id="kb-cb-style">
+                    <option value="primary">Blue (Primary)</option>
+                    <option value="success">Green (Success)</option>
+                    <option value="danger">Red (Danger)</option>
+                  </select>
+                </div>
+                <div class="col-6">
+                  <label class="form-label small fw-semibold">Tap Action</label>
+                  <select class="form-select" id="kb-cb-kind" onchange="document.getElementById('kb-cb-val-lbl').textContent = this.value==='url' ? 'Link URL (https://...)' : 'Reply Message Text';">
+                    <option value="reply">Reply Message</option>
+                    <option value="url">Open Link (URL)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="form-label small fw-semibold" id="kb-cb-val-lbl">Reply Message Text</label>
+                <textarea class="form-control" id="kb-cb-value" rows="3" placeholder="Message sent to users when they tap this button, or https://t.me/..."></textarea>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+              <button type="button" class="btn btn-sm btn-primary" onclick="kbSaveCustomBtn()">
+                <i class="fa-solid fa-plus me-1"></i>Add to Bot Live
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
         <div>
           <h6 class="mb-1"><i class="fa-solid fa-sliders me-2"></i>Button Editor</h6>
@@ -752,104 +962,26 @@
           </div>
         </div>
       </div>
-<div class="card mb-3 border-0 shadow-sm" style="border-left:4px solid #4361ee !important;">
-  <div class="card-body py-3 px-3">
-    <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-      <span class="fw-semibold">🎯 Emoji → Code Finder</span>
-      <span class="badge bg-light text-secondary border" style="font-size:10px">Optional</span>
-    </div>
-    <div class="text-muted small mb-3">
-      Paste an emoji and this finds its Telegram Premium ID — then use that
-      ID in the 🏷 box of any button.
-    </div>
-    <div class="d-flex gap-2 align-items-center flex-wrap">
-      <input type="text" id="e2c-input" class="form-control form-control-sm"
-             placeholder="paste emoji…" aria-label="Emoji to look up"
-             style="max-width:130px;font-size:1.4rem;text-align:center;line-height:1.6;"
-             oninput="findEmojiCode(this.value)">
-      <div id="e2c-result" class="small text-muted flex-grow-1"
-           style="min-width:180px;">—</div>
-      <button class="btn btn-sm btn-outline-primary" onclick="copyE2cCode()" id="e2c-copy" style="display:none;">
-        <i class="fa-solid fa-copy me-1"></i>Copy ID
-      </button>
-    </div>
-  </div>
-</div>
-
-      <!-- Visual Drag-and-Drop Keyboard Layout Builder -->
-      <div class="card mb-4 border-0 shadow-sm" id="kb-layout-builder" style="border:1.5px solid #e0e7ff !important;">
-        <div class="card-body p-3">
-          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-            <div>
-              <h6 class="mb-0 fw-bold" style="color:#3a0ca3;">
-                <i class="fa-solid fa-table-cells-large me-2"></i>Visual Bot Keyboard Layout Builder
-              </h6>
-              <div class="text-muted small">Drag buttons between rows to rearrange User &amp; Admin screens live.</div>
-            </div>
-            <div class="btn-group btn-group-sm" role="group">
-              <button type="button" class="btn btn-primary" id="kb-side-user" onclick="kbSwitchSide('user')">
-                <i class="fa-solid fa-user me-1"></i>User Side
-              </button>
-              <button type="button" class="btn btn-outline-primary" id="kb-side-admin" onclick="kbSwitchSide('admin')">
-                <i class="fa-solid fa-shield-halved me-1"></i>Admin Side
-              </button>
-            </div>
+      <div class="card mb-3 border-0 shadow-sm" style="border-left:4px solid #4361ee !important;">
+        <div class="card-body py-3 px-3">
+          <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+            <span class="fw-semibold">🎯 Emoji → Code Finder</span>
+            <span class="badge bg-light text-secondary border" style="font-size:10px">Optional</span>
           </div>
-
-          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 px-2 py-2 rounded" style="background:#f5f7ff;">
-            <div class="d-flex align-items-center gap-2">
-              <button type="button" class="btn btn-sm btn-outline-secondary" id="kb-prev-btn" onclick="kbStepScreen(-1)">
-                <i class="fa-solid fa-arrow-left me-1"></i>Back
-              </button>
-              <div>
-                <div class="fw-semibold small" id="kb-screen-title">Loading…</div>
-                <div class="text-muted" style="font-size:0.72rem;" id="kb-screen-meta"></div>
-              </div>
-              <button type="button" class="btn btn-sm btn-outline-secondary" id="kb-next-btn" onclick="kbStepScreen(1)">
-                Next<i class="fa-solid fa-arrow-right ms-1"></i>
-              </button>
-            </div>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="kbAddRow()" title="Add empty row">
-                <i class="fa-solid fa-plus me-1"></i>Add Row
-              </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="kbReflow(2)" title="Arrange 2 buttons per row">
-                2-Per-Row
-              </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="kbReflow(1)" title="Arrange 1 button per row">
-                1-Per-Row
-              </button>
-              <button type="button" class="btn btn-sm btn-outline-danger" onclick="kbResetScreenLayout()">
-                <i class="fa-solid fa-rotate-left me-1"></i>Reset Layout
-              </button>
-              <button type="button" class="btn btn-sm btn-primary" id="kb-save-btn" onclick="kbSaveLayout()">
-                <i class="fa-solid fa-floppy-disk me-1"></i>Save Layout
-              </button>
-            </div>
+          <div class="text-muted small mb-3">
+            Paste an emoji and this finds its Telegram Premium ID — then use that
+            ID in the 🏷 box of any button.
           </div>
-
-          <div class="row g-3 align-items-start">
-            <div class="col-lg-8">
-              <div class="kb-tg-frame">
-                <div class="kb-tg-msg">
-                  <div class="fw-semibold mb-1" id="kb-preview-header">🤖 Telegram Bot Screen Preview</div>
-                  <div class="opacity-75" id="kb-screen-hint" style="font-size:0.76rem;">Drag any button to another row or slot to reorder.</div>
-                </div>
-                <div id="kb-rows-canvas"></div>
-              </div>
-            </div>
-            <div class="col-lg-4">
-              <div class="border rounded-3 p-3 bg-light h-100">
-                <div class="fw-semibold small mb-2"><i class="fa-solid fa-wand-magic-sparkles me-1 text-primary"></i>How to customize</div>
-                <ul class="small text-muted ps-3 mb-2" style="line-height:1.55;">
-                  <li>Switch between <strong>User Side</strong> &amp; <strong>Admin Side</strong> above, and page with <strong>Back / Next</strong>.</li>
-                  <li><strong>Drag &amp; drop</strong> any button onto another button or row to move it.</li>
-                  <li>Use <strong>+ Add Row</strong>, <strong>2-Per-Row</strong>, or row <strong>▲ / ▼</strong> buttons for fast grid tuning.</li>
-                  <li>Click <strong>Save Layout</strong> to apply immediately in the live Telegram bot.</li>
-                </ul>
-                <div class="small text-muted border-top pt-2 mt-2" id="kb-dirty-status">Synced with bot</div>
-              </div>
-            </div>
+          <div class="d-flex gap-2 align-items-center flex-wrap">
+            <input type="text" id="e2c-input" class="form-control form-control-sm"
+                   placeholder="Emoji or ID" aria-label="Emoji to look up"
+                   style="width:155px;max-width:100%;font-size:1.05rem;text-align:center;line-height:1.5;"
+                   oninput="findEmojiCode(this.value)">
+            <div id="e2c-result" class="small text-muted flex-grow-1"
+                 style="min-width:180px;">—</div>
+            <button class="btn btn-sm btn-outline-primary" onclick="copyE2cCode()" id="e2c-copy" style="display:none;">
+              <i class="fa-solid fa-copy me-1"></i>Copy ID
+            </button>
           </div>
         </div>
       </div>
@@ -910,13 +1042,43 @@
                style="background:#eef4ff;font-size:.82rem;line-height:1.55"></div>
 
           <div class="ap-sms-only">
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 p-2 px-3 rounded-3 mb-3"
+               style="background:#f8fafc;border:1px solid #e2e8f0;">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <span class="small fw-semibold text-muted">Phone Connection:</span>
+              <span class="badge bg-secondary" id="sms-device-badge">Checking&hellip;</span>
+              <span class="small text-muted" id="sms-device-detail"></span>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <button class="btn btn-sm btn-outline-primary" type="button" onclick="refreshSmsDeviceStatus(true)">
+                <i class="fa-solid fa-arrows-rotate me-1"></i>Refresh
+              </button>
+              <a class="btn btn-sm btn-success" href="{{ panel_prefix() }}/admin/api/sms/download-apk" download="AutoPayment-v1.1.apk">
+                <i class="fa-solid fa-download me-1"></i>Download APK (v1.1)
+              </a>
+            </div>
+          </div>
+
           <div class="mb-3">
             <label class="form-label fw-semibold">Your Payment SMS URL <span class="badge bg-success" style="font-size:10px">Auto-generated</span></label>
-            <input type="text" class="form-control font-monospace" id="sms-webhook-url"
-              readonly style="background:#f8f9fa;cursor:text;">
+            <div class="input-group">
+              <input type="text" class="form-control font-monospace" id="sms-webhook-url"
+                style="background:#f8f9fa;cursor:text;">
+              <button class="btn btn-outline-secondary" type="button" onclick="copySmsUrl()" title="Copy Webhook URL">
+                <i class="fa-solid fa-copy me-1"></i>Copy
+              </button>
+              <button class="btn btn-outline-primary" type="button" onclick="saveSmsUrl()" title="Save Webhook URL">
+                <i class="fa-solid fa-floppy-disk me-1"></i>Save URL
+              </button>
+            </div>
+            <div class="alert alert-warning py-2 px-3 small mt-2 d-none" id="sms-url-mismatch">
+              <i class="fa-solid fa-triangle-exclamation me-1"></i>
+              Saved URL is missing your tenant path (<code id="sms-url-expected"></code>).
+              <button type="button" class="btn btn-xs btn-warning ms-2 py-0 px-2" onclick="applyRecommendedSmsUrl()">Use Correct URL</button>
+            </div>
             <div class="form-text">
               <i class="fa-solid fa-circle-check text-success me-1"></i>
-              Open <strong>Settings → Projects → New Project</strong> in the phone app and paste this URL into the <strong>Webhook URL</strong> field — the app then sends every message here.
+              Open <strong>Settings → Projects → New Project</strong> in the AutoPayment app and paste this exact URL into the <strong>Webhook URL</strong> field.
             </div>
           </div>
 
@@ -942,10 +1104,14 @@
               <button class="btn btn-sm btn-primary" type="button" onclick="saveSmsSecret()">
                 <i class="fa-solid fa-floppy-disk me-1"></i>Save Secret
               </button>
+              <button class="btn btn-sm btn-outline-success" type="button" onclick="testSmsConnection()">
+                <i class="fa-solid fa-plug-circle-check me-1"></i>Test Connection
+              </button>
               <button class="btn btn-sm btn-outline-danger" type="button" onclick="clearSmsSecret()">
                 <i class="fa-solid fa-ban me-1"></i>Turn Off
               </button>
             </div>
+            <div id="sms-conn-result" class="mt-2" style="display:none"></div>
             <div class="form-text" id="sms-secret-note"></div>
           </div>
 
@@ -1204,6 +1370,132 @@
         </div>
       </div>
     </div>
+
+    <div class="col-12 mt-3">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h6 class="mb-0 fw-bold"><i class="fa-solid fa-clock-rotate-left me-2 text-primary"></i>Recent SMS &amp; Reconciliation Log</h6>
+            <div class="d-flex gap-2 flex-wrap">
+              <input type="text" class="form-control form-control-sm" id="sms-log-q" style="width:190px;" placeholder="Filter TrxID / sender…" oninput="loadSmsLogs()">
+              <select class="form-select form-select-sm" id="sms-log-status" style="width:130px;" onchange="loadSmsLogs()">
+                <option value="">All Status</option>
+                <option value="matched">Matched</option>
+                <option value="unparsed">Unparsed</option>
+                <option value="skipped">Skipped</option>
+                <option value="received">Received</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadSmsLogs()"><i class="fa-solid fa-rotate"></i></button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0" style="font-size:0.82rem;">
+              <thead>
+                <tr><th>Time</th><th>Sender</th><th>TrxID</th><th>Amount</th><th>Status</th><th>Deposit</th><th>Action</th></tr>
+              </thead>
+              <tbody id="sms-log-tbody">
+                <tr><td colspan="7" class="text-center text-muted py-3">Open this tab or press refresh to load SMS logs.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Security Tab (Client Admin & Super Admin) -->
+<div id="tab-security" class="tab-pane-custom d-none">
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0 fw-bold"><i class="fa-solid fa-shield-halved me-2 text-primary"></i>Two-Factor Authentication (2FA)</h6>
+            <span class="badge bg-secondary" id="sec-2fa-badge">Checking…</span>
+          </div>
+          <p class="text-muted small mb-3">Protect admin sign-in with a 6-digit authenticator app code (Google Authenticator, Authy) plus one-time backup codes.</p>
+          <div id="sec-2fa-off-box">
+            <button type="button" class="btn btn-sm btn-primary" onclick="secStart2fa()">
+              <i class="fa-solid fa-key me-1"></i>Setup 2FA
+            </button>
+          </div>
+          <div id="sec-2fa-setup-box" class="d-none mt-3 p-3 rounded border bg-light">
+            <div class="small fw-semibold mb-1">Step 1: Add this secret key to your Authenticator app</div>
+            <div class="input-group input-group-sm mb-2">
+              <input type="text" class="form-control font-monospace" id="sec-2fa-secret" readonly>
+              <button type="button" class="btn btn-outline-secondary" onclick="navigator.clipboard?.writeText(document.getElementById('sec-2fa-secret').value);showToast('Secret copied','info')">Copy</button>
+            </div>
+            <div class="small text-muted mb-2 text-break" id="sec-2fa-uri"></div>
+            <div class="small fw-semibold mb-1">Step 2: Enter the 6-digit code to enable</div>
+            <div class="d-flex gap-2">
+              <input type="text" class="form-control form-control-sm" id="sec-2fa-enable-code" maxlength="6" placeholder="123456" style="max-width:140px;">
+              <button type="button" class="btn btn-sm btn-success" onclick="secEnable2fa()">Verify &amp; Enable</button>
+            </div>
+          </div>
+          <div id="sec-2fa-backup-box" class="d-none mt-3 p-3 rounded border border-warning bg-warning bg-opacity-10">
+            <div class="small fw-bold mb-1">Save these one-time backup codes now:</div>
+            <pre class="mb-0 small font-monospace" id="sec-2fa-backups"></pre>
+          </div>
+          <div id="sec-2fa-on-box" class="d-none mt-2">
+            <div class="small text-muted mb-2">Remaining backup codes: <strong id="sec-2fa-rem">0</strong></div>
+            <div class="d-flex gap-2 flex-wrap">
+              <input type="text" class="form-control form-control-sm" id="sec-2fa-disable-code" placeholder="6-digit or backup code" style="max-width:185px;">
+              <button type="button" class="btn btn-sm btn-outline-danger" onclick="secDisable2fa()">Disable 2FA</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0 fw-bold"><i class="fa-solid fa-lock me-2 text-success"></i>Webhook &amp; Login Guards</h6>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadSecurityOverview()"><i class="fa-solid fa-rotate"></i></button>
+          </div>
+          <div class="d-flex flex-column gap-2 small">
+            <div class="d-flex justify-content-between border-bottom pb-1"><span>SMS Webhook Key Isolation</span><span id="sec-wh-status" class="fw-semibold">—</span></div>
+            <div class="d-flex justify-content-between border-bottom pb-1"><span>Replay Protection (Timestamp + Nonce)</span><span class="text-success fw-semibold">Active</span></div>
+            <div class="d-flex justify-content-between border-bottom pb-1"><span>Brute-Force Login Throttle</span><span class="text-success fw-semibold">5 attempts / 5m</span></div>
+            <div class="d-flex justify-content-between"><span>Session Epoch</span><span id="sec-epoch" class="font-monospace">—</span></div>
+          </div>
+          <hr class="my-3">
+          <button type="button" class="btn btn-sm btn-danger" onclick="secLogoutAll()">
+            <i class="fa-solid fa-right-from-bracket me-1"></i>Logout All Other Devices
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <h6 class="fw-bold mb-2"><i class="fa-solid fa-laptop me-2 text-primary"></i>Active Admin Sessions</h6>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0" style="font-size:0.82rem;">
+              <thead><tr><th>Session</th><th>Role</th><th>IP</th><th>Device</th><th>Last Active</th></tr></thead>
+              <tbody id="sec-sessions-tbody"><tr><td colspan="5" class="text-center text-muted py-2">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <h6 class="fw-bold mb-2"><i class="fa-solid fa-list-check me-2 text-secondary"></i>Recent Security Events</h6>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0" style="font-size:0.81rem;">
+              <thead><tr><th>Time</th><th>Event</th><th>Actor</th><th>IP</th><th>Detail</th></tr></thead>
+              <tbody id="sec-events-tbody"><tr><td colspan="5" class="text-center text-muted py-2">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1230,8 +1522,8 @@
 
 {% block extra_js %}
 <script>
-let settingsData = {};
-let pmcData = {};
+var settingsData = {};
+var pmcData = {};
 
 // ---- Auto Payment: which method is this admin actually using? -------
 // Each method has its OWN setup guide, so nobody reads a paragraph that
@@ -1249,7 +1541,7 @@ let pmcData = {};
 //
 // All the panel's own wording is in English so it reads the same for
 // everyone.
-const AP_GUIDES = {
+var AP_GUIDES = {
   sms:
     '<b>📱 SMS App (SMS Forwarder) — automatic for bKash.</b><br>'
     + 'Install the SMS Forwarder app on your phone and paste the '
@@ -1301,7 +1593,7 @@ const AP_GUIDES = {
     + 'the <b>Binance Pay</b> box below → Save → Test Connection.<br>'
     + '<span class="text-muted">No phone app needed.</span>',
 };
-let _apMethod = 'sms';
+var _apMethod = 'sms';
 function apSetMethod(m, el) {
   _apMethod = AP_GUIDES[m] ? m : 'sms';
   document.querySelectorAll('#ap-methods button').forEach(b => {
@@ -1326,16 +1618,34 @@ function apSetMethod(m, el) {
 }
 
 function switchTab(el, name) {
+  if (typeof el === 'string' && !name) {
+    name = el;
+    el = null;
+    document.querySelectorAll('#settingsTabs .nav-link').forEach(a => {
+      const oc = a.getAttribute('onclick') || '';
+      if (oc.indexOf("'" + name + "'") !== -1) el = a;
+    });
+  }
   document.querySelectorAll('#settingsTabs .nav-link').forEach(a => a.classList.remove('active'));
-  el.classList.add('active');
+  if (el && el.classList) el.classList.add('active');
   document.querySelectorAll('.tab-pane-custom').forEach(d => d.classList.add('d-none'));
-  document.getElementById('tab-' + name).classList.remove('d-none');
-  window.location.hash = name;
+  const pane = document.getElementById('tab-' + name);
+  if (pane) pane.classList.remove('d-none');
+  if (window.location.hash !== '#' + name) {
+    try { history.replaceState(null, '', '#' + name); } catch (_) { window.location.hash = name; }
+  }
+  // Close mobile sidebar/backdrop immediately if open so screen never stays dimmed
+  const sb = document.getElementById('sidebar');
+  const sbb = document.getElementById('sidebar-backdrop');
+  if (sb && sb.classList.contains('open')) sb.classList.remove('open');
+  if (sbb && sbb.classList.contains('show')) sbb.classList.remove('show');
   // The Telegram panel can change the list too — refresh it on open.
   if (name === 'forcejoin') loadForceJoin();
   if (name === 'admins') loadAdmins();
   if (name === 'database') loadDbInfo();
   if (name === 'buttons') loadButtons();
+  if (name === 'sms') loadSmsLogs();
+  if (name === 'security') loadSecurityOverview();
   if (name === 'owner') loadOwnerState();
   return false;
 }
@@ -1423,10 +1733,20 @@ async function loadSettings() {
   // or correct it.
   const smsUrl = document.getElementById('sms-webhook-url');
   if (smsUrl) {
-    // If saved URL exists use it, otherwise auto-generate from page origin
-    const autoUrl = window.location.origin.replace(':8091','').replace(':5000','') + '/sms';
-    smsUrl.value = settingsData.sms_webhook_url || autoUrl;
+    // Always include active tenant prefix (/c/<code> or /t/<id>) when generating webhook URL
+    const prefix = window.__PANEL_PREFIX || '';
+    const autoUrl = window.location.origin.replace(':8091','').replace(':5000','') + prefix + '/sms';
+    const savedUrl = String(settingsData.sms_webhook_url || '').trim();
+    smsUrl.value = savedUrl || autoUrl;
+    const mismatchEl = document.getElementById('sms-url-mismatch');
+    const expectedEl = document.getElementById('sms-url-expected');
+    if (mismatchEl && expectedEl) {
+      expectedEl.textContent = autoUrl;
+      const isBad = !!(prefix && savedUrl && savedUrl.indexOf(prefix + '/sms') === -1);
+      mismatchEl.classList.toggle('d-none', !isBad);
+    }
   }
+  refreshSmsDeviceStatus(false);
   // Refer & Earn button behaviour: the Proxy Checker mode switch is gone,
   // so the button always opens the referral screen (nothing to restore).
 
@@ -1487,22 +1807,6 @@ async function loadSettings() {
   const bizPacks = document.getElementById('biz-packs');
   if (bizPacks) bizPacks.value =
     (settingsData.business_packs || [1000, 2000, 3000, 10000]).join(', ');
-
-  // ---- Storefront Live Tools & Referral ----
-  const t2fa = document.getElementById('tool-2fa-enabled');
-  if (t2fa) t2fa.checked = settingsData.tools_2fa_enabled !== false;
-  const tProxy = document.getElementById('tool-proxy-enabled');
-  if (tProxy) tProxy.checked = settingsData.tools_proxy_enabled !== false;
-  const tRedeem = document.getElementById('tool-redeem-enabled');
-  if (tRedeem) tRedeem.checked = settingsData.redeem_enabled !== false;
-  const tRef = document.getElementById('tool-referral-enabled');
-  if (tRef) tRef.checked = settingsData.referral_enabled !== false;
-  const tPrem = document.getElementById('g-auto-premium-deposit');
-  if (tPrem) tPrem.checked = settingsData.auto_premium_on_deposit !== false;
-  const tTgOnly = document.getElementById('g-telegram-only');
-  if (tTgOnly) tTgOnly.checked = !!settingsData.telegram_only;
-  const rComm = document.getElementById('ref-comm-pct');
-  if (rComm) rComm.value = (settingsData.referral_commission != null) ? settingsData.referral_commission : 5;
 
   // ---- bKash SMS webhook secret (show the value actually in force) ----
   renderSmsSecretState(
@@ -1639,14 +1943,14 @@ function renderPaymentMethods(pmc) {
 // ---- Branded payment method logos ----
 // Defined as raw SVG strings then base64-encoded at runtime so they work
 // reliably across all browsers (charset=utf-8 data URLs break in some).
-const _BRAND_SVG = {
+var _BRAND_SVG = {
   bkash:  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#E2136E"/><circle cx="24" cy="24" r="15" fill="#fff" opacity=".18"/><text x="24" y="32" font-size="26" font-weight="900" font-family="Georgia,serif" fill="#fff" text-anchor="middle">b</text><text x="24" y="43" font-size="7" font-weight="700" font-family="Arial,sans-serif" fill="#ffb3d1" text-anchor="middle">bKash</text></svg>`,
   nagad:  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#F6821F"/><text x="24" y="30" font-size="22" font-weight="900" font-family="Arial Black,Arial,sans-serif" fill="#fff" text-anchor="middle">N</text><text x="24" y="43" font-size="7" font-weight="700" font-family="Arial,sans-serif" fill="#ffe0b2" text-anchor="middle">Nagad</text></svg>`,
   rocket: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#7B2FBE"/><text x="24" y="33" font-size="24" text-anchor="middle">&#128640;</text><text x="24" y="44" font-size="7" font-weight="700" font-family="Arial,sans-serif" fill="#d9b3ff" text-anchor="middle">Rocket</text></svg>`,
   usdt:   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#F0B90B"/><polygon points="24,7 31,14 24,21 17,14" fill="#fff"/><polygon points="13,18 20,25 13,32 6,25" fill="#fff"/><polygon points="35,18 42,25 35,32 28,25" fill="#fff"/><polygon points="24,27 31,34 24,41 17,34" fill="#fff"/><polygon points="24,16 31,23 24,30 17,23" fill="#fff"/><text x="24" y="47" font-size="5.5" font-weight="700" font-family="Arial,sans-serif" fill="#7a5700" text-anchor="middle">Binance</text></svg>`,
 };
 // Build base64 data-URLs once at page load (avoids encoding issues)
-const BRAND_LOGOS = {};
+var BRAND_LOGOS = {};
 Object.keys(_BRAND_SVG).forEach(k => {
   try {
     // Safe base64 encode for SVGs that may contain only ASCII chars
@@ -1661,7 +1965,7 @@ Object.keys(_BRAND_SVG).forEach(k => {
 // the owner has not touched the emoji, the card keeps the brand picture;
 // the moment he picks another face the card shows THAT face — exactly
 // what the customer's button will draw (WYSIWYG).
-const PM_DEFAULT_EMOJI = {bkash: '💗', nagad: '🧡', rocket: '🚀', usdt: '🟡'};
+var PM_DEFAULT_EMOJI = {bkash: '💗', nagad: '🧡', rocket: '🚀', usdt: '🟡'};
 function normFace2(s) { return (s || '').replace(/\uFE0F/g, '').trim(); }
 
 function getBrandLogo(key, m) {
@@ -1706,10 +2010,10 @@ function isEmoId(v) { return /^\d{15,25}$/.test(String(v || '').trim()); }
 // 7,095 curated Premium emojis, category by category. The box closes on
 // a click anywhere outside it, so it can never sit on top of the form
 // the owner is trying to read.
-let _pcTarget = null;      // {kind:'pm'|'bt', key}
-let _pcSections = null;    // [{num,name,count}]
-let _pcItems = [];         // items of the open section
-let _pcLoading = null;
+var _pcTarget = null;      // {kind:'pm'|'bt', key}
+var _pcSections = null;    // [{num,name,count}]
+var _pcItems = [];         // items of the open section
+var _pcLoading = null;
 
 function _pcInputId() {
   if (!_pcTarget) return '';
@@ -1970,13 +2274,6 @@ async function saveGeneral() {
     business_min_qty: parseInt(document.getElementById('biz-min').value, 10) || 1000,
     business_discount: parseFloat(document.getElementById('biz-disc').value) || 0,
     business_packs: packs.length ? packs : [1000, 2000, 3000, 10000],
-    tools_2fa_enabled: !!document.getElementById('tool-2fa-enabled')?.checked,
-    tools_proxy_enabled: !!document.getElementById('tool-proxy-enabled')?.checked,
-    redeem_enabled: !!document.getElementById('tool-redeem-enabled')?.checked,
-    referral_enabled: !!document.getElementById('tool-referral-enabled')?.checked,
-    auto_premium_on_deposit: !!document.getElementById('g-auto-premium-deposit')?.checked,
-    telegram_only: !!document.getElementById('g-telegram-only')?.checked,
-    referral_commission: parseFloat(document.getElementById('ref-comm-pct')?.value || '0') || 0,
   };
   await doSave(body, 'General settings saved!');
 }
@@ -2049,7 +2346,7 @@ async function savePgw() {
 }
 
 // ---- every other auto-payment gateway (nagad / rocket / binance) ----
-const GW_FIELDS = {
+var GW_FIELDS = {
   nagad: {
     settings_key: 'nagad_pgw',
     fields: {
@@ -2181,7 +2478,7 @@ function pmSetCategory(key, val) {
   }
 }
 
-let _pmNewKeyTouched = false;
+var _pmNewKeyTouched = false;
 function toggleAddPmBox(forceState) {
   const box = document.getElementById('add-pm-box');
   if (!box) return;
@@ -2292,7 +2589,7 @@ async function addNewPaymentMethod() {
     toggleAddPmBox(false);
   }
 }
-const _pmDeleteArm = {};
+var _pmDeleteArm = {};
 async function pmDeleteMethod(key) {
   const btn = document.getElementById('pm-del-' + key);
   if (!_pmDeleteArm[key]) {
@@ -2347,8 +2644,8 @@ async function savePaymentMethods(customToastMsg) {
 // Same list the Telegram panel edits (fjm:*): the web screen and the
 // Telegram screen must never drift apart, so both read/write the same
 // "force_join_channels" rows.
-let fjData = [];
-let fjKind = 'channel';
+var fjData = [];
+var fjKind = 'channel';
 
 // Every entry is a FORCE Join now — the owner dropped "Optional Join"
 // (a customer had no reason to join an optional channel). What is still
@@ -2447,7 +2744,7 @@ async function clearForceJoin() {
 
 
 <!-- ===================== Admin Support + Database (JS) ===================== -->
-let adData = {admins: [], helpers: [], perms: {}, capabilities: []};
+var adData = {admins: [], helpers: [], perms: {}, capabilities: []};
 
 async function loadAdmins() {
   try {
@@ -2807,43 +3104,148 @@ async function dbFactoryReset() {
 }
 
 // ---- 🔗 Button Editor + Visual Drag-and-Drop Keyboard Layout Builder ----
-let btnData = [];
-let faceMode = 'premium';   // the bot is Premium-only now (Simple is gone)
+var btnData = [];
+var faceMode = 'premium';   // the bot is Premium-only now (Simple is gone)
 // every face Telegram can draw as a Premium icon (normalised) — comes
 // from /admin/api/buttons, so the preview can mirror the bot exactly
-let btnFaces = [];
-let kbScreens = [];
-let kbSide = 'user';
-let kbIndex = 0;
-let kbDirty = false;
-let _kbDragState = null;
+var btnFaces = [];
+var kbScreens = [];
+var kbSide = 'user';
+var kbNavStack = ['user_main'];
+var kbSelectedKey = null;
+var kbDirty = false;
+var _kbPointer = null;
+var _kbGhostEl = null;
 
-function _kbFilteredScreens() {
-  return (kbScreens || []).filter(s => s.side === kbSide);
+function _kbFindScreen(screenId) {
+  return (kbScreens || []).find(s => s.id === screenId) || null;
+}
+function _kbRootId() {
+  return kbSide === 'admin' ? 'admin_home' : 'user_main';
+}
+function _kbEnsureStack() {
+  const root = _kbRootId();
+  if (!Array.isArray(kbNavStack) || !kbNavStack.length) {
+    kbNavStack = [root];
+    return;
+  }
+  const top = _kbFindScreen(kbNavStack[kbNavStack.length - 1]);
+  if (!top || top.side !== kbSide) {
+    kbNavStack = [root];
+    kbSelectedKey = null;
+  }
 }
 function _kbActiveScreen() {
-  const list = _kbFilteredScreens();
-  if (!list.length) return null;
-  if (kbIndex >= list.length) kbIndex = 0;
-  if (kbIndex < 0) kbIndex = list.length - 1;
-  return list[kbIndex];
+  _kbEnsureStack();
+  const topId = kbNavStack[kbNavStack.length - 1];
+  return _kbFindScreen(topId) || (kbScreens || []).find(s => s.side === kbSide) || null;
 }
+function _kbShowNotice(msg, tone) {
+  const wrap = document.getElementById('kb-nav-notice-wrap');
+  if (!wrap) return;
+  if (!msg) {
+    wrap.classList.add('d-none');
+    wrap.innerHTML = '';
+    return;
+  }
+  const cls = tone === 'warn' ? 'warn' : 'info';
+  const ico = tone === 'warn' ? 'fa-circle-info' : 'fa-folder-open';
+  wrap.classList.remove('d-none');
+  wrap.innerHTML = `<div class="kb-nav-notice ${cls}"><i class="fa-solid ${ico}"></i><span>${escHtml(msg)}</span></div>`;
+}
+function _kbBtnLabel(scr, key) {
+  const item = (scr && scr.items && scr.items[key]) || {};
+  const pv = item.preview || {};
+  return pv.text || item.label || key;
+}
+function _kbCleanupDrag() {
+  if (_kbGhostEl && _kbGhostEl.parentNode) _kbGhostEl.parentNode.removeChild(_kbGhostEl);
+  _kbGhostEl = null;
+  document.querySelectorAll('.kb-dragging').forEach(el => el.classList.remove('kb-dragging'));
+  document.querySelectorAll('.kb-drop-hover').forEach(el => el.classList.remove('kb-drop-hover'));
+  _kbPointer = null;
+}
+window.addEventListener('blur', _kbCleanupDrag);
+window.addEventListener('keydown', function(ev) {
+  if (ev.key === 'Escape' && _kbPointer) _kbCleanupDrag();
+});
+
 function kbSwitchSide(side) {
+  _kbCleanupDrag();
   kbSide = side === 'admin' ? 'admin' : 'user';
-  kbIndex = 0;
+  kbNavStack = [_kbRootId()];
+  kbSelectedKey = null;
   kbDirty = false;
+  _kbShowNotice('', 'info');
   const uBtn = document.getElementById('kb-side-user');
   const aBtn = document.getElementById('kb-side-admin');
   if (uBtn) uBtn.className = 'btn ' + (kbSide === 'user' ? 'btn-primary' : 'btn-outline-primary');
   if (aBtn) aBtn.className = 'btn ' + (kbSide === 'admin' ? 'btn-primary' : 'btn-outline-primary');
   renderKbBuilder();
 }
-function kbStepScreen(delta) {
-  const list = _kbFilteredScreens();
-  if (!list.length) return;
-  kbIndex = (kbIndex + delta + list.length) % list.length;
+function kbStepBack() {
+  _kbCleanupDrag();
+  _kbEnsureStack();
+  if (kbNavStack.length <= 1) return;
+  kbNavStack.pop();
+  kbSelectedKey = null;
   kbDirty = false;
+  _kbShowNotice('', 'info');
   renderKbBuilder();
+}
+function kbStepNext() {
+  _kbCleanupDrag();
+  const scr = _kbActiveScreen();
+  if (!scr) return;
+  if (!kbSelectedKey) {
+    const msg = 'আগে একটি বাটন সিলেক্ট করুন, তারপর Next ক্লিক করুন।';
+    _kbShowNotice(msg, 'warn');
+    showToast(msg, 'warning');
+    return;
+  }
+  const childId = (scr.children && scr.children[kbSelectedKey]) || '';
+  const childScr = childId ? _kbFindScreen(childId) : null;
+  const lbl = _kbBtnLabel(scr, kbSelectedKey);
+  if (!childScr) {
+    const msg = `"${lbl}" বাটনের আন্ডারে কোনো সাব-বাটন নেই।`;
+    _kbShowNotice(msg, 'warn');
+    showToast(msg, 'info');
+    return;
+  }
+  kbNavStack.push(childScr.id);
+  kbSelectedKey = null;
+  kbDirty = false;
+  _kbShowNotice('', 'info');
+  renderKbBuilder();
+}
+function kbSelectBtn(key) {
+  const scr = _kbActiveScreen();
+  if (!scr) return;
+  kbSelectedKey = key;
+  const hasSub = !!(scr.children && scr.children[key] && _kbFindScreen(scr.children[key]));
+  const lbl = _kbBtnLabel(scr, key);
+  if (hasSub) {
+    _kbShowNotice(`"${lbl}" সিলেক্ট হয়েছে — ভেতরের সাব-বাটন দেখতে Next → ক্লিক করুন।`, 'info');
+  } else {
+    _kbShowNotice(`"${lbl}" সিলেক্ট হয়েছে (এই বাটনের আন্ডারে কোনো সাব-বাটন নেই)।`, 'warn');
+  }
+  _kbPaintSelection(scr);
+}
+function _kbPaintSelection(scr) {
+  document.querySelectorAll('#kb-rows-canvas .kb-btn').forEach(el => {
+    const k = el.getAttribute('data-key');
+    el.classList.toggle('kb-selected', !!(kbSelectedKey && k === kbSelectedKey));
+  });
+  const badge = document.getElementById('kb-selected-badge');
+  if (badge) {
+    if (kbSelectedKey && scr) {
+      const hasSub = !!(scr.children && scr.children[kbSelectedKey] && _kbFindScreen(scr.children[kbSelectedKey]));
+      badge.textContent = 'Selected: ' + _kbBtnLabel(scr, kbSelectedKey) + (hasSub ? ' ›' : '');
+      badge.style.display = 'inline-flex';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
 }
 function _kbSetDirty(flag) {
   kbDirty = !!flag;
@@ -2855,6 +3257,7 @@ function _kbSetDirty(flag) {
   }
 }
 function renderKbBuilder() {
+  _kbCleanupDrag();
   const canvas = document.getElementById('kb-rows-canvas');
   const titleEl = document.getElementById('kb-screen-title');
   const metaEl = document.getElementById('kb-screen-meta');
@@ -2862,107 +3265,238 @@ function renderKbBuilder() {
   const prevBtn = document.getElementById('kb-prev-btn');
   const nextBtn = document.getElementById('kb-next-btn');
   if (!canvas) return;
-  const list = _kbFilteredScreens();
   const scr = _kbActiveScreen();
   if (!scr) {
     canvas.innerHTML = '<div class="text-center text-white-50 py-3 small">No keyboard layout data loaded yet.</div>';
     if (titleEl) titleEl.textContent = 'No screens';
     return;
   }
-  if (titleEl) titleEl.textContent = scr.title || scr.id;
-  if (metaEl) metaEl.textContent = `Screen ${kbIndex + 1} of ${list.length} • ${(scr.rows || []).length} rows`;
-  if (hintEl) hintEl.textContent = scr.hint || 'Drag buttons across rows to rearrange.';
-  if (prevBtn) prevBtn.disabled = list.length <= 1;
-  if (nextBtn) nextBtn.disabled = list.length <= 1;
+  const activeFlat = (scr.rows || []).flat().filter(Boolean);
+  if (kbSelectedKey && !activeFlat.includes(kbSelectedKey)) kbSelectedKey = null;
+
+  const crumb = kbNavStack
+    .map(id => {
+      const s = _kbFindScreen(id);
+      return s ? (s.title || s.id).replace(/\s*—.*$/, '') : id;
+    })
+    .join(' › ');
+  if (titleEl) titleEl.textContent = crumb || scr.title || scr.id;
+  const rows = Array.isArray(scr.rows) ? scr.rows : [];
+  const hidden = Array.isArray(scr.hidden) ? scr.hidden : [];
+  if (metaEl) {
+    var syncTag = scr.dynamic_kind === 'category' ? ' • Live Categories Sync'
+      : scr.dynamic_kind === 'subcat' ? ' • Live Sub-Categories Sync'
+      : scr.dynamic_kind === 'deposit' ? ' • Live Payment Methods Sync'
+      : (scr.id === 'user_main' ? ' • Live Telegram /start Sync' : '');
+    metaEl.textContent = `Level ${kbNavStack.length} • ${rows.length} rows` + (hidden.length ? ` • ${hidden.length} hidden` : '') + syncTag;
+  }
+  var addBtn = document.getElementById('kb-add-btn');
+  var addLbl = document.getElementById('kb-add-btn-label');
+  var jCats = document.getElementById('kb-jump-cats');
+  var jPay = document.getElementById('kb-jump-pay');
+  if (jCats) jCats.classList.toggle('d-none', !(scr.dynamic_kind === 'category' || scr.dynamic_kind === 'subcat'));
+  if (jPay) jPay.classList.toggle('d-none', scr.dynamic_kind !== 'deposit');
+  if (addBtn && addLbl) {
+    if (scr.id === 'user_main') { addBtn.classList.remove('d-none'); addLbl.textContent = 'Add Button'; }
+    else if (scr.dynamic_kind === 'category') { addBtn.classList.remove('d-none'); addLbl.textContent = 'Add Category'; }
+    else if (scr.dynamic_kind === 'subcat') { addBtn.classList.remove('d-none'); addLbl.textContent = 'Add Sub-Cat'; }
+    else if (scr.dynamic_kind === 'deposit') { addBtn.classList.remove('d-none'); addLbl.textContent = 'Add Payment'; }
+    else { addBtn.classList.add('d-none'); }
+  }
+  if (hintEl) hintEl.textContent = scr.hint || 'Click a button to select it, or drag across rows to rearrange.';
+  if (prevBtn) prevBtn.disabled = kbNavStack.length <= 1;
+  if (nextBtn) nextBtn.disabled = false;
   _kbSetDirty(kbDirty);
 
-  const rows = Array.isArray(scr.rows) ? scr.rows : [];
-  canvas.innerHTML = rows.map((row, rIdx) => {
-    const btnsHtml = (row || []).map((key, cIdx) => {
-      const item = (scr.items && scr.items[key]) || {};
-      const pv = item.preview || {};
-      const styleCls = item.style === 'success' ? 'kb-btn-success'
-        : item.style === 'danger' ? 'kb-btn-danger' : 'kb-btn-primary';
-      const face = pv.icon_face || (pv.mode === 'premium' && pv.icon ? pv.icon : '') || safeEmoji(item.emoji, '');
-      const label = pv.text || item.label || key;
-      const display = face && !String(label).includes(face) ? `${face} ${label}` : label;
-      return `<div class="kb-btn ${styleCls}" draggable="true"
-                   data-row="${rIdx}" data-col="${cIdx}" data-key="${escHtml(key)}"
-                   title="${escHtml(key)} — drag to move"
-                   ondragstart="kbDragStart(event, ${rIdx}, ${cIdx})"
-                   ondragover="kbDragOverBtn(event)"
-                   ondragleave="kbDragLeave(event)"
-                   ondrop="kbDropOnBtn(event, ${rIdx}, ${cIdx})"
-                   ondragend="kbDragEnd(event)">
-                <span class="text-truncate">${escHtml(display)}</span>
+  if (!rows.length) {
+    canvas.innerHTML = '<div class="text-center text-white-50 py-3 small">No active buttons on this screen. Recover hidden items below.</div>';
+  } else {
+    canvas.innerHTML = rows.map((row, rIdx) => {
+      const btnsHtml = (row || []).map((key, cIdx) => {
+        const item = (scr.items && scr.items[key]) || {};
+        const pv = item.preview || {};
+        const styleCls = item.style === 'success' ? 'kb-btn-success'
+          : item.style === 'danger' ? 'kb-btn-danger' : 'kb-btn-primary';
+        const face = pv.icon_face || (pv.mode === 'premium' && pv.icon ? pv.icon : '') || safeEmoji(item.emoji, '');
+        const label = pv.text || item.label || key;
+        const display = face && !String(label).includes(face) ? `${face} ${label}` : label;
+        const hasSub = !!(scr.children && scr.children[key] && _kbFindScreen(scr.children[key]));
+        const selCls = kbSelectedKey === key ? ' kb-selected' : '';
+        const subCls = hasSub ? ' kb-has-sub' : '';
+        return `<div class="kb-btn ${styleCls}${selCls}${subCls}"
+                     data-row="${rIdx}" data-col="${cIdx}" data-key="${escHtml(key)}"
+                     title="${escHtml(display)}${hasSub ? ' (has sub-buttons — click & Next or double-click)' : ' (click to select, drag to reorder)'}"
+                     onpointerdown="kbPointerDown(event, ${rIdx}, ${cIdx}, '${escJs(key)}')"
+                     ondblclick="kbDblClickBtn('${escJs(key)}')">
+                  <span class="text-truncate">${escHtml(display)}</span>
+                  ${hasSub ? '<span class="kb-sub-ind" title="Has sub-buttons">›</span>' : ''}
+                  <button type="button" class="kb-btn-del" title="Delete &amp; hide this button"
+                          onpointerdown="event.stopPropagation();"
+                          onclick="event.stopPropagation();kbDeleteBtn('${escJs(key)}')">✕</button>
+                </div>`;
+      }).join('');
+      return `<div class="kb-row-wrap" data-row="${rIdx}">
+                <div class="kb-row-btns">${btnsHtml || '<span class="small text-white-50 align-self-center mx-auto">Empty row — drop a button here</span>'}</div>
+                <div class="kb-row-tools">
+                  <button type="button" onclick="kbMoveRow(${rIdx}, -1)" title="Move row up" ${rIdx === 0 ? 'disabled' : ''}>▲</button>
+                  <button type="button" onclick="kbMoveRow(${rIdx}, 1)" title="Move row down" ${rIdx === rows.length - 1 ? 'disabled' : ''}>▼</button>
+                  ${row.length === 0 && rows.length > 1 ? `<button type="button" onclick="kbDeleteRow(${rIdx})" title="Remove empty row">✕</button>` : ''}
+                </div>
               </div>`;
     }).join('');
-    return `<div class="kb-row-wrap" data-row="${rIdx}"
-                 ondragover="kbDragOverRow(event)"
-                 ondragleave="kbDragLeave(event)"
-                 ondrop="kbDropOnRow(event, ${rIdx})">
-              <div class="kb-row-btns">${btnsHtml || '<span class="small text-white-50 align-self-center mx-auto">Empty row — drop a button here</span>'}</div>
-              <div class="kb-row-tools">
-                <button type="button" onclick="kbMoveRow(${rIdx}, -1)" title="Move row up" ${rIdx === 0 ? 'disabled' : ''}>▲</button>
-                <button type="button" onclick="kbMoveRow(${rIdx}, 1)" title="Move row down" ${rIdx === rows.length - 1 ? 'disabled' : ''}>▼</button>
-                ${row.length === 0 && rows.length > 1 ? `<button type="button" onclick="kbDeleteRow(${rIdx})" title="Remove empty row">✕</button>` : ''}
-              </div>
-            </div>`;
-  }).join('');
+  }
+  _kbPaintSelection(scr);
+
+  // Render Deleted / Hidden Buttons tray below preview
+  const hCount = document.getElementById('kb-hidden-count');
+  const hList = document.getElementById('kb-hidden-list');
+  const hRecAll = document.getElementById('kb-recover-all-btn');
+  if (hCount) hCount.textContent = String(hidden.length);
+  if (hRecAll) hRecAll.style.display = hidden.length > 0 ? '' : 'none';
+  if (hList) {
+    if (!hidden.length) {
+      hList.innerHTML = '<span class="small text-white-50">No deleted buttons on this screen — all items are active.</span>';
+    } else {
+      hList.innerHTML = hidden.map(key => {
+        const item = (scr.items && scr.items[key]) || {};
+        const pv = item.preview || {};
+        const face = pv.icon_face || safeEmoji(item.emoji, '');
+        const label = pv.text || item.label || key;
+        const display = face && !String(label).includes(face) ? `${face} ${label}` : label;
+        const permDelBtn = item.custom && item.custom_id
+          ? `<button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" style="font-size:0.68rem;" title="Delete permanently" onclick="kbPermDeleteCustom('${escJs(item.custom_id)}','${escJs(label)}')"><i class="fa-solid fa-trash"></i></button>`
+          : '';
+        return `<span class="kb-hidden-chip">
+                  <span class="text-truncate" style="max-width:170px;">${escHtml(display)}</span>
+                  <span class="badge bg-danger bg-opacity-75" style="font-size:0.62rem;">OFF</span>
+                  <button type="button" class="btn btn-sm btn-success py-0 px-2" style="font-size:0.68rem;"
+                          onclick="kbRecoverBtn('${escJs(key)}')">
+                    <i class="fa-solid fa-rotate-left me-1"></i>Recover
+                  </button>
+                  ${permDelBtn}
+                </span>`;
+      }).join('');
+    }
+  }
 }
-function kbDragStart(ev, rIdx, cIdx) {
-  _kbDragState = { r: rIdx, c: cIdx };
-  ev.dataTransfer.effectAllowed = 'move';
-  try { ev.dataTransfer.setData('text/plain', `${rIdx}:${cIdx}`); } catch(_) {}
-  if (ev.currentTarget) ev.currentTarget.classList.add('kb-dragging');
-}
-function kbDragEnd(ev) {
-  if (ev.currentTarget) ev.currentTarget.classList.remove('kb-dragging');
-  document.querySelectorAll('.kb-drop-hover').forEach(el => el.classList.remove('kb-drop-hover'));
-  _kbDragState = null;
-}
-function kbDragOverBtn(ev) {
-  ev.preventDefault();
-  ev.stopPropagation();
-  if (ev.currentTarget) ev.currentTarget.classList.add('kb-drop-hover');
-}
-function kbDragOverRow(ev) {
-  ev.preventDefault();
-  if (ev.currentTarget) ev.currentTarget.classList.add('kb-drop-hover');
-}
-function kbDragLeave(ev) {
-  if (ev.currentTarget) ev.currentTarget.classList.remove('kb-drop-hover');
-}
-function kbDropOnBtn(ev, targetRow, targetCol) {
-  ev.preventDefault();
-  ev.stopPropagation();
-  if (!_kbDragState) return;
+
+function kbDblClickBtn(key) {
   const scr = _kbActiveScreen();
   if (!scr) return;
-  const { r: srcRow, c: srcCol } = _kbDragState;
-  if (srcRow === targetRow && srcCol === targetCol) return;
-  const moved = scr.rows[srcRow].splice(srcCol, 1)[0];
-  if (!moved) return;
-  let insertCol = targetCol;
-  if (srcRow === targetRow && srcCol < targetCol) insertCol = Math.max(0, targetCol);
-  scr.rows[targetRow].splice(insertCol, 0, moved);
-  scr.rows = scr.rows.filter(r => r.length > 0);
-  kbDirty = true;
-  renderKbBuilder();
+  kbSelectedKey = key;
+  if (scr.children && scr.children[key] && _kbFindScreen(scr.children[key])) {
+    kbStepNext();
+  } else {
+    kbSelectBtn(key);
+  }
 }
-function kbDropOnRow(ev, targetRow) {
-  ev.preventDefault();
-  if (!_kbDragState) return;
-  const scr = _kbActiveScreen();
-  if (!scr) return;
-  const { r: srcRow, c: srcCol } = _kbDragState;
-  const moved = scr.rows[srcRow].splice(srcCol, 1)[0];
-  if (!moved) return;
-  scr.rows[targetRow].push(moved);
-  scr.rows = scr.rows.filter(r => r.length > 0);
-  kbDirty = true;
-  renderKbBuilder();
+
+// Smooth Pointer Events Drag & Drop (works reliably inside iframes, desktop & touch)
+function kbPointerDown(ev, rIdx, cIdx, key) {
+  if (ev.button && ev.button !== 0) return;
+  if (ev.target && ev.target.closest && ev.target.closest('.kb-btn-del')) return;
+  _kbCleanupDrag();
+  const btnEl = ev.currentTarget;
+  _kbPointer = {
+    pointerId: ev.pointerId,
+    startX: ev.clientX,
+    startY: ev.clientY,
+    r: rIdx,
+    c: cIdx,
+    key: key,
+    el: btnEl,
+    dragging: false,
+    targetType: null,
+    targetRow: -1,
+    targetCol: -1,
+  };
+  function onMove(mv) {
+    if (!_kbPointer || mv.pointerId !== _kbPointer.pointerId) return;
+    const dx = mv.clientX - _kbPointer.startX;
+    const dy = mv.clientY - _kbPointer.startY;
+    if (!_kbPointer.dragging && Math.hypot(dx, dy) >= 6) {
+      _kbPointer.dragging = true;
+      if (_kbPointer.el) {
+        _kbPointer.el.classList.add('kb-dragging');
+        const styleCls = _kbPointer.el.classList.contains('kb-btn-success') ? 'kb-btn-success'
+          : _kbPointer.el.classList.contains('kb-btn-danger') ? 'kb-btn-danger' : 'kb-btn-primary';
+        const ghost = document.createElement('div');
+        ghost.className = 'kb-drag-ghost ' + styleCls;
+        const scr = _kbActiveScreen();
+        ghost.textContent = _kbBtnLabel(scr, _kbPointer.key);
+        document.body.appendChild(ghost);
+        _kbGhostEl = ghost;
+      }
+    }
+    if (!_kbPointer.dragging) return;
+    mv.preventDefault();
+    if (_kbGhostEl) {
+      _kbGhostEl.style.left = mv.clientX + 'px';
+      _kbGhostEl.style.top = mv.clientY + 'px';
+    }
+    document.querySelectorAll('#kb-rows-canvas .kb-drop-hover').forEach(el => el.classList.remove('kb-drop-hover'));
+    _kbPointer.targetType = null;
+    const hit = document.elementFromPoint(mv.clientX, mv.clientY);
+    const overBtn = hit && hit.closest ? hit.closest('#kb-rows-canvas .kb-btn') : null;
+    if (overBtn) {
+      overBtn.classList.add('kb-drop-hover');
+      _kbPointer.targetType = 'btn';
+      _kbPointer.targetRow = parseInt(overBtn.getAttribute('data-row'), 10);
+      _kbPointer.targetCol = parseInt(overBtn.getAttribute('data-col'), 10);
+      return;
+    }
+    const overRow = hit && hit.closest ? hit.closest('#kb-rows-canvas .kb-row-wrap') : null;
+    if (overRow) {
+      overRow.classList.add('kb-drop-hover');
+      _kbPointer.targetType = 'row';
+      _kbPointer.targetRow = parseInt(overRow.getAttribute('data-row'), 10);
+      _kbPointer.targetCol = -1;
+    }
+  }
+  function onEnd(up) {
+    if (!_kbPointer || up.pointerId !== _kbPointer.pointerId) return;
+    window.removeEventListener('pointermove', onMove, true);
+    window.removeEventListener('pointerup', onEnd, true);
+    window.removeEventListener('pointercancel', onEnd, true);
+    const state = _kbPointer;
+    _kbCleanupDrag();
+    if (up.type === 'pointercancel') return;
+    if (!state.dragging) {
+      kbSelectBtn(state.key);
+      return;
+    }
+    const scr = _kbActiveScreen();
+    if (!scr || !Array.isArray(scr.rows) || !scr.rows[state.r]) return;
+    if (state.targetType === 'btn' && state.targetRow >= 0 && state.targetCol >= 0) {
+      if (state.r === state.targetRow && state.c === state.targetCol) return;
+      const moved = scr.rows[state.r].splice(state.c, 1)[0];
+      if (!moved) return;
+      const insertCol = (state.r === state.targetRow && state.c < state.targetCol)
+        ? Math.max(0, state.targetCol)
+        : state.targetCol;
+      scr.rows[state.targetRow].splice(insertCol, 0, moved);
+      scr.rows = scr.rows.filter(r => r.length > 0);
+      kbSelectedKey = moved;
+      kbDirty = true;
+      renderKbBuilder();
+      showToast('Button moved — click Save Layout to persist.', 'info');
+    } else if (state.targetType === 'row' && state.targetRow >= 0 && scr.rows[state.targetRow]) {
+      if (state.r === state.targetRow && scr.rows[state.r].length === 1) return;
+      const moved = scr.rows[state.r].splice(state.c, 1)[0];
+      if (!moved) return;
+      scr.rows[state.targetRow].push(moved);
+      scr.rows = scr.rows.filter(r => r.length > 0);
+      kbSelectedKey = moved;
+      kbDirty = true;
+      renderKbBuilder();
+      showToast('Button moved — click Save Layout to persist.', 'info');
+    }
+  }
+  window.addEventListener('pointermove', onMove, true);
+  window.addEventListener('pointerup', onEnd, true);
+  window.addEventListener('pointercancel', onEnd, true);
 }
+
 function kbAddRow() {
   const scr = _kbActiveScreen();
   if (!scr) return;
@@ -3000,18 +3534,101 @@ function kbReflow(cols) {
   kbDirty = true;
   renderKbBuilder();
 }
+async function kbDeleteBtn(key) {
+  const scr = _kbActiveScreen();
+  if (!scr || !key) return;
+  const flat = (scr.rows || []).flat().filter(Boolean);
+  if (!scr.dynamic_kind && flat.length <= 1) {
+    showToast('At least one active button must remain on this screen.', 'warning');
+    return;
+  }
+  const item = (scr.items && scr.items[key]) || {};
+  const label = item.label || key;
+  try {
+    const res = await window.apiFetch('/admin/api/buttons/layout/toggle', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({screen_id: scr.id, key: key, hidden: true})
+    });
+    const json = await res.json();
+    if (json.ok) {
+      if (Array.isArray(json.screens)) kbScreens = json.screens;
+      if (kbSelectedKey === key) kbSelectedKey = null;
+      kbDirty = false;
+      renderKbBuilder();
+      if (scr.dynamic_kind === 'deposit' && typeof loadSettings === 'function') loadSettings();
+      showToast(`🚫 "${escHtml(label)}" deleted & hidden. Recover it below anytime.`, 'warning');
+    } else {
+      await uiAlert('Error: ' + (json.error || 'Could not delete button'), {title: 'Error', variant: 'danger'});
+    }
+  } catch (e) {
+    await uiAlert('Network error: ' + e, {title: 'Network Error', variant: 'danger'});
+  }
+}
+async function kbRecoverBtn(key) {
+  const scr = _kbActiveScreen();
+  if (!scr || !key) return;
+  const item = (scr.items && scr.items[key]) || {};
+  const label = item.label || key;
+  try {
+    const res = await window.apiFetch('/admin/api/buttons/layout/toggle', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({screen_id: scr.id, key: key, hidden: false})
+    });
+    const json = await res.json();
+    if (json.ok) {
+      if (Array.isArray(json.screens)) kbScreens = json.screens;
+      kbDirty = false;
+      renderKbBuilder();
+      if (scr.dynamic_kind === 'deposit' && typeof loadSettings === 'function') loadSettings();
+      showToast(`✅ "${escHtml(label)}" recovered & enabled!`, 'success');
+    } else {
+      await uiAlert('Error: ' + (json.error || 'Could not recover button'), {title: 'Error', variant: 'danger'});
+    }
+  } catch (e) {
+    await uiAlert('Network error: ' + e, {title: 'Network Error', variant: 'danger'});
+  }
+}
+async function kbRecoverAll() {
+  const scr = _kbActiveScreen();
+  if (!scr) return;
+  const hidden = Array.isArray(scr.hidden) ? [...scr.hidden] : [];
+  if (!hidden.length) return;
+  const rows = (scr.rows || []).filter(r => Array.isArray(r) && r.length > 0).map(r => [...r]);
+  hidden.forEach(k => rows.push([k]));
+  try {
+    const res = await window.apiFetch('/admin/api/buttons/layout', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({screen_id: scr.id, rows: rows, hidden: []})
+    });
+    const json = await res.json();
+    if (json.ok) {
+      if (Array.isArray(json.screens)) kbScreens = json.screens;
+      kbDirty = false;
+      renderKbBuilder();
+      showToast('✅ All deleted buttons recovered & enabled!', 'success');
+    } else {
+      await uiAlert('Error: ' + (json.error || 'Could not recover buttons'), {title: 'Error', variant: 'danger'});
+    }
+  } catch (e) {
+    await uiAlert('Network error: ' + e, {title: 'Network Error', variant: 'danger'});
+  }
+}
 async function kbSaveLayout() {
   const scr = _kbActiveScreen();
   if (!scr) return;
   const rows = (scr.rows || []).filter(r => Array.isArray(r) && r.length > 0);
-  if (!rows.length) { showToast('Layout must keep at least one button.', 'warning'); return; }
+  const hidden = Array.isArray(scr.hidden) ? scr.hidden : [];
+  if (!rows.length && !scr.dynamic_kind) { showToast('Layout must keep at least one active button.', 'warning'); return; }
   const btn = document.getElementById('kb-save-btn');
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Saving…'; }
   try {
     const res = await window.apiFetch('/admin/api/buttons/layout', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({screen_id: scr.id, rows})
+      body: JSON.stringify({screen_id: scr.id, rows, hidden})
     });
     const json = await res.json();
     if (json.ok) {
@@ -3043,6 +3660,7 @@ async function kbResetScreenLayout() {
       if (Array.isArray(json.screens)) kbScreens = json.screens;
       kbDirty = false;
       renderKbBuilder();
+      if (scr.dynamic_kind === 'deposit' && typeof loadSettings === 'function') loadSettings();
       showToast('♻️ Layout restored to default.', 'success');
     } else {
       await uiAlert('Error: ' + (json.error || 'Could not reset layout'), {title: 'Error', variant: 'danger'});
@@ -3050,6 +3668,103 @@ async function kbResetScreenLayout() {
   } catch (e) {
     await uiAlert('Network error: ' + e, {title: 'Network Error', variant: 'danger'});
   }
+}
+
+async function kbHandleAdd() {
+  var scr = _kbActiveScreen();
+  if (!scr) return;
+  if (scr.id === 'user_main') {
+    document.getElementById('kb-cb-emoji').value = '⭐';
+    document.getElementById('kb-cb-label').value = '';
+    document.getElementById('kb-cb-style').value = 'primary';
+    document.getElementById('kb-cb-kind').value = 'reply';
+    document.getElementById('kb-cb-value').value = '';
+    document.getElementById('kb-cb-val-lbl').textContent = 'Reply Message Text';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('kbAddCustomModal')).show();
+    return;
+  }
+  if (scr.dynamic_kind === 'category') {
+    var name = await uiPrompt('Enter new Category name (appears live in Categories & Telegram):', {title: 'Add Category', placeholder: 'e.g. Streaming Accounts', okLabel: 'Create'});
+    if (!name || !name.trim()) return;
+    try {
+      var res = await window.apiFetch('/admin/api/categories', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name: name.trim(), emoji: '📁', on: true})
+      });
+      var j = await res.json();
+      if (j.ok) {
+        await loadButtons();
+        showToast('Category created & added to Bot Keyboard!', 'success');
+      } else {
+        await uiAlert(j.error || 'Could not create category', {title: 'Error', variant: 'danger'});
+      }
+    } catch (e) { await uiAlert('Network error: ' + e, {title: 'Error', variant: 'danger'}); }
+    return;
+  }
+  if (scr.dynamic_kind === 'subcat' && scr.cat_id) {
+    var sname = await uiPrompt('Enter new Sub-Category name:', {title: 'Add Sub-Category', placeholder: 'e.g. USA Proxy', okLabel: 'Create'});
+    if (!sname || !sname.trim()) return;
+    try {
+      var sr = await window.apiFetch('/admin/api/categories/' + encodeURIComponent(scr.cat_id) + '/sub_categories', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name: sname.trim(), emoji: '📂', on: true})
+      });
+      var sj = await sr.json();
+      if (sj.ok) {
+        await loadButtons();
+        showToast('Sub-category created & synced!', 'success');
+      } else {
+        await uiAlert(sj.error || 'Could not create sub-category', {title: 'Error', variant: 'danger'});
+      }
+    } catch (e) { await uiAlert('Network error: ' + e, {title: 'Error', variant: 'danger'}); }
+    return;
+  }
+  if (scr.dynamic_kind === 'deposit') {
+    if (typeof switchTab === 'function') switchTab('payment');
+    if (typeof addNewPaymentMethod === 'function') addNewPaymentMethod();
+  }
+}
+
+async function kbSaveCustomBtn() {
+  var emoji = (document.getElementById('kb-cb-emoji').value || '⭐').trim();
+  var label = (document.getElementById('kb-cb-label').value || '').trim();
+  var style = document.getElementById('kb-cb-style').value || 'primary';
+  var kind = document.getElementById('kb-cb-kind').value || 'reply';
+  var value = (document.getElementById('kb-cb-value').value || '').trim();
+  if (!label) { showToast('Button label is required.', 'warning'); return; }
+  try {
+    var res = await window.apiFetch('/admin/api/buttons/custom', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({screen_id: 'user_main', label: label, emoji: emoji, style: style, kind: kind, value: value})
+    });
+    var j = await res.json();
+    if (j.ok) {
+      if (Array.isArray(j.screens)) kbScreens = j.screens;
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('kbAddCustomModal')).hide();
+      renderKbBuilder();
+      showToast('Custom button added & live in Telegram!', 'success');
+    } else {
+      await uiAlert(j.error || 'Could not add button', {title: 'Error', variant: 'danger'});
+    }
+  } catch (e) { await uiAlert('Network error: ' + e, {title: 'Error', variant: 'danger'}); }
+}
+
+async function kbPermDeleteCustom(btnId, label) {
+  if (!(await uiConfirm(`Permanently delete custom button "${label}"?`, {title: 'Delete Custom Button', okLabel: 'Delete Permanently', okVariant: 'danger'}))) return;
+  try {
+    var res = await window.apiFetch('/admin/api/buttons/custom/' + encodeURIComponent(btnId), {method: 'DELETE'});
+    var j = await res.json();
+    if (j.ok) {
+      if (Array.isArray(j.screens)) kbScreens = j.screens;
+      renderKbBuilder();
+      showToast('Custom button deleted permanently.', 'success');
+    } else {
+      await uiAlert(j.error || 'Delete failed', {title: 'Error', variant: 'danger'});
+    }
+  } catch (e) { await uiAlert('Network error: ' + e, {title: 'Error', variant: 'danger'}); }
 }
 
 async function loadButtons() {
@@ -3063,6 +3778,15 @@ async function loadButtons() {
     if (json.layouts && Array.isArray(json.layouts.screens)) {
       kbScreens = json.layouts.screens;
       kbDirty = false;
+    } else {
+      try {
+        const lres = await window.apiFetch('/admin/api/buttons/layout');
+        const ljson = await lres.json();
+        if (ljson.ok && Array.isArray(ljson.screens)) {
+          kbScreens = ljson.screens;
+          kbDirty = false;
+        }
+      } catch (_) {}
     }
     paintPremiumAlarm(json.premium_error);
   } catch (e) { return; }
@@ -3229,7 +3953,7 @@ function btUploadLogo(key, input) {
 // The owner gets ids from a Premium pack (or a friend). Asking Telegram
 // itself shows the picture right away, so a dead id never reaches the
 // customer's screen as a dot.
-let _codeTarget = null;   // {kind: 'pm' | 'bt', key: '...'}
+var _codeTarget = null;   // {kind: 'pm' | 'bt', key: '...'}
 function openCodeBox(kind, key) {
   let box = document.getElementById('code-box');
   if (!box) {
@@ -3294,7 +4018,7 @@ function closeCodeBox() {
   _codeTarget = null;
 }
 
-let _cbFoundId = '';
+var _cbFoundId = '';
 async function cbFindEmojiId(val) {
   const input = (val || '').trim();
   const resEl = document.getElementById('cb-emoji-result');
@@ -3417,7 +4141,7 @@ function clearCode() {
 }
 
 // ---- what a Premium code REALLY draws (asked from Telegram) --------
-const _emojiCache = {};          // custom-emoji id -> the emoji it draws
+var _emojiCache = {};          // custom-emoji id -> the emoji it draws
 async function fetchEmojiChar(id) {
   if (!id) return '';
   if (_emojiCache[id]) return _emojiCache[id];
@@ -3437,7 +4161,7 @@ function normFace(s) { return (s || '').replace(/\uFE0F/g, '').trim(); }
 
 // Same leading-face rule as keyboards.py: only a real emoji run is
 // lifted off the front; digits stay unless they are a keycap (1️⃣).
-const BT_LEAD =
+var BT_LEAD =
   /^(?:(?:[\u{1F000}-\u{1FAFF}\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF\u25B6\u25C0\u25FB-\u25FE}\uFE0F\u200D\u20E3\u00AE\u00A9]|[\d*#]\uFE0F?\u20E3)+\s*)+/u;
 
 function stripLead(s) { return String(s || '').replace(BT_LEAD, ''); }
@@ -3595,7 +4319,7 @@ window.onReady(() => {
   apSetMethod('sms');
   const hash = window.location.hash.replace('#','');
   const valid = ['general','payment','support','forcejoin','admins',
-                 'database','buttons','sms','ai','owner'];
+                 'database','buttons','sms','security','ai','owner'];
   const active = valid.includes(hash) ? hash : 'general';
   // The sub-menu lives in the sidebar (base.html) and its anchors no longer
   // carry href (the status bar used to show the destination). Find the right
@@ -3617,14 +4341,235 @@ window.onReady(() => {
   // sms-webhook-url is now auto-populated in loadSettings()
 });
 
-// The copy button was removed (the owner): the URL is on screen and the
-// phone app needs it typed in by hand anyway — a copy button only added
-// one more click for no gain.
+function _secEsc(s){
+  return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function _secFmtTs(ts){
+  if(!ts) return '—';
+  try{ return new Date(ts*1000).toLocaleString(); }catch(_){ return '—'; }
+}
+
+async function loadSecurityOverview(){
+  try{
+    const r = await apiFetch('/admin/api/security/overview');
+    const j = await r.json();
+    if(!j.ok) return;
+    const on = !!(j.two_fa && j.two_fa.enabled);
+    const badge = document.getElementById('sec-2fa-badge');
+    if(badge){ badge.textContent = on ? 'Enabled' : 'Disabled'; badge.className = 'badge ' + (on ? 'bg-success' : 'bg-secondary'); }
+    document.getElementById('sec-2fa-off-box')?.classList.toggle('d-none', on);
+    document.getElementById('sec-2fa-on-box')?.classList.toggle('d-none', !on);
+    if(on) document.getElementById('sec-2fa-setup-box')?.classList.add('d-none');
+    const rem = document.getElementById('sec-2fa-rem');
+    if(rem) rem.textContent = String((j.two_fa && j.two_fa.backup_remaining) || 0);
+    const wh = document.getElementById('sec-wh-status');
+    if(wh) wh.textContent = j.webhook_key_unique ? ('Unique (…' + j.webhook_key_tail + ')') : 'Using default';
+    const ep = document.getElementById('sec-epoch');
+    if(ep) ep.textContent = 'v' + (j.session_epoch || 1);
+    const sb = document.getElementById('sec-sessions-tbody');
+    if(sb){
+      const rows = j.sessions || [];
+      sb.innerHTML = rows.length ? rows.map(s =>
+        '<tr><td class="font-monospace">' + _secEsc(s.id) + (s.current ? ' <span class="badge bg-primary">This</span>' : '') + '</td>'
+        + '<td>' + _secEsc(s.role) + '</td><td>' + _secEsc(s.ip || '—') + '</td>'
+        + '<td class="text-truncate" style="max-width:260px;">' + _secEsc(s.ua || '—') + '</td>'
+        + '<td>' + _secEsc(_secFmtTs(s.last_seen)) + '</td></tr>'
+      ).join('') : '<tr><td colspan="5" class="text-center text-muted py-2">No active sessions tracked yet.</td></tr>';
+    }
+    const eb = document.getElementById('sec-events-tbody');
+    if(eb){
+      const evs = j.events || [];
+      eb.innerHTML = evs.length ? evs.map(e =>
+        '<tr><td class="text-nowrap">' + _secEsc(_secFmtTs(e.ts)) + '</td>'
+        + '<td><span class="badge bg-light text-dark border">' + _secEsc(e.event) + '</span></td>'
+        + '<td>' + _secEsc(e.actor || '—') + '</td><td>' + _secEsc(e.ip || '—') + '</td>'
+        + '<td>' + _secEsc(e.detail || '') + '</td></tr>'
+      ).join('') : '<tr><td colspan="5" class="text-center text-muted py-2">No security events logged yet.</td></tr>';
+    }
+  }catch(_){}
+}
+
+async function secStart2fa(){
+  const r = await apiFetch('/admin/api/security/2fa/setup', {method:'POST'});
+  const j = await r.json();
+  if(!j.ok){ showToast(j.error || 'Setup failed', 'danger'); return; }
+  document.getElementById('sec-2fa-secret').value = j.secret || '';
+  document.getElementById('sec-2fa-uri').textContent = j.otpauth_uri || '';
+  document.getElementById('sec-2fa-setup-box').classList.remove('d-none');
+  document.getElementById('sec-2fa-backup-box').classList.add('d-none');
+}
+
+async function secEnable2fa(){
+  const code = (document.getElementById('sec-2fa-enable-code')?.value || '').trim();
+  const r = await apiFetch('/admin/api/security/2fa/enable', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({code})
+  });
+  const j = await r.json();
+  if(!j.ok){ showToast(j.error || 'Verification failed', 'danger'); return; }
+  document.getElementById('sec-2fa-backups').textContent = (j.backup_codes || []).join('\n');
+  document.getElementById('sec-2fa-backup-box').classList.remove('d-none');
+  document.getElementById('sec-2fa-enable-code').value = '';
+  showToast('2FA enabled!', 'success');
+  loadSecurityOverview();
+}
+
+async function secDisable2fa(){
+  const code = (document.getElementById('sec-2fa-disable-code')?.value || '').trim();
+  const r = await apiFetch('/admin/api/security/2fa/disable', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({code})
+  });
+  const j = await r.json();
+  if(!j.ok){ showToast(j.error || 'Failed to disable 2FA', 'danger'); return; }
+  document.getElementById('sec-2fa-disable-code').value = '';
+  showToast('2FA disabled.', 'warning');
+  loadSecurityOverview();
+}
+
+async function secLogoutAll(){
+  const r = await apiFetch('/admin/api/security/logout-all', {method:'POST'});
+  const j = await r.json();
+  if(!j.ok){ showToast(j.error || 'Failed', 'danger'); return; }
+  showToast(j.message || 'Logged out all other devices.', 'success');
+  loadSecurityOverview();
+}
+
+async function loadSmsLogs(){
+  const tb = document.getElementById('sms-log-tbody');
+  if(!tb) return;
+  const q = (document.getElementById('sms-log-q')?.value || '').trim();
+  const st = (document.getElementById('sms-log-status')?.value || '').trim();
+  try{
+    const r = await apiFetch('/admin/api/sms/logs?q=' + encodeURIComponent(q) + '&status=' + encodeURIComponent(st));
+    const j = await r.json();
+    if(!j.ok) return;
+    const rows = j.data || [];
+    if(!rows.length){
+      tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">No SMS entries found.</td></tr>';
+      return;
+    }
+    tb.innerHTML = rows.map(x => {
+      const id = _secEsc(x.id || '');
+      const stBadge = x.status === 'matched' ? 'bg-success' : (x.status === 'unparsed' ? 'bg-warning text-dark' : 'bg-secondary');
+      const depTxt = x.matched_deposit_id ? ('<code>' + _secEsc(x.matched_deposit_id) + '</code>') : '—';
+      const btn = (x.status !== 'matched')
+        ? ('<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="matchSmsLog(\'' + id + '\')">Match</button>')
+        : '<span class="text-success small">Done</span>';
+      return '<tr><td class="text-nowrap">' + _secEsc(_secFmtTs(x.ts)) + '</td>'
+        + '<td>' + _secEsc(x.sender || '—') + '</td>'
+        + '<td class="font-monospace">' + _secEsc(x.txid || '—') + '</td>'
+        + '<td>' + _secEsc(x.amount || '—') + '</td>'
+        + '<td><span class="badge ' + stBadge + '">' + _secEsc(x.status || 'received') + '</span></td>'
+        + '<td>' + depTxt + '</td><td>' + btn + '</td></tr>';
+    }).join('');
+  }catch(_){}
+}
+
+async function matchSmsLog(logId){
+  const depId = window.prompt('Enter the Deposit ID to match & credit:');
+  if(!depId || !depId.trim()) return;
+  const r = await apiFetch('/admin/api/sms/logs/' + encodeURIComponent(logId) + '/match', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({deposit_id: depId.trim()}),
+  });
+  const j = await r.json();
+  if(!j.ok){ showToast(j.error || 'Match failed', 'danger'); return; }
+  showToast(j.message || 'Matched!', 'success');
+  loadSmsLogs();
+}
+
+async function copySmsUrl() {
+  const el = document.getElementById('sms-webhook-url');
+  const val = (el && el.value || '').trim();
+  if (!val) return;
+  try {
+    await navigator.clipboard.writeText(val);
+    showToast('Webhook URL copied!', 'success');
+  } catch (e) {
+    if (el) { el.focus(); el.select(); }
+    showToast('Copy failed — URL is selected, press Ctrl+C', 'warning');
+  }
+}
+
+async function applyRecommendedSmsUrl() {
+  const el = document.getElementById('sms-webhook-url');
+  const prefix = window.__PANEL_PREFIX || '';
+  const autoUrl = window.location.origin.replace(':8091','').replace(':5000','') + prefix + '/sms';
+  if (el) el.value = autoUrl;
+  await saveSmsUrl();
+  const mismatchEl = document.getElementById('sms-url-mismatch');
+  if (mismatchEl) mismatchEl.classList.add('d-none');
+}
+
+async function refreshSmsDeviceStatus(fresh) {
+  const badge = document.getElementById('sms-device-badge');
+  const detail = document.getElementById('sms-device-detail');
+  if (!badge) return;
+  try {
+    const r = await window.apiFetch('/admin/api/sms/status' + (fresh ? '?fresh=1' : ''), { cache: 'no-store' });
+    const j = await r.json();
+    const devs = Array.isArray(j.devices) ? j.devices : [];
+    const online = !!j.online;
+    badge.textContent = online ? 'Online' : 'Offline';
+    badge.className = 'badge ' + (online ? 'bg-success' : 'bg-secondary');
+    if (detail) {
+      if (online && devs.length) {
+        const names = devs.filter(d => d.online).map(d => d.name || d.key).join(', ');
+        detail.textContent = names ? ('Connected: ' + names) : 'Heartbeat active';
+      } else if (devs.length) {
+        detail.textContent = devs.length + ' paired device(s) — last seen offline';
+      } else {
+        detail.textContent = j.note || 'Awaiting AutoPayment APK heartbeat';
+      }
+    }
+  } catch (e) {
+    badge.textContent = 'Unavailable';
+    badge.className = 'badge bg-danger';
+  }
+}
+
+async function testSmsConnection() {
+  const resBox = document.getElementById('sms-conn-result');
+  const keyVal = (document.getElementById('sms-secret')?.value || '').trim();
+  if (resBox) {
+    resBox.style.display = '';
+    resBox.innerHTML = '<div class="alert alert-info py-2 px-3 small mb-0">Testing Auto Payment endpoint & HMAC key&hellip;</div>';
+  }
+  try {
+    const r = await window.apiFetch('/admin/api/sms/test-connection', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: keyVal })
+    });
+    const j = await r.json();
+    if (resBox) {
+      if (j.ok) {
+        const msg = j.secret_on
+          ? 'Webhook reachable & HMAC key verified for this store!'
+          : 'Webhook reachable (security key is currently OFF).';
+        resBox.innerHTML = `<div class="alert alert-success py-2 px-3 small mb-0"><i class="fa-solid fa-circle-check me-1"></i><strong>${escHtml(msg)}</strong><br><span class="text-muted">Endpoint: <code>${escHtml(j.expected_webhook_url || '')}</code></span></div>`;
+      } else {
+        resBox.innerHTML = `<div class="alert alert-danger py-2 px-3 small mb-0"><i class="fa-solid fa-circle-xmark me-1"></i><strong>${escHtml(j.detail || j.error || 'Connection test failed')}</strong> — save your secret first, then try again.</div>`;
+      }
+    }
+    refreshSmsDeviceStatus(true);
+  } catch (e) {
+    if (resBox) {
+      resBox.innerHTML = `<div class="alert alert-danger py-2 px-3 small mb-0">Test failed: ${escHtml(e.message)}</div>`;
+    }
+  }
+}
 
 async function saveSmsUrl() {
   const el = document.getElementById('sms-webhook-url');
-  await doSave({sms_webhook_url: (el.value || '').trim()},
+  const val = (el.value || '').trim();
+  await doSave({sms_webhook_url: val},
                'Your Payment SMS URL saved!');
+  const prefix = window.__PANEL_PREFIX || '';
+  const mismatchEl = document.getElementById('sms-url-mismatch');
+  if (mismatchEl) {
+    const isBad = !!(prefix && val && val.indexOf(prefix + '/sms') === -1);
+    mismatchEl.classList.toggle('d-none', !isBad);
+  }
 }
 
 // ---- Auto Payment API Key (HMAC-SHA256) ----
@@ -3744,9 +4689,9 @@ function testSmsParse() {
   result.innerHTML = `
     <div class="alert alert-success p-2 small">
       ✅ <strong>Parsed!</strong><br>
-      🧾 TxID: <code>${txid}</code><br>
-      💰 Amount: <strong>${amount} TK</strong><br>
-      📱 Payer: ${payer}
+      🧾 TxID: <code>${escHtml(txid)}</code><br>
+      💰 Amount: <strong>${escHtml(String(amount))} TK</strong><br>
+      📱 Payer: ${escHtml(payer)}
     </div>`;
   result.style.display = '';
 }

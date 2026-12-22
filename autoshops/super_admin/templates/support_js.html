@@ -228,7 +228,62 @@ document.getElementById('sup-input').addEventListener('input', function(){
   this.style.height = Math.min(this.scrollHeight, 120) + 'px';
 });
 
+async function loadQuickReplies(){
+  try{
+    const r = await window.apiFetch('/admin/api/support/quick-replies');
+    const j = await r.json();
+    if(!j.ok) return;
+    const box = document.getElementById('sup-qr-list');
+    if(!box) return;
+    const items = Array.isArray(j.data) ? j.data : [];
+    box.innerHTML = items.map(it => {
+      const id = esc(it.id || '');
+      const lbl = esc(it.label || 'Reply');
+      const txt = esc(it.text || '');
+      return '<span class="btn-group btn-group-sm">'
+        + '<button type="button" class="btn btn-outline-primary py-0 px-2" style="font-size:0.72rem;" data-qr-text="' + txt + '" onclick="useQuickReply(this)">' + lbl + '</button>'
+        + '<button type="button" class="btn btn-outline-secondary py-0 px-1" style="font-size:0.7rem;" onclick="deleteQuickReply(\'' + id + '\')" title="Remove">&times;</button>'
+        + '</span>';
+    }).join('');
+  }catch(e){ /* ignore */ }
+}
+
+function useQuickReply(btn){
+  const inp = document.getElementById('sup-input');
+  if(!inp) return;
+  inp.value = btn.getAttribute('data-qr-text') || '';
+  inp.focus();
+  inp.dispatchEvent(new Event('input'));
+}
+
+async function addQuickReplyPrompt(){
+  const label = window.prompt('Short button label (e.g. Payment Check):');
+  if(!label || !label.trim()) return;
+  const text = window.prompt('Quick reply message text:');
+  if(!text || !text.trim()) return;
+  try{
+    const r = await window.apiFetch('/admin/api/support/quick-replies', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({label: label.trim(), text: text.trim()}),
+    });
+    const j = await r.json();
+    if(!j.ok){ showErr(j.error || 'Could not save quick reply'); return; }
+    loadQuickReplies();
+  }catch(e){ showErr('Network error: ' + e); }
+}
+
+async function deleteQuickReply(id){
+  if(!id) return;
+  try{
+    const r = await window.apiFetch('/admin/api/support/quick-replies/' + encodeURIComponent(id), {method:'DELETE'});
+    const j = await r.json();
+    if(j.ok) loadQuickReplies();
+  }catch(e){ /* ignore */ }
+}
+
 window.onReady(function () {
+  loadQuickReplies();
   if(IS_SUPER){
     loadThreads();
     (async function(){
