@@ -335,43 +335,45 @@ def _resume_live_bots_on_boot():
     import threading
 
     def _tick_once():
-        try:
-            from super_admin import store as sstore, tenants as _tn
-            sstore.invalidate()
-            for t in list(sstore.tenants()):
-                if not isinstance(t, dict):
-                    continue
-                if str(t.get("status") or "").lower() != "live":
-                    continue
-                tid = str(t.get("id") or "")
-                tok = str(t.get("telegram_token") or "").strip()
-                if not tid or ":" not in tok:
-                    continue
-                if _tn._read_pid(tid):
-                    continue
-                ok, *_ = _tn.check_access(tid, require_web=False)
-                if ok:
-                    _tn.start(tid)
-        except Exception:
-            pass
-        try:
-            from web import botsrv as _botsrv
-            import config as _cfg
-            if _botsrv.is_wanted() and not _botsrv.current_pid():
-                tok = str(_cfg.get_active_bot_token() or "").strip()
-                if tok and ":" in tok and "PUT_YOUR" not in tok.upper():
-                    _botsrv.start()
-        except Exception:
-            pass
-        try:
-            from super_admin import hosting_bot_srv as _hbsrv
-            import config as _cfg
-            if _hbsrv.is_wanted() and not _hbsrv.current_pid():
-                htok = str(_cfg.get_saas_bot_token() or "").strip()
-                if htok and ":" in htok:
-                    _hbsrv.start()
-        except Exception:
-            pass
+        import config as _cfg
+        mode = _cfg.get_deploy_mode() if hasattr(_cfg, "get_deploy_mode") else "saas_hosting"
+        if mode == "saas_hosting":
+            try:
+                from super_admin import store as sstore, tenants as _tn
+                sstore.invalidate()
+                for t in list(sstore.tenants()):
+                    if not isinstance(t, dict):
+                        continue
+                    if str(t.get("status") or "").lower() != "live":
+                        continue
+                    tid = str(t.get("id") or "")
+                    tok = str(t.get("telegram_token") or "").strip()
+                    if not tid or ":" not in tok:
+                        continue
+                    if _tn._read_pid(tid):
+                        continue
+                    ok, *_ = _tn.check_access(tid, require_web=False)
+                    if ok:
+                        _tn.start(tid)
+            except Exception:
+                pass
+            try:
+                from super_admin import hosting_bot_srv as _hbsrv
+                if _hbsrv.is_wanted() and not _hbsrv.current_pid():
+                    htok = str(_cfg.get_saas_bot_token() or "").strip()
+                    if htok and ":" in htok:
+                        _hbsrv.start()
+            except Exception:
+                pass
+        else:
+            try:
+                from web import botsrv as _botsrv
+                if _botsrv.is_wanted() and not _botsrv.current_pid():
+                    tok = str(_cfg.get_active_bot_token() or "").strip()
+                    if tok and ":" in tok and "PUT_YOUR" not in tok.upper():
+                        _botsrv.start()
+            except Exception:
+                pass
 
     def _worker():
         time.sleep(0.8)
@@ -541,6 +543,14 @@ def _tpl_panel_prefix():
     return panel_prefix()
 
 
+@app.template_global("deploy_mode")
+def _tpl_deploy_mode():
+    """Active platform deployment mode ('saas_hosting' or 'single_shop')."""
+    if config.get_active_tenant_id():
+        return "single_shop"
+    return config.get_deploy_mode() if hasattr(config, "get_deploy_mode") else "saas_hosting"
+
+
 @app.template_global("active_tenant")
 def _tpl_active_tenant():
     """Active tenant metadata dict when inside /t/<tid>/..., else None."""
@@ -638,19 +648,78 @@ def _cache_control(response):
 
 @app.before_request
 def _install_gate():
-    """Lock root admin panel pages until the installer finishes."""
+    """Lock all non-setup panels, storefront, and hosting pages until installer finishes."""
     if config.get_active_tenant_id():
         return
     from web.installer import is_installed as _done
     path = request.path or "/"
-    if path in ("/health", "/healthz", "/ping") or path.startswith("/admin/api/"):
+    if (
+        path in ("/health", "/healthz", "/ping")
+        or path.startswith("/static/")
+        or path.startswith("/store/static/")
+        or path.startswith("/admin/api/install/")
+    ):
         return
     if path.startswith("/install"):
         if _done():
             return redirect(url_for("login"))
-    elif path == "/" or path.startswith("/admin"):
-        if not _done():
+        return
+    if not _done():
+        if path.startswith("/store/api/") or path.startswith("/hosting/api/") or path.startswith("/admin/api/"):
+            return jsonify({"ok": False, "error": "Platform setup is not complete yet. Please finish /install first."}), 503
+        if (
+            path in ("/", "/hub", "/hosting", "/cloud", "/plans-store", "/store")
+            or path.startswith("/admin")
+            or path.startswith("/super")
+            or path.startswith("/store/")
+            or path.startswith("/hosting/")
+        ):
             return redirect(url_for("install.welcome"))
+
+
+@app.before_request
+def _enforce_deploy_mode():
+    """Strictly separate Business Hosting (saas_hosting) and Single Store (single_shop) modes."""
+    if config.get_active_tenant_id():
+        return
+    path = request.path or "/"
+    if (
+        path in ("/health", "/healthz", "/ping")
+        or path.startswith("/static/")
+        or path.startswith("/store/static/")
+        or path.startswith("/install")
+        or path.startswith("/admin/api/owner/settings")
+        or path.startswith("/admin/api/install/")
+    ):
+        return
+    mode = config.get_deploy_mode() if hasattr(config, "get_deploy_mode") else "saas_hosting"
+    if mode == "saas_hosting":
+        # In Business Hosting mode, root /store/ demo storefront is disabled;
+        # every shop lives at its isolated client Mini App URL (/s/<code> or /t/<tid>/store).
+        if path == "/store" or path.startswith("/store/"):
+            if path.startswith("/store/api/"):
+                return jsonify({
+                    "ok": False,
+                    "error": "Root storefront is disabled in Bot Hosting mode. Open a client Mini App (/s/<code>).",
+                }), 404
+            return redirect("/hosting")
+    elif mode == "single_shop":
+        # In Single Store mode, Super Admin & Bot Hosting portal are completely disabled.
+        if (
+            path in ("/hosting", "/cloud", "/plans-store")
+            or path.startswith("/hosting/")
+            or path.startswith("/super/")
+            or path == "/super"
+            or path.startswith("/admin/api/super")
+        ):
+            if path.startswith("/hosting/api/") or path.startswith("/admin/api/"):
+                return jsonify({
+                    "ok": False,
+                    "error": "Bot Hosting & Super Admin are disabled in Single Store mode.",
+                }), 404
+            if is_authenticated():
+                return redirect(url_for("dashboard"))
+            return redirect(url_for("login"))
 
 
 @app.route("/health", methods=["GET", "POST"])
@@ -665,6 +734,9 @@ def platform_health():
 def _super_shop_gate():
     """Keep /super/* for super admins and allow root /admin/login switching."""
     if config.get_active_tenant_id():
+        return
+    mode = config.get_deploy_mode() if hasattr(config, "get_deploy_mode") else "saas_hosting"
+    if mode == "single_shop":
         return
     if not session.get("admin_logged_in"):
         return
@@ -691,7 +763,8 @@ def index():
     if request.environ.get("autostore.custom_domain") == "1" and config.get_active_tenant_id():
         return redirect("/store/")
     if is_authenticated():
-        if not config.get_active_tenant_id() and current_role() == "super":
+        mode = config.get_deploy_mode() if hasattr(config, "get_deploy_mode") else "saas_hosting"
+        if not config.get_active_tenant_id() and current_role() == "super" and mode == "saas_hosting":
             return redirect(url_for("super_dashboard"))
         return redirect(panel_prefix() + "/admin/dashboard")
     if config.get_active_tenant_id():
@@ -935,7 +1008,7 @@ def login():
                 session.pop("pending_2fa", None)
                 _LOGIN_FAILS.pop(tkey, None)
                 _finalize_login(None, role)
-                if role == "super":
+                if role == "super" and (config.get_deploy_mode() if hasattr(config, "get_deploy_mode") else "saas_hosting") == "saas_hosting":
                     return redirect(url_for("super_dashboard"))
                 return redirect(url_for("dashboard"))
             _record_login_fail(tkey)
@@ -958,7 +1031,7 @@ def login():
                     sstore.append_audit("auth.login", "Super Admin signed in", actor="super")
             except Exception:
                 pass
-            if role == "super":
+            if role == "super" and (config.get_deploy_mode() if hasattr(config, "get_deploy_mode") else "saas_hosting") == "saas_hosting":
                 return redirect(url_for("super_dashboard"))
             return redirect(url_for("dashboard"))
         _record_login_fail(tkey)
@@ -986,7 +1059,9 @@ def logout():
 @app.route("/admin/dashboard")
 @login_required
 def dashboard():
-    if not config.get_active_tenant_id() and current_role() == "super":
+    if (not config.get_active_tenant_id()
+            and current_role() == "super"
+            and (config.get_deploy_mode() if hasattr(config, "get_deploy_mode") else "saas_hosting") == "saas_hosting"):
         return redirect(url_for("super_dashboard"))
     return render_template("dashboard.html")
 

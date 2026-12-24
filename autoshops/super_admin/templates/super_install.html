@@ -106,7 +106,7 @@
       <div class="row g-3">
         <div class="col-md-6">
           <label class="form-label fw-semibold">Deployment Mode</label>
-          <select class="form-select" id="iw-deploy-mode">
+          <select class="form-select" id="iw-deploy-mode" onchange="syncIwMode()">
             <option value="saas_hosting">SaaS Bot Hosting Platform</option>
             <option value="single_shop">Single Digital Store</option>
           </select>
@@ -116,10 +116,10 @@
           <input type="text" class="form-control" id="iw-bot-name" placeholder="AutoStore Cloud">
         </div>
 
-        <div class="col-12">
+        <div class="col-12" id="iw-wrap-saas-bot">
           <label class="form-label fw-semibold">Super Admin Hosting Bot Token <span class="text-muted small">(SAAS_BOT_TOKEN)</span></label>
           <div class="input-group">
-            <input type="password" class="form-control font-monospace" id="iw-saas-bot-token" placeholder="Leave blank to keep existing Hosting Bot token">
+            <input type="password" class="form-control font-monospace" id="iw-saas-bot-token" placeholder="Leave blank to keep existing Hosting Bot token" oninput="scheduleIwVerify('iw-saas-bot-token','iw-saas-fb')" onpaste="scheduleIwVerify('iw-saas-bot-token','iw-saas-fb',true)">
             <button class="btn btn-outline-secondary" type="button" onclick="togglePw('iw-saas-bot-token')">
               <i class="fa-regular fa-eye"></i>
             </button>
@@ -130,10 +130,10 @@
           <div id="iw-saas-fb" class="form-text">Dedicated Telegram bot where clients browse plans, pay, deploy &amp; manage hosted bots.</div>
         </div>
 
-        <div class="col-12">
+        <div class="col-12" id="iw-wrap-shop-bot">
           <label class="form-label fw-semibold">Main Store Bot Token <span class="text-muted small">(BOT_TOKEN)</span></label>
           <div class="input-group">
-            <input type="password" class="form-control font-monospace" id="iw-bot-token" placeholder="Leave blank to keep existing Store Bot token">
+            <input type="password" class="form-control font-monospace" id="iw-bot-token" placeholder="Leave blank to keep existing Store Bot token" oninput="scheduleIwVerify('iw-bot-token','iw-shop-fb')" onpaste="scheduleIwVerify('iw-bot-token','iw-shop-fb',true)">
             <button class="btn btn-outline-secondary" type="button" onclick="togglePw('iw-bot-token')">
               <i class="fa-regular fa-eye"></i>
             </button>
@@ -141,7 +141,7 @@
               Verify
             </button>
           </div>
-          <div id="iw-shop-fb" class="form-text">From @BotFather. Optional if running SaaS Hosting only.</div>
+          <div id="iw-shop-fb" class="form-text">From @BotFather. Used only in Single Digital Store mode.</div>
         </div>
 
         <div class="col-md-6">
@@ -288,6 +288,7 @@ async function loadDbFields(){
     document.getElementById('iw-db-name').value=j.mysql_db||'';
     document.getElementById('iw-db-user').value=j.mysql_user||'';
     if(j.deploy_mode) document.getElementById('iw-deploy-mode').value=j.deploy_mode;
+    syncIwMode();
     document.getElementById('iw-bot-name').value=j.bot_name||'';
     document.getElementById('iw-admin-id').value=j.admin_id||0;
     document.getElementById('iw-admin-username').value=j.admin_username||'';
@@ -337,6 +338,22 @@ async function saveDatabase(){
   }catch(e){showAlert('Network error: '+e); document.getElementById('iw-db-state').textContent='';}
 }
 
+var _iwVerifyTimers={};
+function syncIwMode(){
+  const m=document.getElementById('iw-deploy-mode')?.value||'saas_hosting';
+  const isSaas=(m==='saas_hosting');
+  const ws=document.getElementById('iw-wrap-saas-bot');
+  const wb=document.getElementById('iw-wrap-shop-bot');
+  if(ws) ws.style.display=isSaas?'':'none';
+  if(wb) wb.style.display=isSaas?'none':'';
+}
+function scheduleIwVerify(inpId, fbId, immediate){
+  if(_iwVerifyTimers[inpId]) clearTimeout(_iwVerifyTimers[inpId]);
+  _iwVerifyTimers[inpId]=setTimeout(()=>{
+    const tok=(document.getElementById(inpId)?.value||'').trim();
+    if(/^\d{6,}:[A-Za-z0-9_-]{20,}$/.test(tok)) verifyAnyBot(inpId, fbId);
+  }, immediate?120:500);
+}
 async function verifyAnyBot(inpId, fbId){
   const tok=document.getElementById(inpId).value.trim();
   const fb=document.getElementById(fbId);
@@ -349,12 +366,15 @@ async function verifyAnyBot(inpId, fbId){
     if(j.ok){
       fb.textContent='Verified: @'+(j.username||'bot')+' ('+(j.first_name||'')+')';
       fb.className='form-text text-success fw-semibold';
+      const bn=document.getElementById('iw-bot-name');
+      if(bn && j.first_name && !bn.value.trim()) bn.value=j.first_name;
     }else{
       fb.textContent=j.error||'Verification failed.';
       fb.className='form-text text-danger';
     }
   }catch(e){ fb.textContent='Error: '+e; fb.className='form-text text-danger'; }
 }
+syncIwMode();
 
 async function saveBot(){
   const body={

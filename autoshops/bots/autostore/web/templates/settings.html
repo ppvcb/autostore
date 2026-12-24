@@ -431,6 +431,49 @@
         </div>
       </div>
 
+      <!-- 5. Support, Force Join & Admin Support (Consolidated inside General) -->
+      <div class="card mb-3 border-0 shadow-sm" style="border-left:4px solid #7c3aed !important;background:#faf8ff;">
+        <div class="card-body py-3">
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <div class="fw-semibold" style="color:#7c3aed;"><i class="fa-solid fa-headset me-1"></i>Support, Force Join &amp; Admin Support</div>
+            <span class="badge bg-light text-secondary border">All-in-one Hub</span>
+          </div>
+          <div class="row g-3 align-items-end">
+            <div class="col-md-5">
+              <label class="form-label small fw-semibold mb-1">Support Telegram Username / Link</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text">@</span>
+                <input type="text" class="form-control" id="g-admin-username" placeholder="yourname or t.me/yourname"
+                       oninput="var s=document.getElementById('s-admin-username');if(s)s.value=this.value;">
+              </div>
+              <div class="form-text" style="font-size:10.5px;">Customers tap Support to chat with this account.</div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+              <div class="p-2 rounded-2 bg-white border d-flex flex-column gap-1">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="small fw-semibold"><i class="fa-solid fa-bullhorn text-danger me-1"></i>Force Join</span>
+                  <span class="badge bg-secondary-subtle text-dark" id="g-fj-count">0</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary py-1" style="font-size:11px;" onclick="switchTab(null,'forcejoin')">
+                  Manage Channels &rarr;
+                </button>
+              </div>
+            </div>
+            <div class="col-md-4 col-sm-6">
+              <div class="p-2 rounded-2 bg-white border d-flex flex-column gap-1">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="small fw-semibold"><i class="fa-solid fa-user-shield text-primary me-1"></i>Admin Support Team</span>
+                  <span class="badge bg-secondary-subtle text-dark" id="g-ad-count">0</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary py-1" style="font-size:11px;" onclick="switchTab(null,'admins')">
+                  Manage Helpers &amp; Admins &rarr;
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Save General Settings Button -->
       <button class="btn btn-primary" onclick="saveGeneral()">
         <i class="fa-solid fa-save me-1"></i>Save General Settings
@@ -1108,10 +1151,27 @@
     <div class="col-lg-7">
       <div class="card border-0 shadow-sm" style="border-left:4px solid #E2136E !important;">
         <div class="card-body">
-          <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="d-flex align-items-start justify-content-between flex-wrap gap-3 mb-3 pb-2 border-bottom">
             <div>
               <h5 class="mb-0" style="color:#E2136E;">Auto Payment</h5>
-              <small class="text-muted">Pick how YOU want deposits to be confirmed</small>
+              <small class="text-muted">Pick how deposits are confirmed automatically</small>
+            </div>
+            <!-- Phone Connection status placed prominently at the top/side -->
+            <div class="d-flex align-items-center gap-2 flex-wrap p-2 px-3 rounded-3"
+                 style="background:#f8fafc;border:1px solid #e2e8f0;">
+              <div class="d-flex align-items-center gap-2">
+                <span class="small fw-semibold text-muted"><i class="fa-solid fa-mobile-screen-button me-1 text-primary"></i>Phone:</span>
+                <span class="badge bg-secondary" id="sms-device-badge">Checking&hellip;</span>
+                <span class="small text-muted" id="sms-device-detail"></span>
+              </div>
+              <div class="d-flex align-items-center gap-1">
+                <button class="btn btn-sm btn-outline-primary py-1 px-2" type="button" style="font-size:11px;" onclick="refreshSmsDeviceStatus(true)" title="Refresh Phone Status">
+                  <i class="fa-solid fa-arrows-rotate"></i>
+                </button>
+                <a class="btn btn-sm btn-success py-1 px-2" style="font-size:11px;" href="{{ panel_prefix() }}/admin/api/sms/download-apk" download="AutoPayment-v1.1.apk">
+                  <i class="fa-solid fa-download me-1"></i>APK
+                </a>
+              </div>
             </div>
           </div>
 
@@ -1130,6 +1190,8 @@
                     onclick="apSetMethod('rocket', this)">🚀 Rocket</button>
             <button class="btn btn-sm btn-outline-primary" data-m="binance"
                     onclick="apSetMethod('binance', this)">🟡 Binance Pay</button>
+            <button class="btn btn-sm btn-outline-primary" data-m="crypto_wallet"
+                    onclick="apSetMethod('crypto_wallet', this)">🪙 Crypto / Trust Wallet</button>
           </div>
           <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
             <label class="form-label fw-semibold mb-0" style="min-width:210px">
@@ -1153,22 +1215,6 @@
                style="background:#eef4ff;font-size:.82rem;line-height:1.55"></div>
 
           <div class="ap-sms-only">
-          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 p-2 px-3 rounded-3 mb-3"
-               style="background:#f8fafc;border:1px solid #e2e8f0;">
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-              <span class="small fw-semibold text-muted">Phone Connection:</span>
-              <span class="badge bg-secondary" id="sms-device-badge">Checking&hellip;</span>
-              <span class="small text-muted" id="sms-device-detail"></span>
-            </div>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-              <button class="btn btn-sm btn-outline-primary" type="button" onclick="refreshSmsDeviceStatus(true)">
-                <i class="fa-solid fa-arrows-rotate me-1"></i>Refresh
-              </button>
-              <a class="btn btn-sm btn-success" href="{{ panel_prefix() }}/admin/api/sms/download-apk" download="AutoPayment-v1.1.apk">
-                <i class="fa-solid fa-download me-1"></i>Download APK (v1.1)
-              </a>
-            </div>
-          </div>
 
           <div class="mb-3">
             <label class="form-label fw-semibold">Your Payment SMS URL <span class="badge bg-success" style="font-size:10px">Auto-generated</span></label>
@@ -1448,6 +1494,61 @@
             </div>
           </div>
 
+          <!-- 🪙 Crypto / Trust Wallet (USDT TRC20 / BEP20, BTC, ETH) -->
+          <div class="ap-gw-only" data-gw="crypto_wallet" style="display:none">
+            <hr class="my-3">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+              <h6 class="mb-0">🪙 Crypto / Trust Wallet Payments</h6>
+              <span class="badge bg-success-subtle text-success border border-success-subtle">No Phone SMS App Needed</span>
+            </div>
+            <p class="small text-muted mb-3">
+              Accept direct crypto deposits into your <strong>Trust Wallet</strong>, MetaMask, or any Web3 wallet.
+              Buyers send funds directly to your wallet address and submit their TxID / hash for verification.
+            </p>
+            <div class="d-flex flex-wrap gap-4 mb-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="cw-enabled">
+                <label class="form-check-label" for="cw-enabled">Enable Trust Wallet / Crypto</label>
+              </div>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="cw-require-txid" checked>
+                <label class="form-check-label" for="cw-require-txid">Require Transaction Hash (TxID)</label>
+              </div>
+            </div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small">Wallet Label / Provider</label>
+                <input type="text" class="form-control form-control-sm" id="cw-label" placeholder="Trust Wallet">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small">USDT (TRC20 — Tron Network)</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="cw-trc20" placeholder="T... (TRC20 wallet address)">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small">USDT (BEP20 — BNB Smart Chain)</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="cw-bep20" placeholder="0x... (BEP20 wallet address)">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small">Bitcoin (BTC Address)</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="cw-btc" placeholder="bc1... or 1...">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small">Ethereum (ETH / ERC20)</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="cw-eth" placeholder="0x... (ERC20 wallet address)">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small">Buyer Instruction Note</label>
+                <input type="text" class="form-control form-control-sm" id="cw-note" placeholder="Send exact amount and submit TxID">
+              </div>
+            </div>
+            <div class="d-flex gap-2 mt-3 align-items-center flex-wrap">
+              <button type="button" class="btn btn-primary btn-sm" onclick="saveCryptoWallet()">
+                <i class="fa-solid fa-save me-1"></i>Save Crypto Wallets
+              </button>
+              <span class="small text-muted" id="cw-status"></span>
+            </div>
+          </div>
+
           <hr class="my-3">
           <div class="small text-muted">
             <i class="fa-solid fa-circle-info me-1 text-primary"></i>
@@ -1703,6 +1804,11 @@ var AP_GUIDES = {
     + 'the <b>API Key</b>, <b>Secret Key</b> and <b>Merchant ID</b> into '
     + 'the <b>Binance Pay</b> box below → Save → Test Connection.<br>'
     + '<span class="text-muted">No phone app needed.</span>',
+  crypto_wallet:
+    '<b>🪙 Trust Wallet / Direct Crypto Deposits.</b><br>'
+    + 'Accept USDT (TRC20 / BEP20), BTC, and ETH straight into your own Trust Wallet or Web3 wallet — '
+    + 'no merchant approval or Android SMS app required. Paste your network addresses below and save.<br>'
+    + '<span class="text-muted">No phone app needed — verify payments using the buyer\'s TxID hash.</span>',
 };
 var _apMethod = 'sms';
 function apSetMethod(m, el) {
@@ -1838,7 +1944,24 @@ async function loadSettings() {
   document.getElementById('pm-dollar-rate').value = settingsData.dollar_rate ?? 127;
   pmMinPreview();
   document.getElementById('g-maintenance').checked = !!settingsData.maintenance;
-  document.getElementById('s-admin-username').value = (settingsData.admin_username || '').replace(/^@/,'');
+  const supVal = (settingsData.admin_username || '').replace(/^@/,'');
+  document.getElementById('s-admin-username').value = supVal;
+  const gSupEl = document.getElementById('g-admin-username');
+  if (gSupEl) gSupEl.value = supVal;
+  const gFjBadge = document.getElementById('g-fj-count');
+  if (gFjBadge) gFjBadge.textContent = Array.isArray(settingsData.force_join_channels) ? settingsData.force_join_channels.length : 0;
+  const gAdBadge = document.getElementById('g-ad-count');
+  if (gAdBadge) gAdBadge.textContent = Array.isArray(settingsData.admins) ? settingsData.admins.length : (Array.isArray(settingsData.helper_admins) ? settingsData.helper_admins.length : '—');
+  // Load Trust Wallet / Crypto Auto Pay fields
+  const cw = settingsData.crypto_auto_pay || {};
+  const cwEn = document.getElementById('cw-enabled'); if (cwEn) cwEn.checked = !!cw.enabled;
+  const cwTx = document.getElementById('cw-require-txid'); if (cwTx) cwTx.checked = cw.require_txid !== false;
+  const cwLb = document.getElementById('cw-label'); if (cwLb) cwLb.value = cw.wallet_label || 'Trust Wallet';
+  const cwTrc = document.getElementById('cw-trc20'); if (cwTrc) cwTrc.value = cw.usdt_trc20 || '';
+  const cwBep = document.getElementById('cw-bep20'); if (cwBep) cwBep.value = cw.usdt_bep20 || '';
+  const cwBtc = document.getElementById('cw-btc'); if (cwBtc) cwBtc.value = cw.btc_address || '';
+  const cwEth = document.getElementById('cw-eth'); if (cwEth) cwEth.value = cw.eth_address || '';
+  const cwNote = document.getElementById('cw-note'); if (cwNote) cwNote.value = cw.note || '';
   // The real Your Payment SMS URL (the tunnel the phone app calls) — the field
   // used to be read-only and never filled, so the owner could never see
   // or correct it.
@@ -2461,17 +2584,46 @@ async function saveGeneral() {
   const packs = bizPacksEl
     ? (bizPacksEl.value || '').split(',').map(s => parseInt(s.trim(), 10)).filter(n => n > 0)
     : [];
+  let supRaw = ((document.getElementById('g-admin-username') || document.getElementById('s-admin-username'))?.value || '').trim();
+  if (/t\.me\//i.test(supRaw)) supRaw = supRaw.split(/t\.me\//i)[1].split(/[?#]/)[0];
+  supRaw = supRaw.replace(/^[@/]+/, '').replace(/\/+$/, '').trim();
+  const sEl = document.getElementById('s-admin-username'); if (sEl) sEl.value = supRaw;
+  const gEl = document.getElementById('g-admin-username'); if (gEl) gEl.value = supRaw;
   const body = {
     welcome: document.getElementById('g-welcome').value,
     maintenance: document.getElementById('g-maintenance').checked,
     store_url: (storeUrlInput ? storeUrlInput.value : '').trim(),
+    admin_username: supRaw,
     business_enabled: true,
     business_min_qty: parseInt(document.getElementById('biz-min').value, 10) || 1000,
     business_discount: parseFloat(document.getElementById('biz-disc').value) || 0,
     business_packs: packs.length ? packs : [1000, 2000, 3000, 10000],
     business_packages: _resellerPackages,
   };
-  await doSave(body, 'General settings and Reseller packages saved!');
+  await doSave(body, 'General settings, Support & Reseller packages saved!');
+}
+
+async function saveCryptoWallet() {
+  const st = document.getElementById('cw-status');
+  if (st) { st.textContent = 'Saving…'; st.className = 'small text-muted'; }
+  const payload = {
+    crypto_auto_pay: {
+      enabled: !!(document.getElementById('cw-enabled')?.checked),
+      wallet_label: (document.getElementById('cw-label')?.value || 'Trust Wallet').trim(),
+      usdt_trc20: (document.getElementById('cw-trc20')?.value || '').trim(),
+      usdt_bep20: (document.getElementById('cw-bep20')?.value || '').trim(),
+      btc_address: (document.getElementById('cw-btc')?.value || '').trim(),
+      eth_address: (document.getElementById('cw-eth')?.value || '').trim(),
+      require_txid: !!(document.getElementById('cw-require-txid')?.checked),
+      note: (document.getElementById('cw-note')?.value || '').trim(),
+    },
+  };
+  try {
+    await doSave(payload, 'Crypto / Trust Wallet settings saved!');
+    if (st) { st.textContent = '✅ Saved'; st.className = 'small text-success fw-semibold'; }
+  } catch (e) {
+    if (st) { st.textContent = '⚠️ Save failed'; st.className = 'small text-danger'; }
+  }
 }
 
 async function saveBotCredentials() {
@@ -2516,6 +2668,7 @@ async function saveSupport() {
   if (/t\.me\//i.test(raw)) raw = raw.split(/t\.me\//i)[1].split(/[?#]/)[0];
   raw = raw.replace(/^[@/]+/, '').replace(/\/+$/, '').trim();
   document.getElementById('s-admin-username').value = raw;
+  const gEl = document.getElementById('g-admin-username'); if (gEl) gEl.value = raw;
   const body = { admin_username: raw };
   await doSave(body, 'Support settings saved!');
 }

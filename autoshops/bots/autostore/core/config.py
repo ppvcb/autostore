@@ -106,6 +106,25 @@ DEPLOYMENT_MODE = _secret("DEPLOYMENT_MODE", "saas_hosting")
 # the bot is actually running with.
 _SECRETS_MTIME = [0.0]
 _TOKEN_CACHE = {"value": BOT_TOKEN}
+_MODE_CACHE = {"mtime": -1.0, "value": DEPLOYMENT_MODE if DEPLOYMENT_MODE in ("saas_hosting", "single_shop") else "saas_hosting"}
+
+
+def get_deploy_mode() -> str:
+    """Return active platform deployment mode ('saas_hosting' or 'single_shop')."""
+    env = (os.environ.get("DEPLOYMENT_MODE") or "").strip().lower()
+    if env in ("saas_hosting", "single_shop"):
+        return env
+    try:
+        mtime = os.path.getmtime(SECRETS_FILE)
+    except OSError:
+        mtime = 0.0
+    if mtime != _MODE_CACHE["mtime"]:
+        _MODE_CACHE["mtime"] = mtime
+        raw = (_secret("DEPLOYMENT_MODE", "") or "").strip().lower()
+        if raw not in ("saas_hosting", "single_shop"):
+            raw = (DEPLOYMENT_MODE or "saas_hosting").strip().lower()
+        _MODE_CACHE["value"] = raw if raw in ("saas_hosting", "single_shop") else "saas_hosting"
+    return _MODE_CACHE["value"]
 
 
 def get_active_tenant_id() -> str | None:

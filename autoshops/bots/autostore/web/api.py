@@ -3167,6 +3167,7 @@ ALLOWED_SETTINGS_KEYS = {
     "nagad_pgw",          # Nagad PGW merchant id + RSA keys
     "rocket_pgw",         # Rocket through an acquirer/aggregator
     "binance_pay",        # Binance Pay merchant API key + secret
+    "crypto_auto_pay",    # Trust Wallet / Web3 crypto deposit wallet addresses
     "business_enabled",       # 💼 Business (reseller) section on/off
     "business_min_qty",       # minimum quantity for business orders
     "business_discount",      # % OFF retail price for resellers
@@ -3671,6 +3672,29 @@ def save_settings():
                     value = clean_pkgs
                 else:
                     value = []
+            elif key == "crypto_auto_pay":
+                if isinstance(value, dict):
+                    value = {
+                        "enabled": bool(value.get("enabled")),
+                        "wallet_label": str(value.get("wallet_label") or "Trust Wallet").strip()[:48],
+                        "usdt_trc20": str(value.get("usdt_trc20") or "").strip()[:120],
+                        "usdt_bep20": str(value.get("usdt_bep20") or "").strip()[:120],
+                        "btc_address": str(value.get("btc_address") or "").strip()[:120],
+                        "eth_address": str(value.get("eth_address") or "").strip()[:120],
+                        "require_txid": bool(value.get("require_txid", True)),
+                        "note": str(value.get("note") or "").strip()[:240],
+                    }
+                else:
+                    value = {
+                        "enabled": False,
+                        "wallet_label": "Trust Wallet",
+                        "usdt_trc20": "",
+                        "usdt_bep20": "",
+                        "btc_address": "",
+                        "eth_address": "",
+                        "require_txid": True,
+                        "note": "",
+                    }
             elif key == "history_channel":
                 # The same channel can be EITHER the Force Join gate or
                 # the public Product History channel — never both, or

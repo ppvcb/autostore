@@ -1473,7 +1473,7 @@ _safeWrapFetch(function(_origFetch) {
         <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'buttons')">🔗 Buttons</a></li>
         <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'sms')">📱 Auto Payment</a></li>
         <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'security')">🛡 Security</a></li>
-        {% if is_super_admin() %}
+        {% if is_super_admin() and deploy_mode() == 'saas_hosting' %}
         <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'ai')">AI Plugin</a></li>
         <li class="nav-item"><a class="nav-link" style="cursor:pointer;" onclick="switchTab(this,'owner')">👑 Owner</a></li>
         {% endif %}
@@ -1511,11 +1511,13 @@ _safeWrapFetch(function(_origFetch) {
                   max-height:320px;overflow-y:auto;z-index:999;"></div>
     </div>
     <div class="topbar-right">
+      {% if active_tenant() or deploy_mode() == 'single_shop' %}
       <a href="{{ panel_prefix() }}/store/" target="_blank" rel="noopener" class="topbar-store-btn"
          title="Visit User Storefront / View as Customer"
          style="background:var(--primary-soft,#f0ebff);color:var(--primary,#673de6);border:1px solid rgba(103,61,230,.25);font-size:0.78rem;font-weight:600;padding:5px 10px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
         <i class="fa-solid fa-store"></i><span class="d-none d-sm-inline">User View</span>
       </a>
+      {% endif %}
       <select id="globalLangSelect" data-autostore-lang aria-label="Language" class="lang-select" title="Language"></select>
       <a href="{{ panel_prefix() }}/admin/logout" title="Logout">
         <i class="fa-solid fa-right-from-bracket"></i><span class="logout-txt">Logout</span>

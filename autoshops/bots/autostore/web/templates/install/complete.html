@@ -1,6 +1,7 @@
 {% extends "install/base.html" %}
 {% block title %}Setup Complete{% endblock %}
 {% block content %}
+    {% set is_single = (summary and summary.deploy_mode == 'single_shop') %}
     <div class="steps-content">
         <div class="steps-body">
             <div class="inst-shell">
@@ -11,17 +12,31 @@
                         </div>
                         <h1 class="inst-title">Setup Complete!</h1>
                         <p class="inst-subtitle mx-auto" style="max-width:520px;">
-                            <strong>{{ summary.platform_name if summary else 'AutoStore Cloud' }}</strong> is configured and ready.
-                            Sign in with your Super Admin Master Key or open the public Hosting Website directly.
+                            {% if is_single %}
+                                <strong>{{ summary.platform_name if summary else 'Your Store' }}</strong> is active in <strong>Single Digital Store</strong> mode.
+                                Hosting &amp; Super Admin modules are disabled to keep your workspace clean.
+                            {% else %}
+                                <strong>{{ summary.platform_name if summary else 'AutoStore Cloud' }}</strong> is active in <strong>SaaS Bot Hosting</strong> mode.
+                                Root demo store is disabled — create and sell isolated client bots &amp; Mini Apps from Super Admin.
+                            {% endif %}
                         </p>
 
                         <div class="d-flex justify-content-center gap-2 flex-wrap mt-4">
-                            <a href="{{ url_for('login') }}" class="btn btn-inst-primary">
-                                <i class="fa-solid fa-gauge-high me-1"></i> Open Admin / Super Panel
-                            </a>
-                            <a href="/hosting" class="btn btn-inst-accent">
-                                <i class="fa-solid fa-cloud me-1"></i> Open Bot Hosting Website
-                            </a>
+                            {% if is_single %}
+                                <a href="{{ url_for('login') }}" class="btn btn-inst-primary">
+                                    <i class="fa-solid fa-gauge-high me-1"></i> Open Store Admin Panel
+                                </a>
+                                <a href="/store/" class="btn btn-inst-accent">
+                                    <i class="fa-solid fa-store me-1"></i> Open Mini App Storefront
+                                </a>
+                            {% else %}
+                                <a href="{{ url_for('login') }}" class="btn btn-inst-primary">
+                                    <i class="fa-solid fa-shield-halved me-1"></i> Open Super Admin Panel
+                                </a>
+                                <a href="/hosting" class="btn btn-inst-accent">
+                                    <i class="fa-solid fa-cloud me-1"></i> Open Bot Hosting Website
+                                </a>
+                            {% endif %}
                         </div>
                     </div>
                 </div>
@@ -29,11 +44,19 @@
                 <div class="inst-card">
                     <div class="inst-card-body">
                         <div class="inst-section-label">Next Launch Steps</div>
+                        {% if is_single %}
                         <ol class="mb-0 ps-3 text-muted" style="line-height:1.85;">
-                            <li>Open <strong>Super Admin &rarr; Hosting Plans</strong> to configure your monthly bot hosting prices and multi-month discounts.</li>
-                            <li>Open <strong>Super Admin &rarr; Owner Settings</strong> to enter bKash, Nagad, Rocket &amp; Binance Pay accounts and start your <strong>Hosting Sales Bot</strong>.</li>
-                            <li>Share <code>/hosting</code> or your Hosting Telegram Bot with clients — approved orders auto-create isolated client bots &amp; admin panels immediately.</li>
+                            <li>Sign in to your <strong>Store Admin Panel</strong> and add your categories and digital products.</li>
+                            <li>Open <strong>Settings &rarr; Auto Payment</strong> to connect your SMS App, PGW gateway, Binance Pay, or Trust Wallet crypto address.</li>
+                            <li>Start your Telegram Bot from <strong>Bot Server</strong> and share your <code>/store/</code> Mini App link with buyers.</li>
                         </ol>
+                        {% else %}
+                        <ol class="mb-0 ps-3 text-muted" style="line-height:1.85;">
+                            <li>Open <strong>Super Admin &rarr; Hosting Plans</strong> to configure monthly bot hosting packages and discounts.</li>
+                            <li>Open <strong>Super Admin &rarr; Owner Settings</strong> to set bKash, Nagad, Rocket &amp; Binance Pay details and start your <strong>Hosting Sales Bot</strong>.</li>
+                            <li>Share <code>/hosting</code> or your Hosting Bot with clients — each approved order gets its own isolated admin panel (<code>/c/<code></code>) and Mini App (<code>/s/<code></code>).</li>
+                        </ol>
+                        {% endif %}
                     </div>
                 </div>
             </div>

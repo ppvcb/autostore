@@ -168,6 +168,17 @@ DEFAULT_SETTINGS = {
         {"id": "gold", "name": "Gold Wholesaler", "min_deposit": 5000, "discount_pct": 15.0, "badge": "🥇", "desc": "High volume wholesale orders"},
         {"id": "platinum", "name": "Platinum Enterprise", "min_deposit": 10000, "discount_pct": 25.0, "badge": "💎", "desc": "Maximum wholesale tier"},
     ],
+    # ---- Crypto / Trust Wallet Auto Payment (no phone SMS app required) ----
+    "crypto_auto_pay": {
+        "enabled": False,
+        "wallet_label": "Trust Wallet",
+        "usdt_trc20": "",
+        "usdt_bep20": "",
+        "btc_address": "",
+        "eth_address": "",
+        "require_txid": True,
+        "note": "",
+    },
     # ---- Storefront Live Tools, Redeem & Referral ----
     "tools_2fa_enabled": True,
     "tools_proxy_enabled": True,

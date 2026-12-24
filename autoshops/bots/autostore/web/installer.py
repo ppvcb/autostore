@@ -666,47 +666,53 @@ def site_info_post():
             super_token=super_token,
         )
 
-    if not admin_password or len(admin_password) < 4:
-        return _back("Admin panel password must be at least 4 characters.")
-    if bot_token and ":" not in bot_token:
-        return _back("Shop Bot Token format looks invalid (must look like 123456:ABC...).")
-    if saas_bot_token and ":" not in saas_bot_token:
-        return _back("Hosting Bot Token format looks invalid (must look like 123456:ABC...).")
-    if bot_token and saas_bot_token and bot_token == saas_bot_token:
-        return _back("Hosting Bot Token and Shop Bot Token must be two separate Telegram bots.")
-    if super_token and len(super_token) < 6:
-        return _back("Super Admin Master Token must be at least 6 characters (or leave blank to keep current).")
+    if deploy_mode == "saas_hosting":
+        if saas_bot_token and ":" not in saas_bot_token:
+            return _back("Hosting Bot Token format looks invalid (must look like 123456:ABC...).")
+        if super_token and len(super_token) < 6:
+            return _back("Super Admin Master Key must be at least 6 characters (or leave blank to keep current).")
+        if not super_token and not (getattr(config, "SUPER_ADMIN_TOKEN", "") or "").strip():
+            return _back("Please create a Super Admin Master Key (at least 6 characters).")
+        if admin_password and len(admin_password) < 4:
+            return _back("Password must be at least 4 characters.")
 
-    _set_secret("DEPLOYMENT_MODE", deploy_mode)
-    _set_config("DEPLOYMENT_MODE", deploy_mode)
+        _set_secret("DEPLOYMENT_MODE", "saas_hosting")
+        _set_config("DEPLOYMENT_MODE", "saas_hosting")
 
-    if bot_token:
-        _set_secret("BOT_TOKEN", bot_token)
-        _set_config("BOT_TOKEN", bot_token)
-    if saas_bot_token:
-        _set_secret("SAAS_BOT_TOKEN", saas_bot_token)
-        _set_config("SAAS_BOT_TOKEN", saas_bot_token)
+        if saas_bot_token:
+            _set_secret("SAAS_BOT_TOKEN", saas_bot_token)
+            _set_config("SAAS_BOT_TOKEN", saas_bot_token)
+        if super_token:
+            _set_secret("SUPER_ADMIN_TOKEN", super_token)
+            _set_config("SUPER_ADMIN_TOKEN", super_token)
+            try:
+                import storage
+                storage.db.reload()
+                storage.db.data.setdefault("settings", {})["super_admin_token"] = super_token
+                storage.db._sync_save()
+            except Exception:
+                pass
+    else:
+        if not admin_password or len(admin_password) < 4:
+            return _back("Store Admin Panel Password must be at least 4 characters.")
+        if bot_token and ":" not in bot_token:
+            return _back("Store Bot Token format looks invalid (must look like 123456:ABC...).")
+
+        _set_secret("DEPLOYMENT_MODE", "single_shop")
+        _set_config("DEPLOYMENT_MODE", "single_shop")
+
+        if bot_token:
+            _set_secret("BOT_TOKEN", bot_token)
+            _set_config("BOT_TOKEN", bot_token)
+        _set_secret("ADMIN_WEB_TOKEN", admin_password)
+        _set_config("ADMIN_WEB_TOKEN", admin_password)
 
     _set_secret("BOT_NAME", bot_name)
     _set_secret("ADMIN_USERNAME", admin_username)
     _set_secret("ADMIN_ID", str(admin_id))
-    _set_secret("ADMIN_WEB_TOKEN", admin_password)
-
     _set_config("BOT_NAME", bot_name)
     _set_config("ADMIN_USERNAME", admin_username)
     _set_config("ADMIN_ID", admin_id)
-    _set_config("ADMIN_WEB_TOKEN", admin_password)
-
-    if super_token:
-        _set_secret("SUPER_ADMIN_TOKEN", super_token)
-        _set_config("SUPER_ADMIN_TOKEN", super_token)
-        try:
-            import storage
-            storage.db.reload()
-            storage.db.data.setdefault("settings", {})["super_admin_token"] = super_token
-            storage.db._sync_save()
-        except Exception:
-            pass
 
     try:
         from super_admin import store as sstore
@@ -715,7 +721,7 @@ def site_info_post():
         ss["deploy_mode"] = deploy_mode
         if admin_username:
             ss["support_tg"] = admin_username
-        if saas_bot_token:
+        if deploy_mode == "saas_hosting" and saas_bot_token:
             ss["saas_bot_token"] = saas_bot_token
         sstore.save()
     except Exception:
@@ -724,9 +730,9 @@ def site_info_post():
     session["install_summary"] = {
         "platform_name": bot_name,
         "deploy_mode": deploy_mode,
-        "has_saas_bot": bool(saas_bot_token or (hasattr(config, "get_saas_bot_token") and config.get_saas_bot_token())),
-        "has_shop_bot": bool(bot_token or getattr(config, "BOT_TOKEN", "")),
-        "has_super_token": bool(super_token or getattr(config, "SUPER_ADMIN_TOKEN", "")),
+        "has_saas_bot": bool(deploy_mode == "saas_hosting" and (saas_bot_token or (hasattr(config, "get_saas_bot_token") and config.get_saas_bot_token()))),
+        "has_shop_bot": bool(deploy_mode == "single_shop" and (bot_token or getattr(config, "BOT_TOKEN", ""))),
+        "has_super_token": bool(deploy_mode == "saas_hosting" and (super_token or getattr(config, "SUPER_ADMIN_TOKEN", ""))),
         "admin_id": admin_id,
     }
 

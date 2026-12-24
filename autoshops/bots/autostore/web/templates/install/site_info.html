@@ -5,10 +5,10 @@
         <div class="steps-body">
             <div class="inst-shell">
                 <div class="inst-header">
-                    <div class="inst-step-tag">Step 06 &mdash; Platform &amp; Bots</div>
-                    <h1 class="inst-title">Platform Mode, Bots &amp; Security</h1>
+                    <div class="inst-step-tag">Step 06 &mdash; Platform Mode &amp; Setup</div>
+                    <h1 class="inst-title">Choose Your System Mode</h1>
                     <p class="inst-subtitle">
-                        Configure your SaaS Bot Hosting Bot, optional Root Store Bot, Super Admin Master Key, and owner Telegram ID.
+                        Select ONE mode below. Only the settings needed for your chosen mode will be enabled — the other mode stays completely disabled.
                     </p>
                 </div>
 
@@ -26,18 +26,18 @@
 
                 <div class="inst-card">
                     <div class="inst-card-body">
-                        <form method="post" action="{{ url_for('install.site_info_post') }}">
+                        <form method="post" action="{{ url_for('install.site_info_post') }}" id="site-info-form">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-                            <div class="inst-section-label">1. Deployment Mode</div>
+                            <div class="inst-section-label">1. Select Deployment Mode</div>
                             <div class="mode-grid mb-4">
                                 <label class="mode-option {{ 'selected' if (deploy_mode or 'saas_hosting') == 'saas_hosting' else '' }}" id="opt-saas">
                                     <div class="d-flex align-items-start gap-2">
                                         <input type="radio" name="deploy_mode" value="saas_hosting" class="mt-1"
                                                {% if (deploy_mode or 'saas_hosting') == 'saas_hosting' %}checked{% endif %} onchange="syncMode()">
                                         <div>
-                                            <div class="fw-bold">SaaS Bot Hosting Business</div>
-                                            <div class="small text-muted">Sell monthly bot plans via Hosting Website + Separate Hosting Bot + Super Admin.</div>
+                                            <div class="fw-bold">Business: SaaS Bot Hosting</div>
+                                            <div class="small text-muted">Super Admin + Hosting Bot + Hosting Website to create and sell isolated client bots &amp; Mini Apps.</div>
                                         </div>
                                     </div>
                                 </label>
@@ -47,39 +47,45 @@
                                                {% if deploy_mode == 'single_shop' %}checked{% endif %} onchange="syncMode()">
                                         <div>
                                             <div class="fw-bold">Single Digital Store</div>
-                                            <div class="small text-muted">Run one main AutoStore Telegram bot + Mini App web storefront.</div>
+                                            <div class="small text-muted">One Store Admin Panel + one Telegram Store Bot + one Mini App storefront. No hosting/Super Admin clutter.</div>
                                         </div>
                                     </div>
                                 </label>
                             </div>
 
-                            <div class="inst-section-label">2. Telegram Bots</div>
+                            <div class="inst-section-label" id="sec-bot-label">2. Telegram Bot Connection</div>
                             <div class="row g-3 mb-4">
+                                <!-- SAAS HOSTING BOT ONLY -->
                                 <div class="col-12" id="wrap-saas-bot">
-                                    <label class="form-label">Super Admin Hosting Bot Token <span class="text-muted small">(Recommended for SaaS Sales)</span></label>
+                                    <label class="form-label">Super Admin Hosting Bot Token <span class="text-danger">*</span></label>
                                     <div class="input-group">
                                         <input type="text" name="saas_bot_token" id="saas_bot_token" class="form-control mono"
-                                               value="{{ saas_bot_token or '' }}" placeholder="1234567890:AA... (dedicated Hosting Sales Bot)">
+                                               value="{{ saas_bot_token or '' }}" placeholder="1234567890:AA... (dedicated Hosting Sales Bot)"
+                                               oninput="scheduleAutoVerify('saas_bot_token', 'fb-saas-bot')"
+                                               onpaste="scheduleAutoVerify('saas_bot_token', 'fb-saas-bot', true)">
                                         <button type="button" class="btn btn-inst-outline" onclick="verifyBot('saas_bot_token', 'fb-saas-bot')">
                                             <i class="fa-solid fa-check-double me-1"></i>Verify
                                         </button>
                                     </div>
                                     <div id="fb-saas-bot" class="verify-feedback text-muted">
-                                        Customers buy monthly bot hosting, deposit, and manage/renew bots directly inside this separate bot.
+                                        Paste your @BotFather token — it verifies automatically and fills your bot name.
                                     </div>
                                 </div>
 
-                                <div class="col-12">
-                                    <label class="form-label">Main Store Bot Token <span class="text-muted small">(Optional &mdash; can set later)</span></label>
+                                <!-- SINGLE STORE BOT ONLY -->
+                                <div class="col-12" id="wrap-shop-bot">
+                                    <label class="form-label">Main Store Bot Token <span class="text-danger">*</span></label>
                                     <div class="input-group">
                                         <input type="text" name="bot_token" id="bot_token" class="form-control mono"
-                                               value="{{ bot_token or '' }}" placeholder="1234567890:AA... (optional demo/main shop bot)">
+                                               value="{{ bot_token or '' }}" placeholder="1234567890:AA... (your Store Bot from @BotFather)"
+                                               oninput="scheduleAutoVerify('bot_token', 'fb-shop-bot')"
+                                               onpaste="scheduleAutoVerify('bot_token', 'fb-shop-bot', true)">
                                         <button type="button" class="btn btn-inst-outline" onclick="verifyBot('bot_token', 'fb-shop-bot')">
                                             <i class="fa-solid fa-check-double me-1"></i>Verify
                                         </button>
                                     </div>
                                     <div id="fb-shop-bot" class="verify-feedback text-muted">
-                                        Leave blank if you only want to run Super Admin + Client Hosting workspaces.
+                                        Paste your @BotFather token — it verifies automatically and fills your store name.
                                     </div>
                                 </div>
                             </div>
@@ -87,13 +93,13 @@
                             <div class="inst-section-label">3. Branding &amp; Access Keys</div>
                             <div class="row g-3">
                                 <div class="col-md-6">
-                                    <label class="form-label">Platform / Brand Name</label>
-                                    <input type="text" name="bot_name" class="form-control"
-                                           value="{{ bot_name or 'AutoStore Cloud' }}" placeholder="AutoStore Cloud" required>
+                                    <label class="form-label" id="lbl-brand-name">Platform / Brand Name</label>
+                                    <input type="text" name="bot_name" id="bot_name_input" class="form-control"
+                                           value="{{ bot_name or '' }}" placeholder="Auto-filled from bot or type name" required>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Owner Telegram Username</label>
-                                    <input type="text" name="admin_username" class="form-control"
+                                    <input type="text" name="admin_username" id="admin_username_input" class="form-control"
                                            value="{{ admin_username or '' }}" placeholder="yourusername">
                                     <div class="form-text">Without @ &mdash; used for Support links.</div>
                                 </div>
@@ -101,31 +107,36 @@
                                     <label class="form-label">Owner Telegram Numeric ID</label>
                                     <input type="number" name="admin_id" class="form-control mono"
                                            value="{{ admin_id or 0 }}" placeholder="0">
-                                    <div class="form-text">Receives Hosting Bot payment approval alerts. Leave 0 to auto-claim on /start.</div>
+                                    <div class="form-text" id="hint-admin-id">Receives payment &amp; order alerts. Leave 0 to auto-claim on /start.</div>
                                 </div>
-                                <div class="col-md-6">
-                                    <label class="form-label">Shop Admin Panel Password <span class="text-danger">*</span></label>
+
+                                <!-- SINGLE STORE PASSWORD ONLY -->
+                                <div class="col-md-6" id="wrap-admin-pass">
+                                    <label class="form-label">Store Admin Panel Password <span class="text-danger">*</span></label>
                                     <div class="input-group">
                                         <input type="password" name="admin_password" id="ap-pass"
-                                               class="form-control" value="{{ admin_password or '' }}" placeholder="Minimum 4 characters" required>
+                                               class="form-control" value="{{ admin_password or '' }}" placeholder="Minimum 4 characters">
                                         <button type="button" class="btn btn-inst-outline" onclick="toggleVis('ap-pass', 'ap-pass-icon')">
                                             <i class="fa-regular fa-eye" id="ap-pass-icon"></i>
                                         </button>
                                     </div>
+                                    <div class="form-text">Sign in to your Store Admin Panel (/admin/login) with this password.</div>
                                 </div>
-                                <div class="col-12">
-                                    <label class="form-label">Super Admin Master Key <span class="text-muted small">(Optional &mdash; keep blank to keep current)</span></label>
+
+                                <!-- SAAS SUPER ADMIN KEY ONLY -->
+                                <div class="col-md-6" id="wrap-super-key">
+                                    <label class="form-label">Super Admin Master Key <span class="text-muted small">(min 6 chars)</span></label>
                                     <div class="input-group">
                                         <input type="password" name="super_token" id="sp-pass"
                                                class="form-control mono" value="{{ super_token or '' }}" placeholder="Create a strong owner master key">
                                         <button type="button" class="btn btn-inst-outline" onclick="toggleVis('sp-pass', 'sp-pass-icon')">
                                             <i class="fa-regular fa-eye" id="sp-pass-icon"></i>
                                         </button>
-                                        <button type="button" class="btn btn-inst-outline" onclick="genSuperKey()">
-                                            <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Generate
+                                        <button type="button" class="btn btn-inst-outline" onclick="genSuperKey()" title="Generate strong key">
+                                            <i class="fa-solid fa-wand-magic-sparkles"></i>
                                         </button>
                                     </div>
-                                    <div class="form-text">Grants access to Super Admin (Hosting Plans, Client Bots, Revenue, Hosting Bot, VPS).</div>
+                                    <div class="form-text">Master key for Super Admin (Hosting Plans, Client Bots, Revenue &amp; Hosting Bot).</div>
                                 </div>
                             </div>
 
@@ -134,7 +145,7 @@
                                     <i class="fa-solid fa-arrow-left me-1"></i> Back
                                 </a>
                                 <button type="submit" class="btn btn-inst-accent">
-                                    <i class="fa-solid fa-check me-1"></i> Save &amp; Finish Setup
+                                    <i class="fa-solid fa-check me-1"></i> Save &amp; Activate Selected Mode
                                 </button>
                             </div>
                         </form>
@@ -147,20 +158,51 @@
 {% block scripts %}
 <script>
 var INST_CSRF = '{{ csrf_token }}';
+var _verifyTimers = {};
+var _lastVerified = {};
+var _TOK_RE = /^\d{6,}:[A-Za-z0-9_-]{20,}$/;
+
 function syncMode() {
     var r = document.querySelector('input[name="deploy_mode"]:checked');
     var v = r ? r.value : 'saas_hosting';
-    document.getElementById('opt-saas').classList.toggle('selected', v === 'saas_hosting');
-    document.getElementById('opt-single').classList.toggle('selected', v === 'single_shop');
-    var wrap = document.getElementById('wrap-saas-bot');
-    if (wrap) wrap.style.display = (v === 'saas_hosting') ? '' : 'none';
+    var isSaas = (v === 'saas_hosting');
+
+    document.getElementById('opt-saas').classList.toggle('selected', isSaas);
+    document.getElementById('opt-single').classList.toggle('selected', !isSaas);
+
+    // Strictly separate form fields per mode
+    var wSaasBot = document.getElementById('wrap-saas-bot');
+    var wShopBot = document.getElementById('wrap-shop-bot');
+    var wAdminPass = document.getElementById('wrap-admin-pass');
+    var wSuperKey = document.getElementById('wrap-super-key');
+
+    if (wSaasBot) wSaasBot.style.display = isSaas ? '' : 'none';
+    if (wShopBot) wShopBot.style.display = isSaas ? 'none' : '';
+    if (wAdminPass) wAdminPass.style.display = isSaas ? 'none' : '';
+    if (wSuperKey) wSuperKey.style.display = isSaas ? '' : 'none';
+
+    var apPass = document.getElementById('ap-pass');
+    if (apPass) apPass.required = !isSaas;
+
+    var lblBrand = document.getElementById('lbl-brand-name');
+    if (lblBrand) lblBrand.textContent = isSaas ? 'Hosting Platform / Brand Name' : 'Store / Brand Name';
+
+    var secBot = document.getElementById('sec-bot-label');
+    if (secBot) secBot.textContent = isSaas ? '2. Hosting Sales Bot' : '2. Store Telegram Bot';
+
+    var hintId = document.getElementById('hint-admin-id');
+    if (hintId) hintId.textContent = isSaas
+        ? 'Receives Hosting Bot payment approval alerts. Leave 0 to auto-claim on /start.'
+        : 'Receives store order & deposit alerts. Leave 0 to auto-claim on /start.';
 }
+
 function toggleVis(id, iconId) {
     var i = document.getElementById(id);
     var ic = document.getElementById(iconId);
     if (i.type === 'password') { i.type = 'text'; ic.classList.replace('fa-eye', 'fa-eye-slash'); }
     else { i.type = 'password'; ic.classList.replace('fa-eye-slash', 'fa-eye'); }
 }
+
 function genSuperKey() {
     var arr = new Uint8Array(16);
     crypto.getRandomValues(arr);
@@ -169,7 +211,22 @@ function genSuperKey() {
     el.value = k;
     el.type = 'text';
 }
-async function verifyBot(inputId, fbId) {
+
+function scheduleAutoVerify(inputId, fbId, immediate) {
+    if (_verifyTimers[inputId]) clearTimeout(_verifyTimers[inputId]);
+    var delay = immediate ? 120 : 500;
+    _verifyTimers[inputId] = setTimeout(function() {
+        var el = document.getElementById(inputId);
+        if (!el) return;
+        var tok = (el.value || '').trim();
+        if (!tok) return;
+        if (_TOK_RE.test(tok) && _lastVerified[inputId] !== tok) {
+            verifyBot(inputId, fbId, true);
+        }
+    }, delay);
+}
+
+async function verifyBot(inputId, fbId, isAuto) {
     var tok = (document.getElementById(inputId).value || '').trim();
     var fb = document.getElementById(fbId);
     if (!tok) {
@@ -177,8 +234,10 @@ async function verifyBot(inputId, fbId) {
         fb.textContent = 'Paste a bot token first.';
         return;
     }
-    fb.className = 'verify-feedback text-muted';
-    fb.textContent = 'Verifying with Telegram...';
+    if (!isAuto || _lastVerified[inputId] !== tok) {
+        fb.className = 'verify-feedback text-muted';
+        fb.textContent = 'Verifying with Telegram...';
+    }
     try {
         var r = await fetch('/install/api/test-bot', {
             method: 'POST',
@@ -187,9 +246,15 @@ async function verifyBot(inputId, fbId) {
         });
         var j = await r.json();
         if (j.ok) {
+            _lastVerified[inputId] = tok;
             fb.className = 'verify-feedback text-success fw-semibold';
-            fb.textContent = 'Verified: @' + (j.username || 'bot') + ' (' + (j.first_name || '') + ')';
+            fb.textContent = 'Verified: @' + (j.username || 'bot') + (j.first_name ? ' (' + j.first_name + ')' : '');
+            var nameEl = document.getElementById('bot_name_input');
+            if (nameEl && j.first_name && (!nameEl.value.trim() || nameEl.value.trim() === 'AutoStore Cloud')) {
+                nameEl.value = j.first_name;
+            }
         } else {
+            _lastVerified[inputId] = '';
             fb.className = 'verify-feedback text-danger';
             fb.textContent = j.error || 'Verification failed.';
         }
@@ -198,6 +263,14 @@ async function verifyBot(inputId, fbId) {
         fb.textContent = 'Request failed: ' + e;
     }
 }
+
 syncMode();
+// Auto-verify pre-filled tokens on load if present
+['saas_bot_token', 'bot_token'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el && _TOK_RE.test((el.value || '').trim())) {
+        scheduleAutoVerify(id, id === 'saas_bot_token' ? 'fb-saas-bot' : 'fb-shop-bot', true);
+    }
+});
 </script>
 {% endblock %}

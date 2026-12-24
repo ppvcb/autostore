@@ -1529,8 +1529,8 @@ body[data-theme="light"] .proxy-meta-grid{border-top-color:rgba(15,23,42,0.08);}
   </div>
 </div>
 
-<!-- Floating Cart FAB Button -->
-<div id="floatingCartFab" onclick="openCartDrawer()" title="View Shopping Cart" style="position:fixed;bottom:78px;right:18px;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;box-shadow:0 8px 24px rgba(99,102,241,0.45);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:9999;transition:transform 0.2s;font-size:20px;">
+<!-- Floating Cart FAB Button (shown only when cart has items) -->
+<div id="floatingCartFab" onclick="openCartDrawer()" title="View Shopping Cart" style="position:fixed;bottom:84px;right:18px;width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;box-shadow:0 8px 24px rgba(99,102,241,0.45);display:none;align-items:center;justify-content:center;cursor:pointer;z-index:990;transition:transform 0.2s;font-size:19px;">
   <i class="fas fa-shopping-bag"></i>
   <span id="floatingCartBadge" style="position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;font-size:11px;font-weight:800;border-radius:12px;padding:2px 6px;min-width:18px;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,0.3);display:none;">0</span>
 </div>
@@ -2689,8 +2689,9 @@ function openProduct(p,isBiz=false){
   document.getElementById('buyStep2').style.display='none';
   document.getElementById('buySheet').classList.add('show');
 }
-function _getCart(){try{return JSON.parse(localStorage.getItem('store_cart_v1')||'[]')||[];}catch(_){return [];}}
-function _saveCart(c){try{localStorage.setItem('store_cart_v1',JSON.stringify(c));}catch(_){}_syncCartBtn();}
+const _LS_CART = 'store_cart_v1' + _LS_SCOPE;
+function _getCart(){try{return JSON.parse(localStorage.getItem(_LS_CART)||'[]')||[];}catch(_){return [];}}
+function _saveCart(c){try{localStorage.setItem(_LS_CART,JSON.stringify(c));}catch(_){}_syncCartBtn();}
 function _syncCartBtn(){
   const c = _getCart();
   const cnt = c.reduce((s, x) => s + (parseInt(x.qty, 10) || 0), 0);
@@ -2698,6 +2699,8 @@ function _syncCartBtn(){
   const e = document.getElementById('buyCartCount');
   if (e) e.textContent = String(cnt);
   if (b) b.style.display = cnt > 0 ? 'block' : 'none';
+  const fab = document.getElementById('floatingCartFab');
+  if (fab) fab.style.display = cnt > 0 ? 'flex' : 'none';
   const badge = document.getElementById('floatingCartBadge');
   if (badge) {
     badge.textContent = String(cnt);
@@ -2738,18 +2741,20 @@ function renderCartDrawer() {
   const discountAmountEl = document.getElementById('cartDiscountAmount');
   if (!itemsEl) return;
 
+  const cur = _currency || 'USDT';
   if (!c.length) {
     itemsEl.innerHTML = '<div style="text-align:center;padding:24px;color:var(--text-sub);font-size:12px;">Your cart is empty. Add products to continue!</div>';
-    if (subtotalEl) subtotalEl.textContent = '0.00 TK';
-    if (totalPayableEl) totalPayableEl.textContent = '0.00 TK';
+    if (subtotalEl) subtotalEl.textContent = '0.00 ' + cur;
+    if (totalPayableEl) totalPayableEl.textContent = '0.00 ' + cur;
     if (discountRow) discountRow.style.display = 'none';
     return;
   }
 
   let subtotal = 0;
   itemsEl.innerHTML = c.map((it, idx) => {
-    const p = (_prods || []).find(x => x.id === it.product_id) || {};
+    const p = (_products || []).find(x => x.id === it.product_id) || {};
     const price = parseFloat(p.price || 0);
+    const pCur = p.currency || cur;
     const lineTotal = price * (it.qty || 1);
     subtotal += lineTotal;
     const name = _escRev(p.name || ('Product #' + it.product_id));
@@ -2757,7 +2762,7 @@ function renderCartDrawer() {
       <div style="display:flex;align-items:center;justify-content:space-between;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:10px;padding:8px 10px;gap:8px;">
         <div style="flex:1;min-width:0;">
           <div style="font-size:12px;font-weight:700;color:var(--text-main);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</div>
-          <div style="font-size:11px;color:var(--text-sub);">${price.toFixed(2)} TK × ${it.qty} = <b style="color:var(--accent-color);">${lineTotal.toFixed(2)} TK</b></div>
+          <div style="font-size:11px;color:var(--text-sub);">${price.toFixed(2)} ${_escRev(pCur)} × ${it.qty} = <b style="color:var(--accent-color);">${lineTotal.toFixed(2)} ${_escRev(pCur)}</b></div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
           <button onclick="changeCartQty(${idx}, -1)" style="width:24px;height:24px;border-radius:6px;background:var(--bg-secondary);border:1px solid var(--border-color);color:var(--text-main);cursor:pointer;font-size:11px;font-weight:700;">-</button>
@@ -2773,14 +2778,14 @@ function renderCartDrawer() {
     discount = (subtotal * _appliedCoupon.percent) / 100;
     if (discountRow) discountRow.style.display = 'flex';
     if (discountPercentEl) discountPercentEl.textContent = _appliedCoupon.percent + '%';
-    if (discountAmountEl) discountAmountEl.textContent = '-' + discount.toFixed(2) + ' TK';
+    if (discountAmountEl) discountAmountEl.textContent = '-' + discount.toFixed(2) + ' ' + cur;
   } else {
     if (discountRow) discountRow.style.display = 'none';
   }
 
   const finalPayable = Math.max(0, subtotal - discount);
-  if (subtotalEl) subtotalEl.textContent = subtotal.toFixed(2) + ' TK';
-  if (totalPayableEl) totalPayableEl.textContent = finalPayable.toFixed(2) + ' TK';
+  if (subtotalEl) subtotalEl.textContent = subtotal.toFixed(2) + ' ' + cur;
+  if (totalPayableEl) totalPayableEl.textContent = finalPayable.toFixed(2) + ' ' + cur;
 }
 
 function changeCartQty(idx, delta) {
@@ -2820,10 +2825,11 @@ async function applyCartCoupon() {
   }
   try {
     const r = await api('/cart/coupon', 'POST', {code: code});
-    if (r.ok && r.discount_percent) {
-      _appliedCoupon = {code: code, percent: r.discount_percent};
+    const pct = parseFloat(r.discount_percent || r.discount_pct || 0);
+    if (r.ok && pct > 0) {
+      _appliedCoupon = {code: code, percent: pct};
       if (statusEl) {
-        statusEl.textContent = `Coupon applied! ${r.discount_percent}% off`;
+        statusEl.textContent = `Coupon applied! ${pct}% off`;
         statusEl.style.color = '#10b981';
         statusEl.style.display = 'block';
       }
@@ -2858,11 +2864,12 @@ async function checkoutCartWithCoupon() {
   }
   const r = await api('/cart/checkout', 'POST', payload);
   if (r.ok) {
+    const cur = _currency || 'USDT';
     const orderData = {
       order_id: r.order_id || r.invoice || ('ORD-' + Math.floor(100000 + Math.random() * 900000)),
       items: items.map(it => {
-        const p = (_prods || []).find(x => x.id === it.product_id) || {};
-        return {name: p.name || ('Item #' + it.product_id), qty: it.qty, price: p.price};
+        const p = (_products || []).find(x => x.id === it.product_id) || {};
+        return {name: p.name || ('Item #' + it.product_id), qty: it.qty, price: p.price, currency: p.currency || cur};
       }),
       coupon: _appliedCoupon ? _appliedCoupon.code : null,
       total: document.getElementById('cartTotalPayable')?.textContent || '—',
@@ -2895,7 +2902,7 @@ function openOrderReceipt(data) {
       </div>
       <div style="margin-bottom:8px;">
         <span style="color:var(--text-sub);display:block;margin-bottom:4px;">Purchased Items:</span>
-        ${(data.items || []).map(i => `<div style="display:flex;justify-content:space-between;padding:2px 0;"><span>${_escRev(i.name)} × ${i.qty}</span><b>${i.price ? (i.price * i.qty).toFixed(2) + ' TK' : '—'}</b></div>`).join('')}
+        ${(data.items || []).map(i => `<div style="display:flex;justify-content:space-between;padding:2px 0;"><span>${_escRev(i.name)} × ${i.qty}</span><b>${i.price ? (Number(i.price) * i.qty).toFixed(2) + ' ' + _escRev(i.currency || _currency || 'USDT') : '—'}</b></div>`).join('')}
       </div>
       ${data.coupon ? `<div style="display:flex;justify-content:space-between;color:#10b981;margin-bottom:6px;"><span>Coupon Discount:</span><span>${_escRev(data.coupon)} applied</span></div>` : ''}
       <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:800;border-top:1px dashed var(--border-color);padding-top:6px;margin-top:6px;">
